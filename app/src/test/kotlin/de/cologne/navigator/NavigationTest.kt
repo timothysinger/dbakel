@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.runtime.CompositionLocalProvider
@@ -27,6 +26,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import java.util.concurrent.TimeUnit
+
+private const val SAVED_NAME = "Neumarkt → Ehrenfeld Bf"
 
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
@@ -143,20 +144,19 @@ class NavigationTest {
         composeRule.onRoot().captureRoboImage("screenshots/11_verbindung_details.png")
         composeRule.onNodeWithContentDescription("Zurück").performClick()
 
-        // Suche speichern
+        // Suche speichern, mit dem vorgeschlagenen Namen.
+        // (Tippen in ein Textfeld im Dialog hält unter Robolectric den Looper dauerhaft beschäftigt.)
         composeRule.onNodeWithContentDescription("Suche speichern").performClick()
-        composeRule.onNodeWithTag("nameField").performTextClearance()
-        composeRule.onNodeWithTag("nameField").performTextInput("Zum Bahnhof Ehrenfeld")
         composeRule.onNodeWithText("Speichern").performClick()
         composeRule.onNodeWithContentDescription("Gespeicherte Suche entfernen").assertIsDisplayed()
 
         // In der Suchmaske steht sie jetzt unter „Gespeicherte Suchen“
         composeRule.onNodeWithContentDescription("Zurück").performClick()
-        waitFor { composeRule.onAllNodesWithTagExists("saved:Zum Bahnhof Ehrenfeld") }
+        waitFor { composeRule.onAllNodesWithTagExists("saved:$SAVED_NAME") }
         composeRule.onRoot().captureRoboImage("screenshots/12_verbindung_gespeichert.png")
 
         // Ein Tippen sucht erneut
-        composeRule.onNodeWithTag("saved:Zum Bahnhof Ehrenfeld").performClick()
+        composeRule.onNodeWithTag("saved:$SAVED_NAME").performClick()
         waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
     }
 
