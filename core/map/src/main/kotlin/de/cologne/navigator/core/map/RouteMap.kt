@@ -17,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -93,7 +96,7 @@ fun RouteMap(
     var style by remember { mutableStateOf<Style?>(null) }
     val paddingPx = with(LocalDensity.current) { 48.dp.roundToPx() }
 
-    AndroidView(factory = { mapView }, modifier = modifier)
+    AndroidView(factory = { mapView }, modifier = modifier.consumeAllPointerInput())
 
     LaunchedEffect(mapView) {
         mapView.getMapAsync { m ->
@@ -155,6 +158,20 @@ private fun MapViewLifecycle(mapView: MapView) {
             mapView.onStop()
             mapView.onDestroy()
         }
+    }
+}
+
+/**
+ * Verbraucht alle Berührungen auf der Karte, nachdem die Karte sie bekommen hat.
+ * So scrollt eine umgebende Liste nicht mit, wenn man die Karte mit einem Finger verschiebt.
+ * Der Modifier liegt außen um die AndroidView: In der Main-Phase erhält die Karte das Ereignis zuerst.
+ */
+private fun Modifier.consumeAllPointerInput() = pointerInput(Unit) {
+    awaitEachGesture {
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Main)
+            event.changes.forEach { it.consume() }
+        } while (event.changes.any { it.pressed })
     }
 }
 

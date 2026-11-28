@@ -105,14 +105,17 @@ internal fun JourneyDetailContent(journey: Journey?, onBack: () -> Unit) {
             )
             return@Scaffold
         }
+        // Die Karte scrollt mit weg, damit lange Verbindungen den ganzen Bildschirm nutzen können.
+        // Gesten auf der Karte selbst bewegen die Karte, nicht die Liste (siehe RouteMap).
         Column(Modifier.padding(padding).fillMaxSize().testTag("journeyDetail")) {
-            // Karte außerhalb der scrollbaren Liste: sonst fängt die Liste das Ziehen mit einem Finger ab
-            RouteMap(
-                segments = remember(journey) { journey.mapSegments() },
-                markers = remember(journey) { journey.mapMarkers() },
-                modifier = Modifier.fillMaxWidth().height(260.dp),
-            )
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                item {
+                    RouteMap(
+                        segments = remember(journey) { journey.mapSegments() },
+                        markers = remember(journey) { journey.mapMarkers() },
+                        modifier = Modifier.fillMaxWidth().height(260.dp),
+                    )
+                }
                 journeyNotices(journey).forEach { notice ->
                     item { NoticeRow(notice, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
                 }

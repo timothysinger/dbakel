@@ -16,7 +16,7 @@ class JourneyNoticesTest {
     @Test
     fun `ohne Live-Daten ein gelber Hinweis, kein Alarm`() {
         val planned = journey("a", 0).mapTransit { it.copy(isRealtime = false) }
-        assertEquals(listOf(JourneyNotice("Keine Live-Daten – Zeiten laut Fahrplan", isWarning = false)), journeyNotices(planned))
+        assertEquals(listOf(JourneyNotice("Keine Live-Daten", isWarning = false)), journeyNotices(planned))
     }
 
     @Test

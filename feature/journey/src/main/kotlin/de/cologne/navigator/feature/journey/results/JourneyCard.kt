@@ -127,7 +127,7 @@ internal fun journeyNotices(journey: Journey): List<JourneyNotice> = buildList {
         if (it < TIGHT_TRANSFER) add(JourneyNotice("Knapper Umstieg: ${it.inWholeMinutes.coerceAtLeast(0)} min", isWarning = true))
     }
     if (journey.transitLegs.isNotEmpty() && !journey.hasRealtime) {
-        add(JourneyNotice("Keine Live-Daten – Zeiten laut Fahrplan", isWarning = false))
+        add(JourneyNotice("Keine Live-Daten", isWarning = false))
     }
 }
 
