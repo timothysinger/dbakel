@@ -73,6 +73,7 @@ import de.cologne.navigator.core.model.SavedSearch
 import de.cologne.navigator.core.ui.component.icon
 import de.cologne.navigator.core.ui.component.label
 import de.cologne.navigator.core.ui.format.formatDayAndTime
+import de.cologne.navigator.core.ui.format.formatDistance
 import de.cologne.navigator.feature.journey.icon
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
@@ -92,6 +93,9 @@ fun JourneySearchScreen(
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         viewModel.selectCurrentLocation()
+    }
+    val nearbyPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        viewModel.loadPickerNearby()
     }
     // Für gespeicherte Suchen mit „Aktueller Standort“: nach der Berechtigung erneut starten
     var pendingRoute by remember { mutableStateOf<Route?>(null) }
@@ -122,6 +126,8 @@ fun JourneySearchScreen(
                 if (viewModel.hasLocationPermission()) viewModel.selectCurrentLocation()
                 else permissionLauncher.launch(LOCATION_PERMISSIONS)
             },
+            onRequestNearby = { nearbyPermissionLauncher.launch(LOCATION_PERMISSIONS) },
+            onRetryNearby = viewModel::loadPickerNearby,
             onClose = viewModel::closePicker,
         )
     } else {
@@ -409,6 +415,8 @@ private fun PlacePicker(
     onQueryChange: (String) -> Unit,
     onSelect: (Place) -> Unit,
     onCurrentLocation: () -> Unit,
+    onRequestNearby: () -> Unit,
+    onRetryNearby: () -> Unit,
     onClose: () -> Unit,
 ) {
     val focus = remember { FocusRequester() }
@@ -440,6 +448,7 @@ private fun PlacePicker(
                             headlineContent = { Text("Aktueller Standort") },
                         )
                     }
+                    nearbySection(state.nearby, onSelect, onRequestNearby, onRetryNearby)
                     if (favorites.isNotEmpty()) {
                         item { SectionHeader("Favoriten") }
                         items(favorites, key = { "fav-" + it.apiValue }) { PlaceItem(it, onSelect) }
@@ -460,12 +469,52 @@ private fun PlacePicker(
     }
 }
 
+private fun LazyListScope.nearbySection(
+    nearby: NearbyPlaces,
+    onSelect: (Place) -> Unit,
+    onRequest: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    item { SectionHeader("In der Nähe") }
+    when (nearby) {
+        NearbyPlaces.NoPermission -> item {
+            TextButton(onClick = onRequest, modifier = Modifier.padding(horizontal = 8.dp).testTag("nearbyPermission")) {
+                Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("Haltestellen in der Nähe anzeigen", Modifier.padding(start = 8.dp))
+            }
+        }
+        NearbyPlaces.Loading -> item {
+            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp)) }
+        }
+        NearbyPlaces.Unavailable -> item {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Standort oder Daten gerade nicht verfügbar.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onRetry) { Text("Erneut") }
+            }
+        }
+        is NearbyPlaces.Loaded -> {
+            if (nearby.places.isEmpty()) {
+                item { Text("Keine Haltestellen in der Nähe.", Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            items(nearby.places, key = { "near-" + it.place.apiValue }) { item ->
+                PlaceItem(item.place, onSelect, distanceMeters = item.distanceMeters)
+            }
+        }
+    }
+}
+
 @Composable
-private fun PlaceItem(place: Place, onSelect: (Place) -> Unit) {
+private fun PlaceItem(place: Place, onSelect: (Place) -> Unit, distanceMeters: Double? = null) {
     ListItem(
         modifier = Modifier.clickable { onSelect(place) }.testTag("place:${place.name}"),
         leadingContent = { Icon(place.icon, contentDescription = null) },
         headlineContent = { Text(place.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = place.area?.let { area -> { Text(area, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        trailingContent = distanceMeters?.let { d -> { Text(formatDistance(d), style = MaterialTheme.typography.labelMedium) } },
     )
 }

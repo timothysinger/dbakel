@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -47,7 +48,8 @@ fun CologneNavigatorAppUi(navController: NavHostController = rememberNavControll
                             selected = currentDestination.isOn(destination),
                             onClick = { navController.navigateToTopLevel(destination) },
                             icon = { Icon(destination.icon, contentDescription = null) },
-                            label = { Text(destination.label) },
+                            // Immer einzeilig, auch auf schmalen Displays
+                            label = { Text(destination.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },
                         )
                     }
                 }

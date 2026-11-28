@@ -12,3 +12,11 @@ object DelayColors {
     val Minor = Color(0xFFEF6C00)
     val Major = Color(0xFFC62828)
 }
+
+/** Gelb für Hinweise ohne Alarm, z. B. „keine Live-Daten“. Text dunkler bzw. heller für Kontrast. */
+object NoticeColors {
+    val IconLight = Color(0xFFF9A825)
+    val TextLight = Color(0xFF8A6300)
+    val IconDark = Color(0xFFFFD54F)
+    val TextDark = Color(0xFFFFE082)
+}

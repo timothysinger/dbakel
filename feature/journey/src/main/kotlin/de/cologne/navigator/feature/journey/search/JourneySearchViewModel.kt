@@ -7,12 +7,14 @@ import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
+import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.model.JourneyOptions
 import de.cologne.navigator.core.model.JourneyQuery
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Route
 import de.cologne.navigator.core.model.SavedSearch
 import de.cologne.navigator.core.model.TransportMode
+import de.cologne.navigator.core.model.location
 import de.cologne.navigator.core.model.toPlace
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -22,7 +24,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -45,11 +46,22 @@ sealed interface Suggestions {
     data object Error : Suggestions
 }
 
+data class NearbyPlace(val place: Place, val distanceMeters: Double)
+
+/** Haltestellen in der Nähe, wie im Bereich „Abfahrten“. */
+sealed interface NearbyPlaces {
+    data object NoPermission : NearbyPlaces
+    data object Loading : NearbyPlaces
+    data class Loaded(val places: List<NearbyPlace>) : NearbyPlaces
+    data object Unavailable : NearbyPlaces
+}
+
 /** Ortsauswahl für Start oder Ziel, solange sie offen ist. */
 data class PickerState(
     val field: PlaceField,
     val query: String = "",
     val suggestions: Suggestions = Suggestions.Idle,
+    val nearby: NearbyPlaces = NearbyPlaces.NoPermission,
 )
 
 data class JourneyFormState(
@@ -70,6 +82,7 @@ data class JourneyFormState(
 class JourneySearchViewModel @Inject constructor(
     private val places: PlaceRepository,
     private val location: LocationProvider,
+    private val stops: StopRepository,
     private val savedSearches: SavedSearchRepository,
     favorites: FavoriteStopsRepository,
 ) : ViewModel() {
@@ -94,10 +107,43 @@ class JourneySearchViewModel @Inject constructor(
 
     // --- Ortsauswahl ---
 
-    fun openPicker(field: PlaceField) = _form.update { it.copy(picker = PickerState(field), locationError = false) }
+    private var nearbyJob: Job? = null
+
+    fun openPicker(field: PlaceField) {
+        _form.update { it.copy(picker = PickerState(field), locationError = false) }
+        loadPickerNearby()
+    }
+
+    /** Haltestellen in der Nähe für die offene Ortsauswahl laden, z. B. nach erteilter Berechtigung. */
+    fun loadPickerNearby() {
+        nearbyJob?.cancel()
+        if (!location.hasPermission()) {
+            updateNearby(NearbyPlaces.NoPermission)
+            return
+        }
+        updateNearby(NearbyPlaces.Loading)
+        nearbyJob = viewModelScope.launch {
+            val here = location.currentLocation()
+            val result = if (here == null) {
+                NearbyPlaces.Unavailable
+            } else {
+                runCatching { stops.nearby(here) }
+                    .map { list ->
+                        list.map { NearbyPlace(it.toPlace(), here.distanceTo(it.location)) }
+                            .sortedBy { it.distanceMeters }
+                            .take(MAX_NEARBY)
+                    }
+                    .fold({ NearbyPlaces.Loaded(it) }, { NearbyPlaces.Unavailable })
+            }
+            updateNearby(result)
+        }
+    }
+
+    private fun updateNearby(nearby: NearbyPlaces) = _form.update { it.copy(picker = it.picker?.copy(nearby = nearby)) }
 
     fun closePicker() {
         suggestJob?.cancel()
+        nearbyJob?.cancel()
         _form.update { it.copy(picker = null) }
     }
 
@@ -121,6 +167,7 @@ class JourneySearchViewModel @Inject constructor(
     fun selectPlace(place: Place) {
         val field = _form.value.picker?.field ?: return
         suggestJob?.cancel()
+        nearbyJob?.cancel()
         _form.update { it.withPlace(field, place).copy(picker = null) }
     }
 
@@ -200,5 +247,6 @@ class JourneySearchViewModel @Inject constructor(
     internal companion object {
         const val SEARCH_DEBOUNCE_MS = 300L
         const val MIN_QUERY_LENGTH = 2
+        const val MAX_NEARBY = 5
     }
 }

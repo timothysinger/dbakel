@@ -27,7 +27,7 @@ enum class TopLevelDestination(
 ) {
     HOME("Start", Icons.Default.Home, HomeRoute, listOf(HomeRoute::class)),
     JOURNEY(
-        "Verbindung",
+        "Route",
         Icons.Default.Route,
         JourneyRoute,
         listOf(JourneyRoute::class, JourneyResultsRoute::class, JourneyDetailRoute::class),
@@ -39,5 +39,5 @@ enum class TopLevelDestination(
         listOf(DeparturesRoute::class, DepartureBoardRoute::class),
     ),
     LINES("Linien", Icons.Default.Timeline, LinesRoute, listOf(LinesRoute::class)),
-    ALERTS("Meldungen", Icons.Default.Warning, AlertsRoute, listOf(AlertsRoute::class)),
+    ALERTS("Infos", Icons.Default.Warning, AlertsRoute, listOf(AlertsRoute::class)),
 }

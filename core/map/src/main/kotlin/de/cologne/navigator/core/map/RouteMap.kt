@@ -1,6 +1,8 @@
 package de.cologne.navigator.core.map
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.view.MotionEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
@@ -95,8 +97,15 @@ fun RouteMap(
 
     LaunchedEffect(mapView) {
         mapView.getMapAsync { m ->
-            m.uiSettings.isRotateGesturesEnabled = false
-            m.uiSettings.isTiltGesturesEnabled = false
+            m.uiSettings.apply {
+                // Ein Finger verschiebt, zwei Finger zoomen, Doppeltippen zoomt eine Stufe hinein
+                isScrollGesturesEnabled = true
+                isZoomGesturesEnabled = true
+                isDoubleTapGesturesEnabled = true
+                isQuickZoomGesturesEnabled = false // Doppeltippen + Ziehen mit einem Finger
+                isRotateGesturesEnabled = false
+                isTiltGesturesEnabled = false
+            }
             m.setStyle(Style.Builder().fromUri(STYLE_URL)) { s ->
                 s.addLayers()
                 map = m
@@ -114,9 +123,17 @@ fun RouteMap(
     }
 }
 
+@SuppressLint("ClickableViewAccessibility")
 private fun createMapView(context: Context): MapView {
     MapLibre.getInstance(context)
-    return MapView(context).also { it.onCreate(null) }
+    return MapView(context).also { view ->
+        view.onCreate(null)
+        // Umgebende scrollbare Elemente sollen Gesten auf der Karte nicht abfangen
+        view.setOnTouchListener { v, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true)
+            false
+        }
+    }
 }
 
 @Composable

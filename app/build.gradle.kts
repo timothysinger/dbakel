@@ -1,3 +1,5 @@
+import java.time.Instant
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -15,11 +17,26 @@ android {
         applicationId = "de.cologne.navigator"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = buildVersionCode()
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        // Fester Debug-Schlüssel im Repository: Lokale Builds und GitHub-Builds sind gleich signiert,
+        // neue APKs lassen sich daher immer über die alte installieren. Nur für den Eigengebrauch.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            // Nur 64-Bit-ARM (praktisch alle Handys seit etwa 2017): spart rund 40 MB nativen Code der Karte
+            ndk { abiFilters += "arm64-v8a" }
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -71,4 +88,13 @@ dependencies {
     testImplementation(libs.roborazzi.junit.rule)
     debugImplementation(platform(libs.androidx.compose.bom))
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+/**
+ * Versionsnummer = Minuten seit 1.1.2026. Steigt mit jedem Build, damit Android ein Update nie als
+ * Downgrade ablehnt; passt bis ins Jahr 6000 in einen Int.
+ */
+fun buildVersionCode(): Int {
+    val start = Instant.parse("2026-01-01T00:00:00Z").epochSecond
+    return ((Instant.now().epochSecond - start) / 60).toInt().coerceAtLeast(1)
 }

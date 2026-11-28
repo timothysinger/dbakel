@@ -6,6 +6,7 @@ import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Route
 import de.cologne.navigator.core.model.TransportMode
 import de.cologne.navigator.feature.journey.search.JourneySearchViewModel
+import de.cologne.navigator.feature.journey.search.NearbyPlaces
 import de.cologne.navigator.feature.journey.search.PlaceField
 import de.cologne.navigator.feature.journey.search.Suggestions
 import de.cologne.navigator.feature.journey.search.TimeChoice
@@ -30,8 +31,44 @@ class JourneySearchViewModelTest {
     private val places = FakePlaceRepository()
     private val location = FakeLocationProvider()
     private val saved = FakeSavedSearchRepository()
+    private val stops = FakeStopRepository()
 
-    private fun viewModel() = JourneySearchViewModel(places, location, saved, FakeFavoriteStopsRepository())
+    private fun viewModel() = JourneySearchViewModel(places, location, stops, saved, FakeFavoriteStopsRepository())
+
+    @Test
+    fun `Ortsauswahl zeigt Haltestellen in der Naehe, naechste zuerst`() = runTest(main.dispatcher) {
+        location.location = GeoPoint(50.93577, 6.947732) // am Neumarkt
+        val vm = viewModel()
+        vm.openPicker(PlaceField.FROM)
+        assertEquals(NearbyPlaces.Loading, vm.form.value.picker?.nearby)
+        runCurrent()
+
+        val loaded = vm.form.value.picker?.nearby as NearbyPlaces.Loaded
+        assertEquals(listOf("Köln Neumarkt", "Köln Poststr."), loaded.places.map { it.place.name })
+        assertEquals(Place.Kind.STOP, loaded.places.first().place.kind)
+        assertTrue(loaded.places.first().distanceMeters < 1.0)
+
+        vm.selectPlace(loaded.places.first().place)
+        assertEquals("de-DELFI_de:05315:11111:1:11", vm.form.value.from?.stopId)
+    }
+
+    @Test
+    fun `ohne Berechtigung keine Haltestellen in der Naehe`() = runTest(main.dispatcher) {
+        location.permission = false
+        val vm = viewModel()
+        vm.openPicker(PlaceField.TO)
+        runCurrent()
+        assertEquals(NearbyPlaces.NoPermission, vm.form.value.picker?.nearby)
+    }
+
+    @Test
+    fun `Fehler beim Laden der Naehe`() = runTest(main.dispatcher) {
+        stops.fail = true
+        val vm = viewModel()
+        vm.openPicker(PlaceField.FROM)
+        runCurrent()
+        assertEquals(NearbyPlaces.Unavailable, vm.form.value.picker?.nearby)
+    }
 
     @Test
     fun `Orte waehlen, tauschen und Suche bauen`() = runTest(main.dispatcher) {

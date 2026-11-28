@@ -60,7 +60,8 @@ import de.cologne.navigator.core.ui.format.formatDuration
 import de.cologne.navigator.core.ui.format.toClock
 import de.cologne.navigator.core.ui.theme.DelayColors
 import de.cologne.navigator.feature.journey.results.TIGHT_TRANSFER
-import de.cologne.navigator.feature.journey.results.journeyWarnings
+import de.cologne.navigator.feature.journey.results.NoticeRow
+import de.cologne.navigator.feature.journey.results.journeyNotices
 
 @Composable
 fun JourneyDetailScreen(
@@ -104,32 +105,28 @@ internal fun JourneyDetailContent(journey: Journey?, onBack: () -> Unit) {
             )
             return@Scaffold
         }
-        LazyColumn(Modifier.padding(padding).fillMaxSize().testTag("journeyDetail")) {
-            item {
-                RouteMap(
-                    segments = remember(journey) { journey.mapSegments() },
-                    markers = remember(journey) { journey.mapMarkers() },
-                    modifier = Modifier.fillMaxWidth().height(260.dp),
-                )
-            }
-            journeyWarnings(journey).forEach { warning ->
-                item {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Warning, contentDescription = null, tint = DelayColors.Major, modifier = Modifier.size(18.dp))
-                        Text(warning, color = DelayColors.Major, modifier = Modifier.padding(start = 6.dp))
-                    }
+        Column(Modifier.padding(padding).fillMaxSize().testTag("journeyDetail")) {
+            // Karte außerhalb der scrollbaren Liste: sonst fängt die Liste das Ziehen mit einem Finger ab
+            RouteMap(
+                segments = remember(journey) { journey.mapSegments() },
+                markers = remember(journey) { journey.mapMarkers() },
+                modifier = Modifier.fillMaxWidth().height(260.dp),
+            )
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                journeyNotices(journey).forEach { notice ->
+                    item { NoticeRow(notice, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
                 }
-            }
-            itemsIndexed(journey.legs) { index, leg ->
-                val previousTransit = journey.legs.take(index).lastOrNull { it is Leg.Transit } as Leg.Transit?
-                when (leg) {
-                    is Leg.Walk -> WalkRow(leg)
-                    is Leg.Transit -> {
-                        if (previousTransit != null) TransferRow(leg.start - previousTransit.end)
-                        TransitSection(leg)
+                itemsIndexed(journey.legs) { index, leg ->
+                    val previousTransit = journey.legs.take(index).lastOrNull { it is Leg.Transit } as Leg.Transit?
+                    when (leg) {
+                        is Leg.Walk -> WalkRow(leg)
+                        is Leg.Transit -> {
+                            if (previousTransit != null) TransferRow(leg.start - previousTransit.end)
+                            TransitSection(leg)
+                        }
                     }
+                    HorizontalDivider()
                 }
-                HorizontalDivider()
             }
         }
     }

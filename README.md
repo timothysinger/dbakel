@@ -47,6 +47,9 @@ Screenshots der Screens neu aufnehmen (landen in `app/screenshots/`):
 ```
 
 Die fertige Debug-APK liegt unter `app/build/outputs/apk/debug/app-debug.apk`.
+Sie enthält nur 64-Bit-ARM-Code (`arm64-v8a`) und wird mit dem festen Schlüssel `app/debug.keystore`
+signiert, damit lokale und GitHub-Builds sich gegenseitig updaten können. Die Versionsnummer
+(`versionCode`) steigt automatisch mit jedem Build.
 Bei jedem Push baut GitHub Actions die App und stellt die APK als Download bereit.
 
 ## Test gegen das echte Transitous-API

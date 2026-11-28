@@ -5,6 +5,7 @@ import de.cologne.navigator.core.data.JourneyRepository
 import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
+import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Journey
 import de.cologne.navigator.core.model.JourneyPage
@@ -57,6 +58,19 @@ fun journey(id: String, startMinutes: Int, line: String = "3"): Journey {
 class FakePlaceRepository : PlaceRepository {
     var results = listOf(NEUMARKT)
     override suspend fun search(query: String) = results
+}
+
+class FakeStopRepository : StopRepository {
+    var nearby = listOf(
+        Stop("de-DELFI_de:05315:11112:1:11", "Köln Poststr.", 50.93168, 6.95005),
+        Stop("de-DELFI_de:05315:11111:1:11", "Köln Neumarkt", 50.93577, 6.947732),
+    )
+    var fail = false
+    override suspend fun search(query: String) = emptyList<Stop>()
+    override suspend fun nearby(point: GeoPoint): List<Stop> {
+        if (fail) error("offline")
+        return nearby
+    }
 }
 
 class FakeLocationProvider(var permission: Boolean = true, var location: GeoPoint? = GeoPoint(50.93, 6.95)) : LocationProvider {
