@@ -22,6 +22,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
 
 @HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
@@ -40,6 +42,20 @@ class NavigationTest {
 
     private fun setContent(dark: Boolean = false) = composeRule.setContent {
         CologneNavigatorTheme(darkTheme = dark) { CologneNavigatorAppUi() }
+    }
+
+    /**
+     * Wartet auf [condition] und lässt dabei die Uhr des Main-Loopers weiterlaufen.
+     * Robolectric hält den Looper an; ohne das würde z. B. das Debounce der Suche nie ablaufen.
+     */
+    private fun waitFor(condition: () -> Boolean) {
+        repeat(50) {
+            composeRule.waitForIdle()
+            if (condition()) return
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        }
+        composeRule.waitForIdle()
+        check(condition()) { "Bedingung nach 5 s (Looper-Zeit) nicht erfüllt" }
     }
 
     private fun openTab(destination: TopLevelDestination) =
@@ -71,14 +87,12 @@ class NavigationTest {
         composeRule.onRoot().captureRoboImage("screenshots/02_abfahrten_suche_leer.png")
 
         composeRule.onNodeWithTag("stopSearchField").performTextInput("Neumarkt")
-        composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt")
-        }
+        waitFor { composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt") }
         composeRule.onRoot().captureRoboImage("screenshots/03_abfahrten_suche_treffer.png")
         composeRule.onNodeWithTag("stop:Köln Neumarkt").performClick()
 
         // Abfahrtstafel mit Daten aus dem Fake
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTagExists("departureList") }
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
         composeRule.onNodeWithText("Köln Neumarkt").assertIsDisplayed()
         composeRule.onNodeWithText("Köln Weiden West").assertIsDisplayed()
         composeRule.onNodeWithText("+14").assertIsDisplayed()
@@ -90,7 +104,7 @@ class NavigationTest {
         // Zurück zur Suche: Favorit erscheint dort
         composeRule.onNodeWithContentDescription("Zurück").performClick()
         composeRule.onNodeWithContentDescription("Suche löschen").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTextExists("Favoriten") }
+        waitFor { composeRule.onAllNodesWithTextExists("Favoriten") }
         composeRule.onRoot().captureRoboImage("screenshots/05_abfahrten_favoriten.png")
     }
 
@@ -108,9 +122,9 @@ class NavigationTest {
         setContent(dark = true)
         openTab(TopLevelDestination.DEPARTURES)
         composeRule.onNodeWithTag("stopSearchField").performTextInput("Neumarkt")
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt") }
+        waitFor { composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt") }
         composeRule.onNodeWithTag("stop:Köln Neumarkt").performClick()
-        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTagExists("departureList") }
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
         composeRule.onRoot().captureRoboImage("screenshots/06_abfahrtstafel_dark.png")
     }
 }
