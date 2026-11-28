@@ -4,8 +4,41 @@ on:
   push:
   pull_request:
 
+# Neuer Push auf denselben Branch bricht den laufenden Lauf ab
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  apk:
+    name: Debug-APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          # Standard ist: nur der Haupt-Branch schreibt den Cache. Hier auch Feature-Branches,
+          # sonst startet jeder Lauf ohne Abhängigkeiten und Build-Cache.
+          cache-read-only: false
+
+      - name: Debug-APK bauen
+        run: ./gradlew assembleDebug --console=plain
+
+      - name: Debug-APK hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+  test:
+    name: Tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -17,9 +50,8 @@ jobs:
           java-version: 21
 
       - uses: gradle/actions/setup-gradle@v4
-
-      - name: Debug-APK bauen
-        run: ./gradlew assembleDebug --console=plain
+        with:
+          cache-read-only: false
 
       - name: Unit- und UI-Tests
         run: ./gradlew testDebugUnitTest :core:model:test -Proborazzi.test.record=true --console=plain
@@ -38,12 +70,3 @@ jobs:
           name: screenshots
           path: app/screenshots/
           if-no-files-found: ignore
-
-      - name: Debug-APK hochladen
-        # auch bei fehlgeschlagenen Tests, solange die APK gebaut wurde
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: warn
