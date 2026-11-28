@@ -89,7 +89,7 @@ class NavigationTest {
         composeRule.onNodeWithTag("stopSearchField").assertIsDisplayed()
 
         openTab(TopLevelDestination.LINES)
-        composeRule.onNodeWithTag("placeholder:Linien").assertIsDisplayed()
+        waitFor { composeRule.onAllNodesWithTagExists("lineList") }
 
         openTab(TopLevelDestination.ALERTS)
         composeRule.onNodeWithTag("placeholder:Meldungen").assertIsDisplayed()
@@ -168,6 +168,45 @@ class NavigationTest {
         composeRule.onNodeWithTag("saved:$SAVED_NAME").performClick()
         waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
         composeRule.onNodeWithContentDescription("Gespeicherte Suche entfernen").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Linie ansehen, Richtung wechseln und Abfahrten eines Halts oeffnen`() {
+        setContent()
+        openTab(TopLevelDestination.LINES)
+        waitFor { composeRule.onAllNodesWithTagExists("line:TRAM:18") }
+        composeRule.onRoot().captureRoboImage("screenshots/13_linien.png")
+
+        composeRule.onNodeWithTag("line:TRAM:18").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("lineDetail") }
+        composeRule.onNodeWithTag("lineStop:Köln Neumarkt").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/14_linie_18.png")
+
+        composeRule.onNodeWithTag("direction:1").performClick()
+        composeRule.onNodeWithText("Köln Thielenbruch").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("lineStop:Köln Neumarkt").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+        composeRule.onNodeWithText("Köln Weiden West").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Abfahrt antippen zeigt den Fahrtverlauf`() {
+        setContent()
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onNodeWithTag("stopSearchField").performTextInput("Neumarkt")
+        waitFor { composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt") }
+        composeRule.onNodeWithTag("stop:Köln Neumarkt").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+
+        composeRule.onNodeWithTag("departure:1:Köln Weiden West").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("tripDetail") }
+        composeRule.onNodeWithText("Köln Moltkestr.").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/15_fahrtverlauf.png")
+
+        // Von dort zur Linie
+        composeRule.onNodeWithContentDescription("Linie ansehen").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("lineDetail") }
     }
 
     @Test

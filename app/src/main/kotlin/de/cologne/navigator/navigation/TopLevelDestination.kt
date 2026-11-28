@@ -14,7 +14,9 @@ import de.cologne.navigator.feature.home.HomeRoute
 import de.cologne.navigator.feature.journey.JourneyDetailRoute
 import de.cologne.navigator.feature.journey.JourneyResultsRoute
 import de.cologne.navigator.feature.journey.JourneyRoute
+import de.cologne.navigator.feature.lines.LineDetailRoute
 import de.cologne.navigator.feature.lines.LinesRoute
+import de.cologne.navigator.feature.lines.TripRoute
 import kotlin.reflect.KClass
 
 /** Die fünf Bereiche der unteren Navigationsleiste. */
@@ -36,8 +38,8 @@ enum class TopLevelDestination(
         "Abfahrten",
         Icons.Default.DepartureBoard,
         DeparturesRoute,
-        listOf(DeparturesRoute::class, DepartureBoardRoute::class),
+        listOf(DeparturesRoute::class, DepartureBoardRoute::class, TripRoute::class),
     ),
-    LINES("Linien", Icons.Default.Timeline, LinesRoute, listOf(LinesRoute::class)),
+    LINES("Linien", Icons.Default.Timeline, LinesRoute, listOf(LinesRoute::class, LineDetailRoute::class)),
     ALERTS("Infos", Icons.Default.Warning, AlertsRoute, listOf(AlertsRoute::class)),
 }

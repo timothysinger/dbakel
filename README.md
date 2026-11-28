@@ -10,6 +10,7 @@ Der Plan steht in [`docs/PROJEKTPLAN.md`](docs/PROJEKTPLAN.md).
 - Phase 0 (Projektgerüst): fertig
 - Phase 1 (Haltestellen und Abfahrten): Haltestellensuche, „In der Nähe“, Favoriten, Live-Abfahrtstafel
 - Phase 2 (Routing): Verbindungssuche mit Optionen, Ergebnisse mit früher/später, Details mit Karte, gespeicherte Suchen und Verlauf
+- Phase 3 (Linieninfo): Linienübersicht, Liniendetail mit Karte und Umsteigelinien, Fahrtverlauf aus der Abfahrtstafel
 - Übrige Bereiche: noch Platzhalter
 
 ## Aufbau
@@ -52,12 +53,25 @@ signiert, damit lokale und GitHub-Builds sich gegenseitig updaten können. Die V
 (`versionCode`) steigt automatisch mit jedem Build.
 Bei jedem Push baut GitHub Actions die App und stellt die APK als Download bereit.
 
+## Liniendaten aktualisieren
+
+`app/src/main/assets/lines.json` enthält Linien und Haltestellenfolgen (Stadtbahn, S-Bahn, VRS-Busse in Köln).
+Sie wird aus den Fahrplandaten von gtfs.de erzeugt; die Linienfarben kommen von Transitous:
+
+```bash
+pip install duckdb
+python3 tools/gtfs-import/import_lines.py
+```
+
+Ohne `--gtfs-dir` lädt das Skript die Fahrplandaten (~350 MB) selbst herunter.
+
 ## Test gegen das echte Transitous-API
 
 Standardmäßig ausgeschaltet, damit Tests ohne Netz laufen:
 
 ```bash
 TRANSITOUS_LIVE=1 ./gradlew :core:network:testDebugUnitTest --tests '*LiveTransitousTest*' -i
+TRANSITOUS_LIVE=1 ./gradlew :core:data:testDebugUnitTest --tests '*LiveLinesTest*' -i
 ```
 
 ## Datenquellen

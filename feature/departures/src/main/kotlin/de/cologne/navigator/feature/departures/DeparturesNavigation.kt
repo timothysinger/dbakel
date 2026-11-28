@@ -43,8 +43,8 @@ fun NavGraphBuilder.departuresScreen(onOpenStop: (Stop) -> Unit) {
     }
 }
 
-fun NavGraphBuilder.departureBoardScreen(onBack: () -> Unit) {
+fun NavGraphBuilder.departureBoardScreen(onBack: () -> Unit, onOpenTrip: (String) -> Unit) {
     composable<DepartureBoardRoute> {
-        DepartureBoardScreen(onBack = onBack)
+        DepartureBoardScreen(onBack = onBack, onOpenTrip = onOpenTrip)
     }
 }

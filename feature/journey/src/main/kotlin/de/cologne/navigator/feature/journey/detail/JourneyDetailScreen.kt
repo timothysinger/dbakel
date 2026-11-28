@@ -53,6 +53,7 @@ import de.cologne.navigator.core.model.Leg
 import de.cologne.navigator.core.model.LegStop
 import de.cologne.navigator.core.ui.component.LineBadge
 import de.cologne.navigator.core.ui.component.TimeWithDelay
+import de.cologne.navigator.core.ui.component.TimelineRow
 import de.cologne.navigator.core.ui.component.fallbackColor
 import de.cologne.navigator.core.ui.component.label
 import de.cologne.navigator.core.ui.format.formatDistance
@@ -175,11 +176,11 @@ private fun TransitSection(leg: Leg.Transit) {
                 if (leg.isCancelled) Text("fällt aus", color = DelayColors.Major, fontWeight = FontWeight.Bold)
             }
         }
-        StopLine(color, top = false) {
+        TimelineRow(color, top = false) {
             StopRow(leg.from, leg.scheduledStart, leg.start, leg.isRealtime, emphasized = true)
         }
         if (leg.intermediateStops.isNotEmpty()) {
-            StopLine(color, dot = false) {
+            TimelineRow(color, dot = false) {
                 Row(
                     Modifier.clickable { expanded = !expanded }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -194,40 +195,15 @@ private fun TransitSection(leg: Leg.Transit) {
             }
             if (expanded) {
                 leg.intermediateStops.forEach { stop ->
-                    StopLine(color, smallDot = true) {
+                    TimelineRow(color, smallDot = true) {
                         StopRow(stop, stop.scheduledTime, stop.time, leg.isRealtime, emphasized = false)
                     }
                 }
             }
         }
-        StopLine(color, bottom = false) {
+        TimelineRow(color, bottom = false) {
             StopRow(leg.to, leg.scheduledEnd, leg.end, leg.isRealtime, emphasized = true)
         }
-    }
-}
-
-/** Senkrechte Linie in Linienfarbe mit Punkt, daneben der Inhalt. */
-@Composable
-private fun StopLine(
-    color: Color,
-    top: Boolean = true,
-    bottom: Boolean = true,
-    dot: Boolean = true,
-    smallDot: Boolean = false,
-    content: @Composable () -> Unit,
-) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(start = 16.dp, end = 16.dp)) {
-        Box(Modifier.width(56.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.width(4.dp).weight(1f).background(if (top) color else Color.Transparent))
-                Box(Modifier.width(4.dp).weight(1f).background(if (bottom) color else Color.Transparent))
-            }
-            if (dot) {
-                val size = if (smallDot) 8.dp else 14.dp
-                Box(Modifier.size(size).background(Color.White, CircleShape).padding(2.dp).background(color, CircleShape))
-            }
-        }
-        Box(Modifier.weight(1f).padding(start = 12.dp)) { content() }
     }
 }
 

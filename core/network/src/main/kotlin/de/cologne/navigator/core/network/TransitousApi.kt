@@ -3,10 +3,13 @@ package de.cologne.navigator.core.network
 import de.cologne.navigator.core.model.Departure
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.JourneyPage
+import de.cologne.navigator.core.model.Leg
+import de.cologne.navigator.core.model.location
 import de.cologne.navigator.core.model.JourneyQuery
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.network.dto.MatchDto
+import de.cologne.navigator.core.network.dto.ItineraryDto
 import de.cologne.navigator.core.network.dto.PlanResponseDto
 import de.cologne.navigator.core.network.dto.StopTimesResponseDto
 import io.ktor.client.HttpClient
@@ -74,6 +77,25 @@ class TransitousApi @Inject constructor(private val client: HttpClient) {
             if (query.options.wheelchairAccessible) parameter("pedestrianProfile", "WHEELCHAIR")
             cursor?.let { parameter("pageCursor", it) }
         }.body<PlanResponseDto>().toJourneyPage()
+
+    /** Verlauf einer Fahrt mit allen Halten, Echtzeit und Streckengeometrie; `null` wenn unbekannt. */
+    suspend fun trip(tripId: String): Leg.Transit? =
+        client.get("api/v5/trip") { parameter("tripId", tripId) }
+            .body<ItineraryDto>()
+            .legs
+            .map { it.toLeg() }
+            .filterIsInstance<Leg.Transit>()
+            .firstOrNull()
+
+    /**
+     * Ordnet einer Haltestelle aus dem Fahrplan (Name und Lage) die Transitous-Haltestelle zu:
+     * gleichnamig in der Nähe, sonst die nächste innerhalb von [maxDistanceMeters].
+     */
+    suspend fun resolveStop(name: String, point: GeoPoint, maxDistanceMeters: Double = 300.0): Stop? {
+        val candidates = nearbyStops(point)
+        return candidates.firstOrNull { it.name == name }
+            ?: candidates.minByOrNull { it.location.distanceTo(point) }?.takeIf { it.location.distanceTo(point) <= maxDistanceMeters }
+    }
 
     /** Nächste Abfahrten an einer Haltestelle ab [time] (Standard: jetzt). */
     suspend fun departures(stopId: String, count: Int = 40, time: Instant? = null): List<Departure> =

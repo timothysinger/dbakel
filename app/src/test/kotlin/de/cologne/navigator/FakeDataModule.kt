@@ -7,6 +7,7 @@ import dagger.hilt.testing.TestInstallIn
 import de.cologne.navigator.core.data.DepartureRepository
 import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.data.JourneyRepository
+import de.cologne.navigator.core.data.LineRepository
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.LocationProvider
@@ -20,6 +21,9 @@ import de.cologne.navigator.core.model.JourneyQuery
 import de.cologne.navigator.core.model.Leg
 import de.cologne.navigator.core.model.LegStop
 import de.cologne.navigator.core.model.Line
+import de.cologne.navigator.core.model.LineDirection
+import de.cologne.navigator.core.model.LineStop
+import de.cologne.navigator.core.model.TransitLine
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Route
 import de.cologne.navigator.core.model.SavedSearch
@@ -157,6 +161,38 @@ object FakeDataModule {
         override fun observeRecent(limit: Int) = recent
         override suspend fun addRecent(route: Route) { recent.value = listOf(route) + recent.value.filterNot { it == route } }
         override suspend fun clearRecent() { recent.value = emptyList() }
+    }
+
+    @Provides
+    @Singleton
+    fun lines(clock: Clock): LineRepository = object : LineRepository {
+        val l18 = TransitLine(
+            Line("18", TransportMode.TRAM, 0xFF85D1F5, 0xFF000000),
+            listOf(
+                LineDirection("Köln Klettenbergpark", listOf(LineStop("Köln Thielenbruch", 50.98, 7.07), LineStop("Köln Neumarkt", 50.9357, 6.9477), LineStop("Köln Klettenbergpark", 50.91, 6.92))),
+                LineDirection("Köln Thielenbruch", listOf(LineStop("Köln Klettenbergpark", 50.91, 6.92), LineStop("Köln Neumarkt", 50.9357, 6.9477), LineStop("Köln Thielenbruch", 50.98, 7.07))),
+            ),
+        )
+        val l1 = TransitLine(
+            Line("1", TransportMode.TRAM, 0xFFE1081C, 0xFFFFFFFF),
+            listOf(LineDirection("Köln Weiden West", listOf(LineStop("Bergisch Gladbach Bensberg", 50.96, 7.16), LineStop("Köln Neumarkt", 50.9357, 6.9477), LineStop("Köln Weiden West", 50.94, 6.82)))),
+        )
+        val all = listOf(l1, l18)
+        override suspend fun lines() = all
+        override suspend fun line(id: String) = all.firstOrNull { it.id == id }
+        override suspend fun linesAt(stopName: String) = all.filter { l -> l.directions.any { d -> d.stops.any { it.name == stopName } } }
+        override suspend fun liveTrip(line: TransitLine, direction: LineDirection): Leg.Transit? = null
+        override suspend fun resolveStop(stop: LineStop): Stop? = TEST_NEUMARKT.takeIf { stop.name == TEST_NEUMARKT.name }
+        override suspend fun trip(tripId: String): Leg.Transit {
+            val now = clock.now()
+            fun s(name: String, min: Int, track: String?) = LegStop(name, null, 50.93, 6.94, now + min.minutes, now + (min + 2).minutes, track)
+            return Leg.Transit(
+                s("Köln Neumarkt", 0, "4"), s("Köln Weiden West", 20, "1"), now + 2.minutes, now + 22.minutes, emptyList(),
+                now, now + 20.minutes, Line("1", TransportMode.TRAM, 0xFFE1081C, 0xFFFFFFFF), "Köln Weiden West", tripId,
+                listOf(s("Köln Rudolfplatz", 3, "2"), s("Köln Moltkestr.", 5, "2"), s("Köln Aachener Str./Gürtel", 8, "2")),
+                isRealtime = true, isCancelled = false,
+            )
+        }
     }
 
     @Provides

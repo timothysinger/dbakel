@@ -3,3 +3,7 @@ plugins {
 }
 
 android { namespace = "de.cologne.navigator.feature.lines" }
+
+dependencies {
+    implementation(project(":core:map"))
+}

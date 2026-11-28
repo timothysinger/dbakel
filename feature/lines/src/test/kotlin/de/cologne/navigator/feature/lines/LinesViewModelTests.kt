@@ -1,0 +1,156 @@
+package de.cologne.navigator.feature.lines
+
+import androidx.lifecycle.SavedStateHandle
+import de.cologne.navigator.core.data.LineRepository
+import de.cologne.navigator.core.model.GeoPoint
+import de.cologne.navigator.core.model.Leg
+import de.cologne.navigator.core.model.LegStop
+import de.cologne.navigator.core.model.Line
+import de.cologne.navigator.core.model.LineDirection
+import de.cologne.navigator.core.model.LineStop
+import de.cologne.navigator.core.model.Stop
+import de.cologne.navigator.core.model.TransitLine
+import de.cologne.navigator.core.model.TransportMode
+import de.cologne.navigator.feature.lines.detail.Geometry
+import de.cologne.navigator.feature.lines.detail.LineDetailEvent
+import de.cologne.navigator.feature.lines.detail.LineDetailViewModel
+import de.cologne.navigator.feature.lines.overview.LinesViewModel
+import de.cologne.navigator.feature.lines.trip.TripViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.Instant
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+private fun stop(name: String, lat: Double = 50.9, lon: Double = 6.9) = LineStop(name, lat, lon)
+
+private val L18 = TransitLine(
+    Line("18", TransportMode.TRAM, 0xFF85D1F5),
+    listOf(
+        LineDirection("Köln Klettenbergpark", listOf(stop("Köln Thielenbruch"), stop("Köln Neumarkt"), stop("Köln Klettenbergpark"))),
+        LineDirection("Köln Thielenbruch", listOf(stop("Köln Klettenbergpark"), stop("Köln Neumarkt"), stop("Köln Thielenbruch"))),
+    ),
+)
+private val L1 = TransitLine(
+    Line("1", TransportMode.TRAM, 0xFFE1081C),
+    listOf(LineDirection("Köln Weiden West", listOf(stop("Bensberg"), stop("Köln Neumarkt"), stop("Köln Weiden West")))),
+)
+private val S12 = TransitLine(Line("S12", TransportMode.SUBURBAN), listOf(LineDirection("Hennef Bf", listOf(stop("Horrem"), stop("Köln Ehrenfeld Bf"), stop("Hennef Bf")))))
+private val B136 = TransitLine(Line("136", TransportMode.BUS), listOf(LineDirection("Köln Hohenlind", listOf(stop("Köln Neumarkt"), stop("Köln Hohenlind")))))
+
+private fun liveLeg(line: Line): Leg.Transit {
+    val t = Instant.parse("2026-11-28T20:00:00Z")
+    val s = { n: String -> LegStop(n, null, 50.9, 6.9, t, t, null) }
+    return Leg.Transit(s("Köln Thielenbruch"), s("Köln Klettenbergpark"), t, t, listOf(GeoPoint(50.9, 6.9), GeoPoint(50.95, 7.0), GeoPoint(51.0, 7.1)), t, t, line, "Köln Klettenbergpark", "trip-1", emptyList(), true, false)
+}
+
+private class FakeLineRepository : LineRepository {
+    val all = listOf(L1, L18, S12, B136)
+    var live: Leg.Transit? = null
+    var resolved: Stop? = Stop("de-DELFI_x", "Köln Neumarkt", 50.93, 6.94)
+    val liveRequests = mutableListOf<String>()
+    override suspend fun lines() = all
+    override suspend fun line(id: String) = all.firstOrNull { it.id == id }
+    override suspend fun linesAt(stopName: String) = all.filter { l -> l.directions.any { d -> d.stops.any { it.name == stopName } } }
+    override suspend fun liveTrip(line: TransitLine, direction: LineDirection): Leg.Transit? {
+        liveRequests += direction.headsign
+        return live
+    }
+    override suspend fun resolveStop(stop: LineStop) = resolved
+    override suspend fun trip(tripId: String) = if (tripId == "trip-1") liveLeg(L18.line) else null
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LinesViewModelTests {
+
+    private val repo = FakeLineRepository()
+
+    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `Uebersicht gruppiert nach Stadtbahn, S-Bahn, Bus`() = runTest {
+        val vm = LinesViewModel(repo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        val s = vm.state.value
+        assertEquals(listOf(TransportMode.TRAM, TransportMode.SUBURBAN, TransportMode.BUS), s.groups.map { it.mode })
+        assertEquals(listOf("1", "18"), s.groups.first().lines.map { it.line.name })
+    }
+
+    @Test
+    fun `Suche nach Nummer und nach Halt`() = runTest {
+        val vm = LinesViewModel(repo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        vm.onQueryChange("s12")
+        assertEquals(listOf("S12"), vm.state.value.groups.flatMap { it.lines }.map { it.line.name })
+        vm.onQueryChange("1")
+        assertEquals(listOf("1", "18", "136"), vm.state.value.groups.flatMap { it.lines }.map { it.line.name })
+        vm.onQueryChange("Ehrenfeld")
+        assertEquals(listOf("S12"), vm.state.value.groups.flatMap { it.lines }.map { it.line.name })
+    }
+
+    private fun detail(id: String = L18.id) = LineDetailViewModel(SavedStateHandle(mapOf("lineId" to id)), repo)
+
+    @Test
+    fun `Detail ohne aktuelle Fahrt zeigt gerade Verbindungen und Umsteigelinien`() = runTest {
+        val vm = detail()
+        val s = vm.state.value
+        assertEquals(L18, s.line)
+        assertEquals(Geometry.Straight, s.geometry)
+        assertEquals(setOf("1", "136"), s.transfers.getValue("Köln Neumarkt").map { it.line.name }.toSet())
+        assertTrue(s.transfers.getValue("Köln Thielenbruch").isEmpty())
+    }
+
+    @Test
+    fun `Richtung wechseln laedt die Geometrie neu`() = runTest {
+        repo.live = liveLeg(L18.line)
+        val vm = detail()
+        assertTrue(vm.state.value.geometry is Geometry.Live)
+        vm.selectDirection(1)
+        assertEquals("Köln Thielenbruch", vm.state.value.direction?.headsign)
+        assertEquals(listOf("Köln Klettenbergpark", "Köln Thielenbruch"), repo.liveRequests)
+        vm.selectDirection(1)
+        assertEquals("gleiche Richtung lädt nicht erneut", 2, repo.liveRequests.size)
+    }
+
+    @Test
+    fun `unbekannte Linie`() = runTest {
+        assertTrue(detail("TRAM:99").state.value.notFound)
+    }
+
+    @Test
+    fun `Halt antippen oeffnet Abfahrten oder meldet Fehler`() = runTest {
+        val vm = detail()
+        val first = async(UnconfinedTestDispatcher(testScheduler)) { vm.events.first() }
+        vm.openStop(stop("Köln Neumarkt"))
+        assertEquals(LineDetailEvent.OpenStop(repo.resolved!!), first.await())
+        assertNull(vm.state.value.resolvingStop)
+
+        repo.resolved = null
+        val second = async(UnconfinedTestDispatcher(testScheduler)) { vm.events.first() }
+        vm.openStop(stop("Köln Neumarkt"))
+        assertEquals(LineDetailEvent.StopNotFound("Köln Neumarkt"), second.await())
+    }
+
+    @Test
+    fun `Fahrtverlauf mit Verweis auf die Linie`() = runTest {
+        val vm = TripViewModel(SavedStateHandle(mapOf("tripId" to "trip-1")), repo)
+        val s = vm.state.value
+        assertEquals("18", s.trip?.line?.name)
+        assertEquals("TRAM:18", s.lineId)
+
+        val missing = TripViewModel(SavedStateHandle(mapOf("tripId" to "weg")), repo)
+        assertTrue(missing.state.value.hasError)
+    }
+}

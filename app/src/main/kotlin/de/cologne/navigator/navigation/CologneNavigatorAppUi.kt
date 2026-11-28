@@ -29,7 +29,11 @@ import de.cologne.navigator.feature.journey.JourneyResultsRoute
 import de.cologne.navigator.feature.journey.journeyDetailScreen
 import de.cologne.navigator.feature.journey.journeyResultsScreen
 import de.cologne.navigator.feature.journey.journeyScreen
+import de.cologne.navigator.feature.lines.LineDetailRoute
+import de.cologne.navigator.feature.lines.TripRoute
+import de.cologne.navigator.feature.lines.lineDetailScreen
 import de.cologne.navigator.feature.lines.linesScreen
+import de.cologne.navigator.feature.lines.tripScreen
 import de.cologne.navigator.feature.settings.SettingsRoute
 import de.cologne.navigator.feature.settings.settingsScreen
 
@@ -69,8 +73,19 @@ fun CologneNavigatorAppUi(navController: NavHostController = rememberNavControll
             )
             journeyDetailScreen(onBack = navController::popBackStack)
             departuresScreen(onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) })
-            departureBoardScreen(onBack = navController::popBackStack)
-            linesScreen()
+            departureBoardScreen(
+                onBack = navController::popBackStack,
+                onOpenTrip = { tripId -> navController.navigate(TripRoute(tripId)) },
+            )
+            linesScreen(onOpenLine = { id -> navController.navigate(LineDetailRoute(id)) })
+            lineDetailScreen(
+                onBack = navController::popBackStack,
+                onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) },
+            )
+            tripScreen(
+                onBack = navController::popBackStack,
+                onOpenLine = { id -> navController.navigate(LineDetailRoute(id)) },
+            )
             alertsScreen()
             settingsScreen(onBack = navController::popBackStack)
         }

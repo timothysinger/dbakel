@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.departures.board
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,6 +71,7 @@ private val CLOCK_TICK = 15.seconds
 @Composable
 fun DepartureBoardScreen(
     onBack: () -> Unit,
+    onOpenTrip: (String) -> Unit,
     viewModel: DepartureBoardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -99,6 +101,7 @@ fun DepartureBoardScreen(
         onRefresh = { viewModel.refresh(userInitiated = true) },
         onToggleMode = viewModel::toggleMode,
         onToggleFavorite = viewModel::toggleFavorite,
+        onOpenTrip = onOpenTrip,
     )
 }
 
@@ -111,6 +114,7 @@ internal fun DepartureBoardContent(
     onRefresh: () -> Unit,
     onToggleMode: (TransportMode) -> Unit,
     onToggleFavorite: () -> Unit,
+    onOpenTrip: (String) -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -165,7 +169,7 @@ internal fun DepartureBoardContent(
                         item { ModeFilter(state.availableModes, state.selectedModes, onToggleMode) }
                     }
                     items(state.visibleDepartures, key = { it.tripId + it.scheduledTime }) { departure ->
-                        DepartureRow(departure, now)
+                        DepartureRow(departure, now, onClick = { onOpenTrip(departure.tripId) })
                         HorizontalDivider(Modifier.padding(start = 72.dp))
                     }
                 }
@@ -196,7 +200,7 @@ private fun ModeFilter(
 }
 
 @Composable
-internal fun DepartureRow(departure: Departure, now: Instant) {
+internal fun DepartureRow(departure: Departure, now: Instant, onClick: () -> Unit = {}) {
     val delay = departure.delayMinutes
     val timeColor = when {
         departure.isCancelled -> DelayColors.Major
@@ -215,6 +219,8 @@ internal fun DepartureRow(departure: Departure, now: Instant) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .testTag("departure:${departure.line.name}:${departure.headsign}")
             .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
