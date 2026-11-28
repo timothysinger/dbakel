@@ -23,8 +23,6 @@ Die App ist nur für den Eigengebrauch gedacht, deshalb dürfen kostenlose, nich
 - Home-Screen-Widget mit Abfahrten bzw. der nächsten Verbindung
 - Benachrichtigungen bei Verspätungen auf gespeicherten Strecken
 - Fahrtbegleitung („Nächster Halt“, „Jetzt aussteigen“)
-- Aufzugsstatus der KVB (KVB Open Data)
-- KVB-Rad und Sharing auf der Karte
 
 ---
 
@@ -42,7 +40,6 @@ Die App ist nur für den Eigengebrauch gedacht, deshalb dürfen kostenlose, nich
 | Karte | MapLibre mit freien OSM-Vektorkacheln (z. B. OpenFreeMap) | 🟡 Kachelquelle noch festlegen |
 
 **Hinweise**
-- Transitous wird ehrenamtlich betrieben und läuft ohne Garantie. Die App soll Ausfälle sauber anzeigen und sparsam abfragen (Caching, kein Dauer-Polling).
 - Zeiten liefert Transitous in UTC; in der App immer in `Europe/Berlin` umrechnen.
 - Für S-Bahn und Regionalzüge fehlt bei Transitous teilweise das Gleis. Ergänzung über das DB Timetables API ist möglich (kostenlos, 60 Anfragen pro Minute), aber erst später.
 - Haltestellen-IDs von Transitous haben die Form `de-DELFI_de:05315:11111:1:11`. Der Teil nach `de-DELFI_` ist die bundesweite Haltestellen-ID (DHID) und passt zu den Fahrplandaten von gtfs.de.
@@ -214,7 +211,6 @@ Der Einstieg für den Alltag, alles mit einem Tippen erreichbar.
 - Widget (Glance)
 - Benachrichtigungen für gespeicherte Strecken (WorkManager)
 - Gleise für S-Bahn und Regionalzüge über das DB Timetables API
-- Aufzugsstatus der KVB
 - Eventuell eigener MOTIS-Server, falls Transitous nicht zuverlässig genug ist
 
 ---
@@ -223,7 +219,7 @@ Der Einstieg für den Alltag, alles mit einem Tippen erreichbar.
 
 | Risiko | Auswirkung | Gegenmaßnahme |
 |---|---|---|
-| Transitous fällt aus oder ändert das API | Routing und Abfahrten gehen nicht | Saubere Fehleranzeige; Datenquelle hinter einer Schnittstelle kapseln, damit später ein eigener MOTIS-Server oder eine andere Quelle eingesetzt werden kann |
+| Transitous ändert das API | Routing und Abfahrten gehen nicht | Datenquelle hinter einer Schnittstelle kapseln, damit später ein eigener MOTIS-Server oder eine andere Quelle eingesetzt werden kann |
 | Echtzeit fehlt zeitweise (z. B. nach Fahrplanwechsel bei DELFI) | Nur Planzeiten | Planzeiten klar als solche kennzeichnen |
 | KVB-Website ändert sich | KVB-Meldungen fallen aus | Fehler abfangen, Hinweis anzeigen, Parser einfach anpassbar halten |
 | Kein offizielles KVB-Meldungs-API | Lücke bei Funktion 4 | Bei VRS nachfragen, ob der eigene Echtzeitfeed Meldungen enthält (api@vrs.de) |
