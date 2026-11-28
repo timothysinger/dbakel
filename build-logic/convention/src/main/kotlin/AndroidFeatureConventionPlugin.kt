@@ -12,9 +12,11 @@ class AndroidFeatureConventionPlugin : Plugin<Project> {
         dependencies {
             add("implementation", project(":core:model"))
             add("implementation", project(":core:ui"))
+            add("implementation", project(":core:data"))
             add("implementation", libs.lib("androidx-lifecycle-runtime-compose"))
             add("implementation", libs.lib("androidx-lifecycle-viewmodel-compose"))
             add("implementation", libs.lib("androidx-navigation-compose"))
+            add("implementation", libs.lib("androidx-activity-compose"))
             add("implementation", libs.lib("hilt-navigation-compose"))
             add("implementation", libs.lib("kotlinx-serialization-json"))
         }

@@ -7,7 +7,9 @@ Der Plan steht in [`docs/PROJEKTPLAN.md`](docs/PROJEKTPLAN.md).
 
 ## Stand
 
-Phase 0 (Projektgerüst): App mit fünf Bereichen in der unteren Leiste und Platzhalter-Screens.
+- Phase 0 (Projektgerüst): fertig
+- Phase 1 (Haltestellen und Abfahrten): Haltestellensuche, „In der Nähe“, Favoriten, Live-Abfahrtstafel
+- Übrige Bereiche: noch Platzhalter
 
 ## Aufbau
 
@@ -16,6 +18,7 @@ app/                 Einstieg, Navigation
 core/model/          Datenmodelle (reines Kotlin)
 core/network/        HTTP-Client für Transitous
 core/database/       Room-Datenbank (Favoriten usw.)
+core/data/           Repositories und Standort, Schnittstelle zwischen Daten und Features
 core/ui/             Theme und gemeinsame Compose-Bausteine
 feature/*            ein Modul pro Bereich
 build-logic/         gemeinsame Gradle-Konfiguration

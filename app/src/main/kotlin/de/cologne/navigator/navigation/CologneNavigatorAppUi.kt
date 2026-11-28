@@ -18,6 +18,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import de.cologne.navigator.feature.alerts.alertsScreen
+import de.cologne.navigator.feature.departures.DepartureBoardRoute
+import de.cologne.navigator.feature.departures.departureBoardScreen
 import de.cologne.navigator.feature.departures.departuresScreen
 import de.cologne.navigator.feature.home.HomeRoute
 import de.cologne.navigator.feature.home.homeScreen
@@ -30,7 +32,7 @@ import de.cologne.navigator.feature.settings.settingsScreen
 fun CologneNavigatorAppUi(navController: NavHostController = rememberNavController()) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    val showBottomBar = TopLevelDestination.entries.any { currentDestination.isOn(it) }
+    val showBottomBar = currentDestination?.hasRoute(SettingsRoute::class) != true
 
     Scaffold(
         bottomBar = {
@@ -55,7 +57,8 @@ fun CologneNavigatorAppUi(navController: NavHostController = rememberNavControll
         ) {
             homeScreen(onOpenSettings = { navController.navigate(SettingsRoute) })
             journeyScreen()
-            departuresScreen()
+            departuresScreen(onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) })
+            departureBoardScreen(onBack = navController::popBackStack)
             linesScreen()
             alertsScreen()
             settingsScreen(onBack = navController::popBackStack)
@@ -64,7 +67,7 @@ fun CologneNavigatorAppUi(navController: NavHostController = rememberNavControll
 }
 
 private fun NavDestination?.isOn(destination: TopLevelDestination): Boolean =
-    this?.hierarchy?.any { it.hasRoute(destination.routeClass) } == true
+    this?.hierarchy?.any { dest -> destination.routeClasses.any { dest.hasRoute(it) } } == true
 
 private fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
     navigate(destination.route) {

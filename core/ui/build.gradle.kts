@@ -7,4 +7,5 @@ android { namespace = "de.cologne.navigator.core.ui" }
 
 dependencies {
     api(project(":core:model"))
+    testImplementation(libs.junit)
 }

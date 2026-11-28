@@ -1,16 +1,21 @@
 package de.cologne.navigator
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.captureRoboImage
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
 import de.cologne.navigator.core.ui.theme.CologneNavigatorTheme
 import de.cologne.navigator.navigation.CologneNavigatorAppUi
 import de.cologne.navigator.navigation.TopLevelDestination
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,17 +23,27 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+@HiltAndroidTest
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi", application = HiltTestApplication::class)
 class NavigationTest {
 
-    @get:Rule
-    val composeRule = createComposeRule()
+    @get:Rule(order = 0)
+    val hiltRule = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val composeRule = createAndroidComposeRule<HiltTestActivity>()
+
+    @Before
+    fun setUp() = hiltRule.inject()
 
     private fun setContent(dark: Boolean = false) = composeRule.setContent {
         CologneNavigatorTheme(darkTheme = dark) { CologneNavigatorAppUi() }
     }
+
+    private fun openTab(destination: TopLevelDestination) =
+        composeRule.onNodeWithText(destination.label, useUnmergedTree = true).performClick()
 
     @Test
     fun `alle fuenf Bereiche sind ueber die untere Leiste erreichbar`() {
@@ -36,17 +51,47 @@ class NavigationTest {
         composeRule.onNodeWithText("Cologne Navigator").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("screenshots/01_start.png")
 
-        val expectedTitles = mapOf(
-            TopLevelDestination.JOURNEY to "Verbindung",
-            TopLevelDestination.DEPARTURES to "Abfahrten",
-            TopLevelDestination.LINES to "Linien",
-            TopLevelDestination.ALERTS to "Meldungen",
-        )
-        expectedTitles.entries.forEachIndexed { index, (destination, title) ->
-            composeRule.onNodeWithText(destination.label, useUnmergedTree = true).performClick()
-            composeRule.onNodeWithTag("placeholder:$title").assertIsDisplayed()
-            composeRule.onRoot().captureRoboImage("screenshots/0${index + 2}_${destination.name.lowercase()}.png")
+        openTab(TopLevelDestination.JOURNEY)
+        composeRule.onNodeWithTag("placeholder:Verbindung").assertIsDisplayed()
+
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onNodeWithTag("stopSearchField").assertIsDisplayed()
+
+        openTab(TopLevelDestination.LINES)
+        composeRule.onNodeWithTag("placeholder:Linien").assertIsDisplayed()
+
+        openTab(TopLevelDestination.ALERTS)
+        composeRule.onNodeWithTag("placeholder:Meldungen").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Haltestelle suchen, Abfahrten ansehen und als Favorit speichern`() {
+        setContent()
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onRoot().captureRoboImage("screenshots/02_abfahrten_suche_leer.png")
+
+        composeRule.onNodeWithTag("stopSearchField").performTextInput("Neumarkt")
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt")
         }
+        composeRule.onRoot().captureRoboImage("screenshots/03_abfahrten_suche_treffer.png")
+        composeRule.onNodeWithTag("stop:Köln Neumarkt").performClick()
+
+        // Abfahrtstafel mit Daten aus dem Fake
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTagExists("departureList") }
+        composeRule.onNodeWithText("Köln Neumarkt").assertIsDisplayed()
+        composeRule.onNodeWithText("Köln Weiden West").assertIsDisplayed()
+        composeRule.onNodeWithText("+14").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/04_abfahrtstafel.png")
+
+        composeRule.onNodeWithContentDescription("Als Favorit speichern").performClick()
+        composeRule.onNodeWithContentDescription("Favorit entfernen").assertIsDisplayed()
+
+        // Zurück zur Suche: Favorit erscheint dort
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        composeRule.onNodeWithContentDescription("Suche löschen").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTextExists("Favoriten") }
+        composeRule.onRoot().captureRoboImage("screenshots/05_abfahrten_favoriten.png")
     }
 
     @Test
@@ -54,14 +99,24 @@ class NavigationTest {
         setContent()
         composeRule.onNodeWithContentDescription("Einstellungen").performClick()
         composeRule.onNodeWithTag("placeholder:Einstellungen").assertIsDisplayed()
-        composeRule.onRoot().captureRoboImage("screenshots/06_settings.png")
         composeRule.onNodeWithContentDescription("Zurück").performClick()
         composeRule.onNodeWithText("Cologne Navigator").assertIsDisplayed()
     }
 
     @Test
-    fun `Startscreen im Dark Mode`() {
+    fun `Abfahrtstafel im Dark Mode`() {
         setContent(dark = true)
-        composeRule.onRoot().captureRoboImage("screenshots/07_start_dark.png")
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onNodeWithTag("stopSearchField").performTextInput("Neumarkt")
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt") }
+        composeRule.onNodeWithTag("stop:Köln Neumarkt").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodesWithTagExists("departureList") }
+        composeRule.onRoot().captureRoboImage("screenshots/06_abfahrtstafel_dark.png")
     }
 }
+
+private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTagExists(tag: String) =
+    onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTextExists(text: String) =
+    onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().isNotEmpty()

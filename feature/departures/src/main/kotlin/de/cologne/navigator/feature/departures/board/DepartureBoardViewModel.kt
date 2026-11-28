@@ -1,0 +1,103 @@
+package de.cologne.navigator.feature.departures.board
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import de.cologne.navigator.core.data.DepartureRepository
+import de.cologne.navigator.core.data.FavoriteStopsRepository
+import de.cologne.navigator.core.model.Departure
+import de.cologne.navigator.core.model.Stop
+import de.cologne.navigator.core.model.TransportMode
+import de.cologne.navigator.feature.departures.boardStop
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
+import javax.inject.Inject
+
+data class DepartureBoardUiState(
+    val stop: Stop,
+    val departures: List<Departure> = emptyList(),
+    /** Erstes Laden, noch keine Daten. */
+    val isLoading: Boolean = true,
+    /** Vom Nutzer angestoßenes Aktualisieren (Pull to refresh). */
+    val isRefreshing: Boolean = false,
+    /** Letzter Abruf ist fehlgeschlagen; bisherige Daten bleiben sichtbar. */
+    val hasError: Boolean = false,
+    val lastUpdated: Instant? = null,
+    val selectedModes: Set<TransportMode> = emptySet(),
+    val isFavorite: Boolean = false,
+) {
+    /** Verkehrsmittel, die an dieser Haltestelle vorkommen, für die Filter-Chips. */
+    val availableModes: List<TransportMode>
+        get() = departures.map { it.line.mode }.distinct().sortedBy { it.ordinal }
+
+    val visibleDepartures: List<Departure>
+        get() = if (selectedModes.isEmpty()) departures else departures.filter { it.line.mode in selectedModes }
+}
+
+@HiltViewModel
+class DepartureBoardViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val departures: DepartureRepository,
+    private val favorites: FavoriteStopsRepository,
+    private val clock: Clock,
+) : ViewModel() {
+
+    private val stop = savedStateHandle.boardStop()
+
+    private val _state = MutableStateFlow(DepartureBoardUiState(stop))
+    val state: StateFlow<DepartureBoardUiState> = _state.asStateFlow()
+
+    private var refreshInFlight = false
+
+    init {
+        viewModelScope.launch {
+            favorites.observeIsFavorite(stop.id).collect { fav -> _state.update { it.copy(isFavorite = fav) } }
+        }
+    }
+
+    /** Lädt die Abfahrten neu. [userInitiated] zeigt den Pull-to-refresh-Indikator. */
+    fun refresh(userInitiated: Boolean = false) {
+        if (refreshInFlight) return
+        refreshInFlight = true
+        if (userInitiated) _state.update { it.copy(isRefreshing = true) }
+        viewModelScope.launch {
+            val result = runCatching { departures.departures(stop.id) }
+            _state.update { current ->
+                result.fold(
+                    onSuccess = { list ->
+                        current.copy(
+                            departures = list,
+                            isLoading = false,
+                            isRefreshing = false,
+                            hasError = false,
+                            lastUpdated = clock.now(),
+                            // Filter verwerfen, die es an dieser Haltestelle nicht mehr gibt
+                            selectedModes = current.selectedModes.intersect(list.map { it.line.mode }.toSet()),
+                        )
+                    },
+                    onFailure = { current.copy(isLoading = false, isRefreshing = false, hasError = true) },
+                )
+            }
+            refreshInFlight = false
+        }
+    }
+
+    fun toggleMode(mode: TransportMode) {
+        _state.update {
+            val modes = if (mode in it.selectedModes) it.selectedModes - mode else it.selectedModes + mode
+            it.copy(selectedModes = modes)
+        }
+    }
+
+    fun toggleFavorite() {
+        viewModelScope.launch {
+            if (_state.value.isFavorite) favorites.remove(stop.id) else favorites.add(stop)
+        }
+    }
+}
