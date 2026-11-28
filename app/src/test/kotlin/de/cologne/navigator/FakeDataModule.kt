@@ -6,20 +6,33 @@ import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
 import de.cologne.navigator.core.data.DepartureRepository
 import de.cologne.navigator.core.data.FavoriteStopsRepository
+import de.cologne.navigator.core.data.JourneyRepository
+import de.cologne.navigator.core.data.PlaceRepository
+import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.data.di.DataModule
 import de.cologne.navigator.core.model.Departure
 import de.cologne.navigator.core.model.GeoPoint
+import de.cologne.navigator.core.model.Journey
+import de.cologne.navigator.core.model.JourneyPage
+import de.cologne.navigator.core.model.JourneyQuery
+import de.cologne.navigator.core.model.Leg
+import de.cologne.navigator.core.model.LegStop
 import de.cologne.navigator.core.model.Line
+import de.cologne.navigator.core.model.Place
+import de.cologne.navigator.core.model.Route
+import de.cologne.navigator.core.model.SavedSearch
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.TransportMode
+import de.cologne.navigator.core.model.toPlace
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.Clock
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.minutes
 
+val TEST_EHRENFELD = Place("Köln Ehrenfeld Bf", 50.9516, 6.9177, stopId = "de-DELFI_de:05315:14201", area = "Ehrenfeld, Köln")
 val TEST_NEUMARKT = Stop("de-DELFI_de:05315:11111:1:11", "Köln Neumarkt", 50.93577, 6.947732, setOf(TransportMode.TRAM, TransportMode.BUS))
 
 /** Ersetzt Transitous, Room und Standort durch feste Testdaten. */
@@ -67,6 +80,83 @@ object FakeDataModule {
         override fun observeIsFavorite(stopId: String) = favorites.map { list -> list.any { it.id == stopId } }
         override suspend fun add(stop: Stop) { favorites.value = favorites.value + stop }
         override suspend fun remove(stopId: String) { favorites.value = favorites.value.filterNot { it.id == stopId } }
+    }
+
+    @Provides
+    @Singleton
+    fun places(): PlaceRepository = object : PlaceRepository {
+        override suspend fun search(query: String): List<Place> = when {
+            query.contains("Neumarkt", ignoreCase = true) -> listOf(TEST_NEUMARKT.toPlace())
+            else -> listOf(TEST_EHRENFELD, Place("Ehrenfeldgürtel", 50.951, 6.918, area = "Ehrenfeld, Köln"))
+        }
+    }
+
+    @Provides
+    @Singleton
+    fun journeys(clock: Clock): JourneyRepository = object : JourneyRepository {
+        private val cache = mutableMapOf<String, Journey>()
+        override suspend fun search(query: JourneyQuery, cursor: String?): JourneyPage {
+            val now = clock.now()
+            fun stop(name: String, lat: Double, lon: Double, t: kotlinx.datetime.Instant, track: String? = null) =
+                LegStop(name, null, lat, lon, t, t, track)
+            val l3 = Line("3", TransportMode.TRAM, 0xFFF39B9A, 0xFFFFFFFF)
+            val l18 = Line("18", TransportMode.TRAM, 0xFF85D1F5, 0xFF000000)
+            val re8 = Line("RE8", TransportMode.REGIONAL, 0xFF0062AE, 0xFFFFFFFF)
+            val t1 = now + 3.minutes
+            val direct = Journey(
+                "direct",
+                listOf(
+                    Leg.Transit(
+                        stop("Köln Neumarkt", 50.9357, 6.9477, t1, "1"), stop("Köln Ehrenfeld Venloer Str./Gürtel", 50.9475, 6.9175, t1 + 10.minutes, "2"),
+                        t1 + 2.minutes, t1 + 12.minutes, emptyList(), t1, t1 + 10.minutes, l3, "Köln Bocklemünd", "trip-3",
+                        listOf(stop("Köln Rudolfplatz", 50.9365, 6.9395, t1 + 3.minutes), stop("Köln Friesenplatz", 50.9405, 6.9395, t1 + 5.minutes)),
+                        isRealtime = true, isCancelled = false,
+                    ),
+                    Leg.Walk(
+                        stop("Köln Ehrenfeld Venloer Str./Gürtel", 50.9475, 6.9175, t1 + 12.minutes), stop("Köln Ehrenfeld Bf", 50.9516, 6.9177, t1 + 17.minutes),
+                        t1 + 12.minutes, t1 + 17.minutes, emptyList(), 420.0,
+                    ),
+                ),
+            )
+            val t2 = now + 9.minutes
+            val transfer = Journey(
+                "transfer",
+                listOf(
+                    Leg.Transit(
+                        stop("Köln Neumarkt", 50.9357, 6.9477, t2, "1"), stop("Köln Dom/Hbf", 50.9418, 6.9576, t2 + 3.minutes, "1"),
+                        t2, t2 + 3.minutes, emptyList(), t2, t2 + 3.minutes, l18, "Köln Thielenbruch", "trip-18", emptyList(),
+                        isRealtime = true, isCancelled = false,
+                    ),
+                    Leg.Walk(stop("Köln Dom/Hbf", 50.9418, 6.9576, t2 + 3.minutes), stop("Köln Hbf", 50.943, 6.9587, t2 + 5.minutes), t2 + 3.minutes, t2 + 5.minutes, emptyList(), 216.0),
+                    Leg.Transit(
+                        stop("Köln Hbf", 50.943, 6.9587, t2 + 5.minutes, "4"), stop("Köln Ehrenfeld Bf", 50.9516, 6.9177, t2 + 9.minutes, "2"),
+                        t2 + 6.minutes, t2 + 10.minutes, emptyList(), t2 + 5.minutes, t2 + 9.minutes, re8, "Rommerskirchen", "trip-re8", emptyList(),
+                        isRealtime = true, isCancelled = false,
+                    ),
+                ),
+            )
+            return JourneyPage(listOf(direct, transfer), earlierCursor = "E", laterCursor = "L")
+                .also { page -> page.journeys.forEach { cache[it.id] = it } }
+        }
+        override fun cached(journeyId: String) = cache[journeyId]
+    }
+
+    @Provides
+    @Singleton
+    fun savedSearches(): SavedSearchRepository = object : SavedSearchRepository {
+        val saved = MutableStateFlow<List<SavedSearch>>(emptyList())
+        val recent = MutableStateFlow<List<Route>>(emptyList())
+        override fun observeSaved() = saved
+        override suspend fun save(name: String, route: Route): Long {
+            val id = saved.value.size + 1L
+            saved.value = saved.value + SavedSearch(id, name, route)
+            return id
+        }
+        override suspend fun rename(id: Long, name: String) { saved.value = saved.value.map { if (it.id == id) it.copy(name = name) else it } }
+        override suspend fun delete(id: Long) { saved.value = saved.value.filterNot { it.id == id } }
+        override fun observeRecent(limit: Int) = recent
+        override suspend fun addRecent(route: Route) { recent.value = listOf(route) + recent.value.filterNot { it == route } }
+        override suspend fun clearRecent() { recent.value = emptyList() }
     }
 
     @Provides

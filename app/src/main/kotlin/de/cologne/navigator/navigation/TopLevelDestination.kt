@@ -11,6 +11,8 @@ import de.cologne.navigator.feature.alerts.AlertsRoute
 import de.cologne.navigator.feature.departures.DepartureBoardRoute
 import de.cologne.navigator.feature.departures.DeparturesRoute
 import de.cologne.navigator.feature.home.HomeRoute
+import de.cologne.navigator.feature.journey.JourneyDetailRoute
+import de.cologne.navigator.feature.journey.JourneyResultsRoute
 import de.cologne.navigator.feature.journey.JourneyRoute
 import de.cologne.navigator.feature.lines.LinesRoute
 import kotlin.reflect.KClass
@@ -24,7 +26,12 @@ enum class TopLevelDestination(
     val routeClasses: List<KClass<*>>,
 ) {
     HOME("Start", Icons.Default.Home, HomeRoute, listOf(HomeRoute::class)),
-    JOURNEY("Verbindung", Icons.Default.Route, JourneyRoute, listOf(JourneyRoute::class)),
+    JOURNEY(
+        "Verbindung",
+        Icons.Default.Route,
+        JourneyRoute,
+        listOf(JourneyRoute::class, JourneyResultsRoute::class, JourneyDetailRoute::class),
+    ),
     DEPARTURES(
         "Abfahrten",
         Icons.Default.DepartureBoard,

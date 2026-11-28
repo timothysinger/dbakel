@@ -6,6 +6,7 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+@kotlinx.serialization.Serializable
 data class GeoPoint(val lat: Double, val lon: Double) {
     /** Luftlinie in Metern (Haversine). */
     fun distanceTo(other: GeoPoint): Double {

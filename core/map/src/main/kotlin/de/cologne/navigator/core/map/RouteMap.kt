@@ -1,0 +1,213 @@
+package de.cologne.navigator.core.map
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import de.cologne.navigator.core.model.GeoPoint
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+
+/** Ein Linienzug auf der Karte, z. B. ein Fahrtabschnitt in Linienfarbe. */
+data class MapSegment(
+    val points: List<GeoPoint>,
+    /** ARGB */
+    val color: Long,
+    /** Gestrichelt und dünner, für Fußwege. */
+    val dashed: Boolean = false,
+)
+
+/** Punkt auf der Karte, z. B. Haltestelle, Start oder Ziel. */
+data class MapMarker(
+    val point: GeoPoint,
+    /** ARGB der Umrandung */
+    val color: Long,
+    val emphasized: Boolean = false,
+)
+
+/**
+ * `false` in Tests: Die native Kartenbibliothek läuft nicht unter Robolectric,
+ * statt der Karte erscheint ein Platzhalter.
+ */
+val LocalMapsEnabled = staticCompositionLocalOf { true }
+
+private const val STYLE_URL = "https://tiles.openfreemap.org/styles/positron"
+private const val SOURCE_LINES = "cn-lines"
+private const val SOURCE_MARKERS = "cn-markers"
+
+@Composable
+fun RouteMap(
+    segments: List<MapSegment>,
+    markers: List<MapMarker>,
+    modifier: Modifier = Modifier,
+) {
+    if (!LocalMapsEnabled.current) {
+        Box(
+            modifier.background(MaterialTheme.colorScheme.surfaceVariant).testTag("mapPlaceholder"),
+            contentAlignment = Alignment.Center,
+        ) { Text("Karte", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        return
+    }
+
+    val context = LocalContext.current
+    val mapView = remember { createMapView(context) }
+    MapViewLifecycle(mapView)
+
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
+    val paddingPx = with(LocalDensity.current) { 48.dp.roundToPx() }
+
+    AndroidView(factory = { mapView }, modifier = modifier)
+
+    LaunchedEffect(mapView) {
+        mapView.getMapAsync { m ->
+            m.uiSettings.isRotateGesturesEnabled = false
+            m.uiSettings.isTiltGesturesEnabled = false
+            m.setStyle(Style.Builder().fromUri(STYLE_URL)) { s ->
+                s.addLayers()
+                map = m
+                style = s
+            }
+        }
+    }
+
+    LaunchedEffect(style, segments, markers) {
+        val s = style ?: return@LaunchedEffect
+        val m = map ?: return@LaunchedEffect
+        s.getSourceAs<GeoJsonSource>(SOURCE_LINES)?.setGeoJson(segments.toFeatureCollection())
+        s.getSourceAs<GeoJsonSource>(SOURCE_MARKERS)?.setGeoJson(markers.toFeatureCollection())
+        m.fitTo(segments.flatMap { it.points } + markers.map { it.point }, paddingPx)
+    }
+}
+
+private fun createMapView(context: Context): MapView {
+    MapLibre.getInstance(context)
+    return MapView(context).also { it.onCreate(null) }
+}
+
+@Composable
+private fun MapViewLifecycle(mapView: MapView) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, mapView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            mapView.onStop()
+            mapView.onDestroy()
+        }
+    }
+}
+
+private fun Style.addLayers() {
+    addSource(GeoJsonSource(SOURCE_LINES))
+    addSource(GeoJsonSource(SOURCE_MARKERS))
+    // Fußwege unten, gestrichelt
+    addLayer(
+        LineLayer("cn-walk", SOURCE_LINES).withFilter(Expression.eq(Expression.get("dashed"), true)).withProperties(
+            PropertyFactory.lineColor(Expression.get("color")),
+            PropertyFactory.lineWidth(3.5f),
+            PropertyFactory.lineDasharray(arrayOf(1f, 1.5f)),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+        ),
+    )
+    // Weißer Rand unter den Fahrten, damit helle Linienfarben auf der Karte sichtbar bleiben
+    addLayer(
+        LineLayer("cn-transit-casing", SOURCE_LINES).withFilter(Expression.eq(Expression.get("dashed"), false)).withProperties(
+            PropertyFactory.lineColor("#FFFFFF"),
+            PropertyFactory.lineWidth(8f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
+    addLayer(
+        LineLayer("cn-transit", SOURCE_LINES).withFilter(Expression.eq(Expression.get("dashed"), false)).withProperties(
+            PropertyFactory.lineColor(Expression.get("color")),
+            PropertyFactory.lineWidth(5f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+        ),
+    )
+    addLayer(
+        CircleLayer("cn-markers", SOURCE_MARKERS).withProperties(
+            PropertyFactory.circleColor("#FFFFFF"),
+            PropertyFactory.circleRadius(Expression.switchCase(Expression.get("emphasized"), Expression.literal(7f), Expression.literal(4.5f))),
+            PropertyFactory.circleStrokeColor(Expression.get("color")),
+            PropertyFactory.circleStrokeWidth(Expression.switchCase(Expression.get("emphasized"), Expression.literal(3.5f), Expression.literal(2.5f))),
+        ),
+    )
+}
+
+private fun Long.toCssColor() = "#%06X".format(this and 0xFFFFFF)
+
+private fun List<MapSegment>.toFeatureCollection(): FeatureCollection = FeatureCollection.fromFeatures(
+    filter { it.points.size >= 2 }.map { seg ->
+        Feature.fromGeometry(LineString.fromLngLats(seg.points.map { Point.fromLngLat(it.lon, it.lat) })).apply {
+            addStringProperty("color", seg.color.toCssColor())
+            addBooleanProperty("dashed", seg.dashed)
+        }
+    },
+)
+
+@JvmName("markersToFeatureCollection")
+private fun List<MapMarker>.toFeatureCollection(): FeatureCollection = FeatureCollection.fromFeatures(
+    map { marker ->
+        Feature.fromGeometry(Point.fromLngLat(marker.point.lon, marker.point.lat)).apply {
+            addStringProperty("color", marker.color.toCssColor())
+            addBooleanProperty("emphasized", marker.emphasized)
+        }
+    },
+)
+
+private fun MapLibreMap.fitTo(points: List<GeoPoint>, paddingPx: Int) {
+    when {
+        points.isEmpty() -> moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(GeoPoint.COLOGNE_CENTER.lat, GeoPoint.COLOGNE_CENTER.lon), 11.0))
+        points.distinct().size == 1 -> moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(points[0].lat, points[0].lon), 15.0))
+        else -> {
+            val bounds = LatLngBounds.Builder().includes(points.map { LatLng(it.lat, it.lon) }).build()
+            moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, paddingPx))
+        }
+    }
+}

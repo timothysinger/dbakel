@@ -3,3 +3,7 @@ plugins {
 }
 
 android { namespace = "de.cologne.navigator.feature.journey" }
+
+dependencies {
+    implementation(project(":core:map"))
+}

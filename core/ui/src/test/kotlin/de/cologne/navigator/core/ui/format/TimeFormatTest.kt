@@ -39,3 +39,22 @@ class TimeFormatTest {
         assertEquals("1,4 km", formatDistance(1420.0))
     }
 }
+
+class DurationAndDayFormatTest {
+    private val now = Instant.parse("2026-11-28T20:30:00Z") // Samstag, 21:30 in Köln
+
+    @Test
+    fun `Dauer`() {
+        assertEquals("12 min", formatDuration(12.minutes))
+        assertEquals("1 h 05 min", formatDuration(65.minutes))
+        assertEquals("0 min", formatDuration(30.seconds))
+    }
+
+    @Test
+    fun `Tag und Uhrzeit`() {
+        assertEquals("Heute 22:00", formatDayAndTime(Instant.parse("2026-11-28T21:00:00Z"), now))
+        // 23:30 UTC ist schon Sonntag in Köln
+        assertEquals("Morgen 00:30", formatDayAndTime(Instant.parse("2026-11-28T23:30:00Z"), now))
+        assertEquals("Mo 30.11. 08:00", formatDayAndTime(Instant.parse("2026-11-30T07:00:00Z"), now))
+    }
+}

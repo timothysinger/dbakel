@@ -7,6 +7,12 @@ import dagger.hilt.components.SingletonComponent
 import de.cologne.navigator.core.data.DepartureRepository
 import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.data.FusedLocationProvider
+import de.cologne.navigator.core.data.JourneyRepository
+import de.cologne.navigator.core.data.PlaceRepository
+import de.cologne.navigator.core.data.RoomSavedSearchRepository
+import de.cologne.navigator.core.data.SavedSearchRepository
+import de.cologne.navigator.core.data.TransitousJourneyRepository
+import de.cologne.navigator.core.data.TransitousPlaceRepository
 import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.RoomFavoriteStopsRepository
 import de.cologne.navigator.core.data.StopRepository
@@ -20,6 +26,9 @@ abstract class DataModule {
     @Binds internal abstract fun departures(impl: TransitousDepartureRepository): DepartureRepository
     @Binds internal abstract fun favorites(impl: RoomFavoriteStopsRepository): FavoriteStopsRepository
     @Binds internal abstract fun location(impl: FusedLocationProvider): LocationProvider
+    @Binds internal abstract fun places(impl: TransitousPlaceRepository): PlaceRepository
+    @Binds internal abstract fun journeys(impl: TransitousJourneyRepository): JourneyRepository
+    @Binds internal abstract fun savedSearches(impl: RoomSavedSearchRepository): SavedSearchRepository
 }
 
 @Module

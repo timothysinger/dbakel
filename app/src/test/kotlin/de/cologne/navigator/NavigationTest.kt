@@ -7,11 +7,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.runtime.CompositionLocalProvider
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
+import de.cologne.navigator.core.map.LocalMapsEnabled
 import de.cologne.navigator.core.ui.theme.CologneNavigatorTheme
 import de.cologne.navigator.navigation.CologneNavigatorAppUi
 import de.cologne.navigator.navigation.TopLevelDestination
@@ -41,7 +44,10 @@ class NavigationTest {
     fun setUp() = hiltRule.inject()
 
     private fun setContent(dark: Boolean = false) = composeRule.setContent {
-        CologneNavigatorTheme(darkTheme = dark) { CologneNavigatorAppUi() }
+        CologneNavigatorTheme(darkTheme = dark) {
+            // MapLibre läuft nicht unter Robolectric
+            CompositionLocalProvider(LocalMapsEnabled provides false) { CologneNavigatorAppUi() }
+        }
     }
 
     /**
@@ -68,7 +74,7 @@ class NavigationTest {
         composeRule.onRoot().captureRoboImage("screenshots/01_start.png")
 
         openTab(TopLevelDestination.JOURNEY)
-        composeRule.onNodeWithTag("placeholder:Verbindung").assertIsDisplayed()
+        composeRule.onNodeWithTag("journeyForm").assertIsDisplayed()
 
         openTab(TopLevelDestination.DEPARTURES)
         composeRule.onNodeWithTag("stopSearchField").assertIsDisplayed()
@@ -106,6 +112,52 @@ class NavigationTest {
         composeRule.onNodeWithContentDescription("Suche löschen").performClick()
         waitFor { composeRule.onAllNodesWithTextExists("Favoriten") }
         composeRule.onRoot().captureRoboImage("screenshots/05_abfahrten_favoriten.png")
+    }
+
+    @Test
+    fun `Verbindung suchen, Details ansehen und Suche speichern`() {
+        setContent()
+        openTab(TopLevelDestination.JOURNEY)
+        composeRule.onRoot().captureRoboImage("screenshots/07_verbindung_leer.png")
+
+        composeRule.onNodeWithTag("fromField").performClick()
+        composeRule.onNodeWithTag("placeSearchField").performTextInput("Neumarkt")
+        waitFor { composeRule.onAllNodesWithTagExists("place:Köln Neumarkt") }
+        composeRule.onNodeWithTag("place:Köln Neumarkt").performClick()
+
+        composeRule.onNodeWithTag("toField").performClick()
+        composeRule.onNodeWithTag("placeSearchField").performTextInput("Ehrenfeld")
+        waitFor { composeRule.onAllNodesWithTagExists("place:Köln Ehrenfeld Bf") }
+        composeRule.onRoot().captureRoboImage("screenshots/08_verbindung_ortsauswahl.png")
+        composeRule.onNodeWithTag("place:Köln Ehrenfeld Bf").performClick()
+        composeRule.onRoot().captureRoboImage("screenshots/09_verbindung_formular.png")
+
+        composeRule.onNodeWithTag("searchButton").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
+        composeRule.onRoot().captureRoboImage("screenshots/10_verbindungen.png")
+
+        // Details der Verbindung mit Umstieg
+        composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("journeyCard"))[1].performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyDetail") }
+        composeRule.onNodeWithText("Köln Dom/Hbf").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/11_verbindung_details.png")
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+
+        // Suche speichern
+        composeRule.onNodeWithContentDescription("Suche speichern").performClick()
+        composeRule.onNodeWithTag("nameField").performTextClearance()
+        composeRule.onNodeWithTag("nameField").performTextInput("Zum Bahnhof Ehrenfeld")
+        composeRule.onNodeWithText("Speichern").performClick()
+        composeRule.onNodeWithContentDescription("Gespeicherte Suche entfernen").assertIsDisplayed()
+
+        // In der Suchmaske steht sie jetzt unter „Gespeicherte Suchen“
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("saved:Zum Bahnhof Ehrenfeld") }
+        composeRule.onRoot().captureRoboImage("screenshots/12_verbindung_gespeichert.png")
+
+        // Ein Tippen sucht erneut
+        composeRule.onNodeWithTag("saved:Zum Bahnhof Ehrenfeld").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
     }
 
     @Test

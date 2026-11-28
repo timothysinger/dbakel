@@ -23,6 +23,10 @@ import de.cologne.navigator.feature.departures.departureBoardScreen
 import de.cologne.navigator.feature.departures.departuresScreen
 import de.cologne.navigator.feature.home.HomeRoute
 import de.cologne.navigator.feature.home.homeScreen
+import de.cologne.navigator.feature.journey.JourneyDetailRoute
+import de.cologne.navigator.feature.journey.JourneyResultsRoute
+import de.cologne.navigator.feature.journey.journeyDetailScreen
+import de.cologne.navigator.feature.journey.journeyResultsScreen
 import de.cologne.navigator.feature.journey.journeyScreen
 import de.cologne.navigator.feature.lines.linesScreen
 import de.cologne.navigator.feature.settings.SettingsRoute
@@ -56,7 +60,12 @@ fun CologneNavigatorAppUi(navController: NavHostController = rememberNavControll
             modifier = Modifier.padding(padding),
         ) {
             homeScreen(onOpenSettings = { navController.navigate(SettingsRoute) })
-            journeyScreen()
+            journeyScreen(onSearch = { query -> navController.navigate(JourneyResultsRoute(query)) })
+            journeyResultsScreen(
+                onBack = navController::popBackStack,
+                onOpenJourney = { id -> navController.navigate(JourneyDetailRoute(id)) },
+            )
+            journeyDetailScreen(onBack = navController::popBackStack)
             departuresScreen(onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) })
             departureBoardScreen(onBack = navController::popBackStack)
             linesScreen()

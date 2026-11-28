@@ -2,8 +2,12 @@ package de.cologne.navigator.core.network
 
 import de.cologne.navigator.core.model.Departure
 import de.cologne.navigator.core.model.GeoPoint
+import de.cologne.navigator.core.model.JourneyPage
+import de.cologne.navigator.core.model.JourneyQuery
+import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.network.dto.MatchDto
+import de.cologne.navigator.core.network.dto.PlanResponseDto
 import de.cologne.navigator.core.network.dto.StopTimesResponseDto
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -39,6 +43,38 @@ class TransitousApi @Inject constructor(private val client: HttpClient) {
             .map { it.toStop() }
             .distinctByName()
 
+    /** Orte (Haltestellen, Adressen, Orte von Interesse) zu einem Suchtext. */
+    suspend fun searchPlaces(query: String, near: GeoPoint = GeoPoint.COLOGNE_CENTER): List<Place> =
+        client.get("api/v1/geocode") {
+            parameter("text", query)
+            parameter("place", "${near.lat},${near.lon}")
+            parameter("placeBias", 5)
+            parameter("language", "de")
+        }.body<List<MatchDto>>()
+            .mapNotNull { it.toPlace() }
+            .distinctBy { listOf(it.kind, it.name, it.area) }
+            .withoutForeignDuplicates()
+
+    /**
+     * Verbindungen suchen. Mit [cursor] (aus [JourneyPage.earlierCursor] bzw. [JourneyPage.laterCursor])
+     * wird zur früheren bzw. späteren Seite geblättert; Zeit und Richtung stecken dann im Cursor.
+     */
+    suspend fun plan(query: JourneyQuery, cursor: String? = null): JourneyPage =
+        client.get("api/v5/plan") {
+            parameter("fromPlace", query.from.apiValue)
+            parameter("toPlace", query.to.apiValue)
+            query.time?.let { parameter("time", it.toString()) }
+            if (query.arriveBy) parameter("arriveBy", true)
+            val modes = query.options.modes.flatMap { it.apiModes() }
+            if (modes.isNotEmpty()) parameter("transitModes", modes.joinToString(","))
+            query.options.maxWalkMinutes?.let {
+                parameter("maxPreTransitTime", it * 60)
+                parameter("maxPostTransitTime", it * 60)
+            }
+            if (query.options.wheelchairAccessible) parameter("pedestrianProfile", "WHEELCHAIR")
+            cursor?.let { parameter("pageCursor", it) }
+        }.body<PlanResponseDto>().toJourneyPage()
+
     /** Nächste Abfahrten an einer Haltestelle ab [time] (Standard: jetzt). */
     suspend fun departures(stopId: String, count: Int = 40, time: Instant? = null): List<Departure> =
         client.get("api/v5/stoptimes") {
@@ -62,3 +98,15 @@ internal fun List<Stop>.distinctByName(): List<Stop> =
             best.copy(modes = stops.flatMap { it.modes }.toSet())
         }
         .sortedBy { stop -> indexOfFirst { it.name == stop.name } }
+
+/**
+ * Transitous mischt Daten mehrerer Länder; Köln Ehrenfeld gibt es z. B. zusätzlich als „KOLN-EHRENFELD“
+ * aus den belgischen Daten. Haltestellen ohne DELFI-ID fallen weg, wenn eine DELFI-Haltestelle in der Nähe liegt.
+ */
+internal fun List<Place>.withoutForeignDuplicates(radiusMeters: Double = 150.0): List<Place> {
+    val german = filter { it.kind == Place.Kind.STOP && it.stopId?.startsWith("de-") == true }
+    return filterNot { place ->
+        place.kind == Place.Kind.STOP && place.stopId?.startsWith("de-") != true &&
+            german.any { it.location.distanceTo(place.location) < radiusMeters }
+    }
+}

@@ -45,6 +45,7 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":core:database"))
     implementation(project(":core:data"))
+    implementation(project(":core:map"))
     implementation(project(":feature:home"))
     implementation(project(":feature:journey"))
     implementation(project(":feature:departures"))

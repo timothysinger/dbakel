@@ -9,6 +9,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import de.cologne.navigator.core.database.AppDatabase
 import de.cologne.navigator.core.database.FavoriteStopDao
+import de.cologne.navigator.core.database.RecentSearchDao
+import de.cologne.navigator.core.database.SavedSearchDao
 import javax.inject.Singleton
 
 @Module
@@ -21,4 +23,10 @@ object DatabaseModule {
 
     @Provides
     fun provideFavoriteStopDao(db: AppDatabase): FavoriteStopDao = db.favoriteStopDao()
+
+    @Provides
+    fun provideSavedSearchDao(db: AppDatabase): SavedSearchDao = db.savedSearchDao()
+
+    @Provides
+    fun provideRecentSearchDao(db: AppDatabase): RecentSearchDao = db.recentSearchDao()
 }

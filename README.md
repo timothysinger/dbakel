@@ -9,6 +9,7 @@ Der Plan steht in [`docs/PROJEKTPLAN.md`](docs/PROJEKTPLAN.md).
 
 - Phase 0 (Projektgerüst): fertig
 - Phase 1 (Haltestellen und Abfahrten): Haltestellensuche, „In der Nähe“, Favoriten, Live-Abfahrtstafel
+- Phase 2 (Routing): Verbindungssuche mit Optionen, Ergebnisse mit früher/später, Details mit Karte, gespeicherte Suchen und Verlauf
 - Übrige Bereiche: noch Platzhalter
 
 ## Aufbau
@@ -20,6 +21,7 @@ core/network/        HTTP-Client für Transitous
 core/database/       Room-Datenbank (Favoriten usw.)
 core/data/           Repositories und Standort, Schnittstelle zwischen Daten und Features
 core/ui/             Theme und gemeinsame Compose-Bausteine
+core/map/            Karte (MapLibre, Kacheln von OpenFreeMap)
 feature/*            ein Modul pro Bereich
 build-logic/         gemeinsame Gradle-Konfiguration
 ```
@@ -47,8 +49,16 @@ Screenshots der Screens neu aufnehmen (landen in `app/screenshots/`):
 Die fertige Debug-APK liegt unter `app/build/outputs/apk/debug/app-debug.apk`.
 Bei jedem Push baut GitHub Actions die App und stellt die APK als Download bereit.
 
+## Test gegen das echte Transitous-API
+
+Standardmäßig ausgeschaltet, damit Tests ohne Netz laufen:
+
+```bash
+TRANSITOUS_LIVE=1 ./gradlew :core:network:testDebugUnitTest --tests '*LiveTransitousTest*' -i
+```
+
 ## Datenquellen
 
 - [Transitous](https://transitous.org) – Routing, Abfahrten, Haltestellensuche
 - [GTFS für Deutschland](https://gtfs.de) / DELFI e.V. – Fahrplandaten
-- © OpenStreetMap-Mitwirkende – Karten
+- [OpenFreeMap](https://openfreemap.org) – Kartenkacheln, © OpenStreetMap-Mitwirkende

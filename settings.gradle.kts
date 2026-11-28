@@ -17,7 +17,7 @@ dependencyResolutionManagement {
 rootProject.name = "cologne-navigator"
 
 include(":app")
-include(":core:model", ":core:network", ":core:database", ":core:data", ":core:ui")
+include(":core:model", ":core:network", ":core:database", ":core:data", ":core:ui", ":core:map")
 include(
     ":feature:home",
     ":feature:journey",

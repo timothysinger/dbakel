@@ -1,0 +1,471 @@
+package de.cologne.navigator.feature.journey.search
+
+import android.Manifest
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Accessible
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.cologne.navigator.core.model.JourneyOptions
+import de.cologne.navigator.core.model.JourneyQuery
+import de.cologne.navigator.core.model.Place
+import de.cologne.navigator.core.model.Route
+import de.cologne.navigator.core.model.SavedSearch
+import de.cologne.navigator.core.ui.component.icon
+import de.cologne.navigator.core.ui.component.label
+import de.cologne.navigator.core.ui.format.formatDayAndTime
+import de.cologne.navigator.feature.journey.icon
+import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
+
+private val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+
+@Composable
+fun JourneySearchScreen(
+    onSearch: (JourneyQuery) -> Unit,
+    viewModel: JourneySearchViewModel = hiltViewModel(),
+) {
+    val form by viewModel.form.collectAsStateWithLifecycle()
+    val saved by viewModel.saved.collectAsStateWithLifecycle()
+    val recent by viewModel.recent.collectAsStateWithLifecycle()
+    val favorites by viewModel.favoritePlaces.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        viewModel.selectCurrentLocation()
+    }
+    // Für gespeicherte Suchen mit „Aktueller Standort“: nach der Berechtigung erneut starten
+    var pendingRoute by remember { mutableStateOf<Route?>(null) }
+    val routePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        pendingRoute?.let { route -> scope.launch { viewModel.queryFor(route)?.let(onSearch) } }
+        pendingRoute = null
+    }
+
+    fun runRoute(route: Route) {
+        val needsLocation = route.from.kind == Place.Kind.CURRENT_LOCATION || route.to.kind == Place.Kind.CURRENT_LOCATION
+        if (needsLocation && !viewModel.hasLocationPermission()) {
+            pendingRoute = route
+            routePermissionLauncher.launch(LOCATION_PERMISSIONS)
+        } else {
+            scope.launch { viewModel.queryFor(route)?.let(onSearch) }
+        }
+    }
+
+    val picker = form.picker
+    if (picker != null) {
+        BackHandler { viewModel.closePicker() }
+        PlacePicker(
+            state = picker,
+            favorites = favorites,
+            onQueryChange = viewModel::onPickerQueryChange,
+            onSelect = viewModel::selectPlace,
+            onCurrentLocation = {
+                if (viewModel.hasLocationPermission()) viewModel.selectCurrentLocation()
+                else permissionLauncher.launch(LOCATION_PERMISSIONS)
+            },
+            onClose = viewModel::closePicker,
+        )
+    } else {
+        JourneyForm(
+            form = form,
+            saved = saved,
+            recent = recent,
+            onOpenPicker = viewModel::openPicker,
+            onSwap = viewModel::swap,
+            onTimeChange = viewModel::setTime,
+            onToggleOptions = viewModel::toggleOptions,
+            onToggleMode = viewModel::toggleMode,
+            onMaxWalk = viewModel::setMaxWalk,
+            onWheelchair = viewModel::setWheelchair,
+            onSearch = { viewModel.buildQuery()?.let(onSearch) },
+            onRunRoute = ::runRoute,
+            onEditRoute = viewModel::fillFrom,
+            onRenameSaved = viewModel::renameSaved,
+            onDeleteSaved = viewModel::deleteSaved,
+        )
+    }
+}
+
+@Composable
+internal fun JourneyForm(
+    form: JourneyFormState,
+    saved: List<SavedSearch>,
+    recent: List<Route>,
+    onOpenPicker: (PlaceField) -> Unit,
+    onSwap: () -> Unit,
+    onTimeChange: (TimeChoice) -> Unit,
+    onToggleOptions: () -> Unit,
+    onToggleMode: (de.cologne.navigator.core.model.TransportMode) -> Unit,
+    onMaxWalk: (Int?) -> Unit,
+    onWheelchair: (Boolean) -> Unit,
+    onSearch: () -> Unit,
+    onRunRoute: (Route) -> Unit,
+    onEditRoute: (Route) -> Unit,
+    onRenameSaved: (Long, String) -> Unit,
+    onDeleteSaved: (Long) -> Unit,
+) {
+    LazyColumn(Modifier.fillMaxSize().testTag("journeyForm")) {
+        item {
+            Card(Modifier.fillMaxWidth().padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        PlaceRow("Von", form.from, Modifier.testTag("fromField")) { onOpenPicker(PlaceField.FROM) }
+                        HorizontalDivider(Modifier.padding(start = 56.dp))
+                        PlaceRow("Nach", form.to, Modifier.testTag("toField")) { onOpenPicker(PlaceField.TO) }
+                    }
+                    IconButton(onClick = onSwap) { Icon(Icons.Default.SwapVert, contentDescription = "Start und Ziel tauschen") }
+                }
+            }
+        }
+        if (form.locating) {
+            item {
+                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text("Standort wird ermittelt …", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        if (form.locationError) {
+            item {
+                Text(
+                    "Standort nicht verfügbar. Ist die Standortfreigabe aktiv?",
+                    Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+        item { TimeSelector(form.time, onTimeChange) }
+        item { OptionsSection(form.options, form.optionsExpanded, onToggleOptions, onToggleMode, onMaxWalk, onWheelchair) }
+        item {
+            Button(
+                onClick = onSearch,
+                enabled = form.canSearch,
+                modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("searchButton"),
+            ) {
+                Icon(Icons.Default.Search, contentDescription = null)
+                Text("Verbindungen suchen", Modifier.padding(start = 8.dp))
+            }
+        }
+        savedSection(saved, onRunRoute, onEditRoute, onRenameSaved, onDeleteSaved)
+        recentSection(recent, onRunRoute, onEditRoute)
+    }
+}
+
+@Composable
+private fun PlaceRow(label: String, place: Place?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    ListItem(
+        modifier = modifier.clickable(onClick = onClick),
+        overlineContent = { Text(label) },
+        headlineContent = {
+            Text(
+                place?.name ?: "Haltestelle, Adresse oder Ort",
+                color = if (place == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        leadingContent = { Icon(place?.icon ?: Icons.Default.Search, contentDescription = null) },
+    )
+}
+
+@Composable
+private fun TimeSelector(time: TimeChoice, onChange: (TimeChoice) -> Unit) {
+    var dialogFor by remember { mutableStateOf<Boolean?>(null) } // true = Ankunft, false = Abfahrt
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = time == TimeChoice.Now, onClick = { onChange(TimeChoice.Now) }, label = { Text("Jetzt") })
+            FilterChip(selected = time is TimeChoice.Departure, onClick = { dialogFor = false }, label = { Text("Abfahrt") })
+            FilterChip(selected = time is TimeChoice.Arrival, onClick = { dialogFor = true }, label = { Text("Ankunft") })
+        }
+        val at = when (time) {
+            is TimeChoice.Departure -> "Abfahrt " + formatDayAndTime(time.at, Clock.System.now())
+            is TimeChoice.Arrival -> "Ankunft " + formatDayAndTime(time.at, Clock.System.now())
+            TimeChoice.Now -> null
+        }
+        if (at != null) {
+            TextButton(onClick = { dialogFor = time is TimeChoice.Arrival }) { Text(at) }
+        }
+    }
+    dialogFor?.let { arrival ->
+        val initial = when (time) {
+            is TimeChoice.Departure -> time.at
+            is TimeChoice.Arrival -> time.at
+            TimeChoice.Now -> Clock.System.now()
+        }
+        DateTimeDialog(
+            title = if (arrival) "Ankunft" else "Abfahrt",
+            initial = initial,
+            onConfirm = { instant ->
+                onChange(if (arrival) TimeChoice.Arrival(instant) else TimeChoice.Departure(instant))
+                dialogFor = null
+            },
+            onDismiss = { dialogFor = null },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OptionsSection(
+    options: JourneyOptions,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onToggleMode: (de.cologne.navigator.core.model.TransportMode) -> Unit,
+    onMaxWalk: (Int?) -> Unit,
+    onWheelchair: (Boolean) -> Unit,
+) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        TextButton(onClick = onToggle) {
+            Text("Optionen")
+            Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, contentDescription = null)
+        }
+        if (!expanded) return@Column
+        Text("Verkehrsmittel", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            JourneyOptions.SELECTABLE_MODES.sortedBy { it.ordinal }.forEach { mode ->
+                FilterChip(
+                    selected = mode in options.modes,
+                    onClick = { onToggleMode(mode) },
+                    label = { Text(mode.label) },
+                    leadingIcon = { Icon(mode.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                )
+            }
+        }
+        Text("Fußweg zur ersten und von der letzten Haltestelle", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf<Int?>(null, 5, 10, 15).forEach { minutes ->
+                FilterChip(
+                    selected = options.maxWalkMinutes == minutes,
+                    onClick = { onMaxWalk(minutes) },
+                    label = { Text(minutes?.let { "max. $it min" } ?: "Standard") },
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Accessible, contentDescription = null)
+            Text("Nur barrierefreie Wege", Modifier.weight(1f).padding(start = 8.dp))
+            Switch(checked = options.wheelchairAccessible, onCheckedChange = onWheelchair)
+        }
+    }
+}
+
+private fun LazyListScope.savedSection(
+    saved: List<SavedSearch>,
+    onRun: (Route) -> Unit,
+    onEdit: (Route) -> Unit,
+    onRename: (Long, String) -> Unit,
+    onDelete: (Long) -> Unit,
+) {
+    if (saved.isEmpty()) return
+    item { SectionHeader("Gespeicherte Suchen") }
+    items(saved, key = { "saved-${it.id}" }) { search ->
+        var menu by remember { mutableStateOf(false) }
+        var renaming by remember { mutableStateOf(false) }
+        ListItem(
+            modifier = Modifier.clickable { onRun(search.route) }.testTag("saved:${search.name}"),
+            leadingContent = { Icon(Icons.Default.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            headlineContent = { Text(search.name) },
+            supportingContent = { RouteText(search.route) },
+            trailingContent = {
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Mehr zu ${search.name}") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Bearbeiten") }, onClick = { menu = false; onEdit(search.route) })
+                        DropdownMenuItem(text = { Text("Umbenennen") }, onClick = { menu = false; renaming = true })
+                        DropdownMenuItem(text = { Text("Löschen") }, onClick = { menu = false; onDelete(search.id) })
+                    }
+                }
+            },
+        )
+        if (renaming) {
+            NameDialog(
+                title = "Suche umbenennen",
+                initial = search.name,
+                onConfirm = { onRename(search.id, it); renaming = false },
+                onDismiss = { renaming = false },
+            )
+        }
+    }
+}
+
+private fun LazyListScope.recentSection(recent: List<Route>, onRun: (Route) -> Unit, onEdit: (Route) -> Unit) {
+    if (recent.isEmpty()) return
+    item { SectionHeader("Zuletzt gesucht") }
+    items(recent, key = { "recent-${it.from.apiValue}-${it.to.apiValue}-${it.from.kind}-${it.to.kind}" }) { route ->
+        ListItem(
+            modifier = Modifier.clickable { onRun(route) },
+            leadingContent = { Icon(Icons.Default.History, contentDescription = null) },
+            headlineContent = { RouteText(route) },
+            trailingContent = {
+                TextButton(onClick = { onEdit(route) }) { Text("Ändern") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun RouteText(route: Route) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(route.from.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "nach", modifier = Modifier.size(16.dp).padding(horizontal = 2.dp))
+        Text(route.to.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+    }
+}
+
+@Composable
+internal fun SectionHeader(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+    )
+}
+
+@Composable
+internal fun NameDialog(title: String, initial: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                label = { Text("Name") },
+                modifier = Modifier.testTag("nameField"),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) { Text("Speichern") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+@Composable
+private fun PlacePicker(
+    state: PickerState,
+    favorites: List<Place>,
+    onQueryChange: (String) -> Unit,
+    onSelect: (Place) -> Unit,
+    onCurrentLocation: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") }
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.weight(1f).focusRequester(focus).testTag("placeSearchField"),
+                placeholder = { Text(if (state.field == PlaceField.FROM) "Von: Haltestelle, Adresse, Ort" else "Nach: Haltestelle, Adresse, Ort") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                trailingIcon = {
+                    if (state.query.isNotEmpty()) {
+                        IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Default.Clear, contentDescription = "Eingabe löschen") }
+                    }
+                },
+            )
+        }
+        LazyColumn(Modifier.fillMaxSize()) {
+            when (val s = state.suggestions) {
+                Suggestions.Idle -> {
+                    item {
+                        ListItem(
+                            modifier = Modifier.clickable(onClick = onCurrentLocation).testTag("currentLocation"),
+                            leadingContent = { Icon(Icons.Default.MyLocation, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                            headlineContent = { Text("Aktueller Standort") },
+                        )
+                    }
+                    if (favorites.isNotEmpty()) {
+                        item { SectionHeader("Favoriten") }
+                        items(favorites, key = { "fav-" + it.apiValue }) { PlaceItem(it, onSelect) }
+                    }
+                }
+                Suggestions.Loading -> item {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(32.dp)) }
+                }
+                Suggestions.Error -> item {
+                    Text("Die Suche ist gerade nicht erreichbar.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                is Suggestions.Results -> {
+                    if (s.places.isEmpty()) item { Text("Nichts gefunden.", Modifier.padding(16.dp)) }
+                    items(s.places, key = { "${it.kind}-${it.apiValue}-${it.name}" }) { PlaceItem(it, onSelect) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceItem(place: Place, onSelect: (Place) -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable { onSelect(place) }.testTag("place:${place.name}"),
+        leadingContent = { Icon(place.icon, contentDescription = null) },
+        headlineContent = { Text(place.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = place.area?.let { area -> { Text(area, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+    )
+}
