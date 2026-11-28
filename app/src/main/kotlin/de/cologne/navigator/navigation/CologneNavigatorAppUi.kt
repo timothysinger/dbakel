@@ -1,0 +1,75 @@
+package de.cologne.navigator.navigation
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import de.cologne.navigator.feature.alerts.alertsScreen
+import de.cologne.navigator.feature.departures.departuresScreen
+import de.cologne.navigator.feature.home.HomeRoute
+import de.cologne.navigator.feature.home.homeScreen
+import de.cologne.navigator.feature.journey.journeyScreen
+import de.cologne.navigator.feature.lines.linesScreen
+import de.cologne.navigator.feature.settings.SettingsRoute
+import de.cologne.navigator.feature.settings.settingsScreen
+
+@Composable
+fun CologneNavigatorAppUi(navController: NavHostController = rememberNavController()) {
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = backStackEntry?.destination
+    val showBottomBar = TopLevelDestination.entries.any { currentDestination.isOn(it) }
+
+    Scaffold(
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar {
+                    TopLevelDestination.entries.forEach { destination ->
+                        NavigationBarItem(
+                            selected = currentDestination.isOn(destination),
+                            onClick = { navController.navigateToTopLevel(destination) },
+                            icon = { Icon(destination.icon, contentDescription = null) },
+                            label = { Text(destination.label) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = HomeRoute,
+            modifier = Modifier.padding(padding),
+        ) {
+            homeScreen(onOpenSettings = { navController.navigate(SettingsRoute) })
+            journeyScreen()
+            departuresScreen()
+            linesScreen()
+            alertsScreen()
+            settingsScreen(onBack = navController::popBackStack)
+        }
+    }
+}
+
+private fun NavDestination?.isOn(destination: TopLevelDestination): Boolean =
+    this?.hierarchy?.any { it.hasRoute(destination.routeClass) } == true
+
+private fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
+    navigate(destination.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
