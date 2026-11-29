@@ -106,7 +106,7 @@ private fun TripBody(trip: Leg.Transit) {
     val segments = remember(trip) {
         listOf(MapSegment(trip.geometry.ifEmpty { stops.map { GeoPoint(it.lat, it.lon) } }, argb))
     }
-    val markers = remember(trip) { stops.mapIndexed { i, s -> MapMarker(GeoPoint(s.lat, s.lon), argb, emphasized = i == 0 || i == stops.lastIndex) } }
+    val markers = remember(trip) { stops.mapIndexed { i, s -> MapMarker(GeoPoint(s.lat, s.lon), argb, emphasized = i == 0 || i == stops.lastIndex, name = s.name) } }
 
     MapWithSheet(segments, markers, Modifier.testTag("tripDetail")) {
         if (!trip.isRealtime) {

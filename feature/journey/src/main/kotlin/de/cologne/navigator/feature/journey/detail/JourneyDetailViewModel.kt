@@ -33,13 +33,20 @@ internal fun Journey.mapSegments(): List<MapSegment> = legs.map { leg ->
     }
 }
 
+/**
+ * Marker in drei Stufen: Start und Ziel groß, Ein- und Ausstiege normal, alle Zwischenhalte dezent.
+ * Jeder Marker trägt den Namen der Station (erscheint beim Antippen).
+ */
 internal fun Journey.mapMarkers(): List<MapMarker> = buildList {
     transitLegs.forEach { leg ->
-        val color = leg.line.color ?: 0xFF455A64
-        add(MapMarker(GeoPoint(leg.from.lat, leg.from.lon), color))
-        add(MapMarker(GeoPoint(leg.to.lat, leg.to.lon), color))
+        val color = leg.line.color ?: (leg.line.mode.fallbackColor().toArgb().toLong() and 0xFFFFFFFFL)
+        leg.intermediateStops.forEach { stop ->
+            add(MapMarker(GeoPoint(stop.lat, stop.lon), color, subtle = true, name = stop.name))
+        }
+        add(MapMarker(GeoPoint(leg.from.lat, leg.from.lon), color, name = leg.from.name))
+        add(MapMarker(GeoPoint(leg.to.lat, leg.to.lon), color, name = leg.to.name))
     }
-    add(MapMarker(GeoPoint(legs.first().from.lat, legs.first().from.lon), 0xFF2E7D32, emphasized = true))
-    add(MapMarker(GeoPoint(legs.last().to.lat, legs.last().to.lon), 0xFFC62828, emphasized = true))
+    add(MapMarker(GeoPoint(legs.first().from.lat, legs.first().from.lon), 0xFF2E7D32, emphasized = true, name = legs.first().from.name))
+    add(MapMarker(GeoPoint(legs.last().to.lat, legs.last().to.lon), 0xFFC62828, emphasized = true, name = legs.last().to.name))
 }
 

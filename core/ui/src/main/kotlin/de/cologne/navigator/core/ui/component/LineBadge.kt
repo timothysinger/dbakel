@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,26 +43,23 @@ private val SubwaySymbolBlue = Color(0xFF0065AE)
 private val SuburbanSymbolGreen = Color(0xFF008D4F)
 
 /**
- * Liniennummer in Linienfarbe mit Symbol davor: U-Bahn-Symbol bei Stadtbahnen, S-Bahn-Symbol bei S-Bahnen
- * (dann ohne doppeltes „S“, also [Ⓢ 12]). Busse und Züge ohne Symbol.
+ * Liniennummer in Linienfarbe; bei Stadtbahnen steht das U-Bahn-Symbol, bei S-Bahnen das S-Bahn-Symbol
+ * mit in der Box (dann ohne doppeltes „S“, also [Ⓢ 12]). Busse und Züge ohne Symbol.
  */
 @Composable
 fun LineBadge(line: Line, modifier: Modifier = Modifier) {
-    Row(
-        modifier.semantics(mergeDescendants = true) { contentDescription = "${line.mode.label} ${line.name}" },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        when (line.mode) {
-            TransportMode.TRAM -> ModeSymbol("U", SubwaySymbolBlue, RoundedCornerShape(3.dp))
-            TransportMode.SUBURBAN -> ModeSymbol("S", SuburbanSymbolGreen, CircleShape)
-            else -> Unit
-        }
+    val symbol: (@Composable () -> Unit)? = when (line.mode) {
+        TransportMode.TRAM -> { { ModeSymbol("U", SubwaySymbolBlue, RoundedCornerShape(3.dp)) } }
+        TransportMode.SUBURBAN -> { { ModeSymbol("S", SuburbanSymbolGreen, CircleShape) } }
+        else -> null
+    }
+    Box(modifier.semantics(mergeDescendants = true) { contentDescription = "${line.mode.label} ${line.name}" }) {
         LineBadge(
             name = line.displayNumber,
             color = line.color?.let { Color(it) } ?: line.mode.fallbackColor(),
             textColor = line.textColor?.let { Color(it) } ?: Color.White,
             describe = false,
+            symbol = symbol,
         )
     }
 }
@@ -76,8 +72,12 @@ private val SUBURBAN_NAME = Regex("^S\\d+$")
 
 @Composable
 private fun ModeSymbol(letter: String, background: Color, shape: Shape) {
-    Box(Modifier.size(20.dp).background(background, shape), contentAlignment = Alignment.Center) {
-        Text(letter, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 13.sp)
+    // Weißer Rand, damit das Symbol auch auf blauen bzw. grünen Linienfarben erkennbar bleibt
+    Box(
+        Modifier.size(17.dp).background(Color.White, shape).padding(1.dp).background(background, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(letter, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 11.sp)
     }
 }
 
@@ -88,21 +88,28 @@ fun LineBadge(
     textColor: Color = Color.White,
     modifier: Modifier = Modifier,
     describe: Boolean = true,
+    /** Symbol links in der Box, z. B. U- oder S-Bahn-Zeichen. */
+    symbol: (@Composable () -> Unit)? = null,
 ) {
-    Text(
-        text = name,
-        color = textColor,
-        style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.Center,
-        maxLines = 1,
+    Row(
         modifier = modifier
             .then(if (describe) Modifier.semantics { contentDescription = "Linie $name" } else Modifier)
             .background(color, RoundedCornerShape(6.dp))
             .defaultMinSize(minWidth = 40.dp)
-            .padding(horizontal = 8.dp, vertical = 3.dp)
-            .wrapContentSize(Alignment.Center),
-    )
+            .padding(start = if (symbol != null) 3.dp else 8.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+    ) {
+        symbol?.invoke()
+        Text(
+            text = name,
+            color = textColor,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
+    }
 }
 
 @Preview

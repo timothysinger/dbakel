@@ -68,7 +68,7 @@ enum class SheetPosition {
  * - Beim Öffnen ist die Karte [MapInitialHeight] hoch und zeigt den ganzen Weg.
  * - Hochziehen: Liste über die Karte, bis nur noch [SheetMinVisible] Karte übrig ist; erst dann scrollt die Liste.
  * - Herunterziehen (Liste am Anfang): Karte wird größer, bis nur noch [SheetMinVisible] Liste übrig ist.
- * - Tippen auf die Karte bringt die Liste in die Ausgangsstellung.
+ * - Tippen auf die Karte bringt die Liste in die Ausgangsstellung, wenn die Karte gerade kleiner ist.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -117,7 +117,11 @@ fun MapWithSheet(
             markers = markers,
             modifier = Modifier.fillMaxSize(),
             obscuredBottom = total - initialTop,
-            onMapClick = { scope.launch { state.animateTo(SheetPosition.Initial) } },
+            onMapClick = {
+                // Nur zurück in die Ausgangsstellung, wenn die Karte gerade kleiner ist als dort
+                val offset = state.offset
+                if (!offset.isNaN() && offset < px.second - 1f) scope.launch { state.animateTo(SheetPosition.Initial) }
+            },
         )
 
         Surface(
@@ -128,8 +132,9 @@ fun MapWithSheet(
                 .nestedScroll(nestedScroll)
                 .anchoredDraggable(state, Orientation.Vertical),
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            // Gleiche Farbe wie die Listeneinträge (ohne Tönung), damit Griff und Inhalt einheitlich sind
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = 8.dp,
-            tonalElevation = 1.dp,
         ) {
             Column {
                 DragHandle(
