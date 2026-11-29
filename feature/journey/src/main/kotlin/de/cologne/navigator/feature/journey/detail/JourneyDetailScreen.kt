@@ -47,7 +47,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import de.cologne.navigator.core.map.RouteMap
+import de.cologne.navigator.core.map.MapWithSheet
 import de.cologne.navigator.core.model.Journey
 import de.cologne.navigator.core.model.Leg
 import de.cologne.navigator.core.model.LegStop
@@ -106,31 +106,24 @@ internal fun JourneyDetailContent(journey: Journey?, onBack: () -> Unit) {
             )
             return@Scaffold
         }
-        // Die Karte scrollt mit weg, damit lange Verbindungen den ganzen Bildschirm nutzen können.
-        // Gesten auf der Karte selbst bewegen die Karte, nicht die Liste (siehe RouteMap).
-        Column(Modifier.padding(padding).fillMaxSize().testTag("journeyDetail")) {
-            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-                item {
-                    RouteMap(
-                        segments = remember(journey) { journey.mapSegments() },
-                        markers = remember(journey) { journey.mapMarkers() },
-                        modifier = Modifier.fillMaxWidth().height(260.dp),
-                    )
-                }
-                journeyNotices(journey).forEach { notice ->
-                    item { NoticeRow(notice, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
-                }
-                itemsIndexed(journey.legs) { index, leg ->
-                    val previousTransit = journey.legs.take(index).lastOrNull { it is Leg.Transit } as Leg.Transit?
-                    when (leg) {
-                        is Leg.Walk -> WalkRow(leg)
-                        is Leg.Transit -> {
-                            if (previousTransit != null) TransferRow(leg.start - previousTransit.end)
-                            TransitSection(leg)
-                        }
+        MapWithSheet(
+            segments = remember(journey) { journey.mapSegments() },
+            markers = remember(journey) { journey.mapMarkers() },
+            modifier = Modifier.padding(padding).testTag("journeyDetail"),
+        ) {
+            journeyNotices(journey).forEach { notice ->
+                item { NoticeRow(notice, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
+            }
+            itemsIndexed(journey.legs) { index, leg ->
+                val previousTransit = journey.legs.take(index).lastOrNull { it is Leg.Transit } as Leg.Transit?
+                when (leg) {
+                    is Leg.Walk -> WalkRow(leg)
+                    is Leg.Transit -> {
+                        if (previousTransit != null) TransferRow(leg.start - previousTransit.end)
+                        TransitSection(leg)
                     }
-                    HorizontalDivider()
                 }
+                HorizontalDivider()
             }
         }
     }
@@ -170,7 +163,7 @@ private fun TransitSection(leg: Leg.Transit) {
     val color = leg.line.color?.let { Color(it) } ?: leg.line.mode.fallbackColor()
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            LineBadge(leg.line, Modifier.width(56.dp))
+            LineBadge(leg.line, Modifier.width(80.dp))
             Column(Modifier.padding(start = 12.dp)) {
                 Text("${leg.line.mode.label} nach ${leg.headsign}", style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (leg.isCancelled) Text("fällt aus", color = DelayColors.Major, fontWeight = FontWeight.Bold)

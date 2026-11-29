@@ -88,7 +88,7 @@ internal fun LinesContent(state: LinesUiState, onQueryChange: (String) -> Unit, 
 private fun LineRow(line: TransitLine, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick).testTag("line:${line.id}"),
-        leadingContent = { LineBadge(line.line, Modifier.width(56.dp)) },
+        leadingContent = { LineBadge(line.line, Modifier.width(80.dp)) },
         headlineContent = {
             val terminals = line.terminals
             Text(
@@ -98,7 +98,7 @@ private fun LineRow(line: TransitLine, onClick: () -> Unit) {
             )
         },
     )
-    HorizontalDivider(Modifier.padding(start = 88.dp))
+    HorizontalDivider(Modifier.padding(start = 112.dp))
 }
 
 /** „Köln Weiden West“ -> „Weiden West“; andere Orte bleiben vollständig. */

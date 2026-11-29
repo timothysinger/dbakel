@@ -170,7 +170,7 @@ internal fun DepartureBoardContent(
                     }
                     items(state.visibleDepartures, key = { it.tripId + it.scheduledTime }) { departure ->
                         DepartureRow(departure, now, onClick = { onOpenTrip(departure.tripId) })
-                        HorizontalDivider(Modifier.padding(start = 72.dp))
+                        HorizontalDivider(Modifier.padding(start = 96.dp))
                     }
                 }
             }
@@ -225,7 +225,7 @@ internal fun DepartureRow(departure: Departure, now: Instant, onClick: () -> Uni
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LineBadge(departure.line, Modifier.width(56.dp))
+        LineBadge(departure.line, Modifier.width(80.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(
                 departure.headsign,

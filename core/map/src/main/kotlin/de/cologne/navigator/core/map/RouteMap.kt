@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.view.MotionEvent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -12,6 +13,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -23,6 +25,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -79,10 +82,14 @@ fun RouteMap(
     segments: List<MapSegment>,
     markers: List<MapMarker>,
     modifier: Modifier = Modifier,
+    /** Bereich unten, der verdeckt ist (z. B. von einer Liste darüber); der Weg wird darüber eingepasst. */
+    obscuredBottom: Dp = 0.dp,
+    /** Einfaches Tippen auf die Karte (nicht beim Verschieben oder Zoomen). */
+    onMapClick: () -> Unit = {},
 ) {
     if (!LocalMapsEnabled.current) {
         Box(
-            modifier.background(MaterialTheme.colorScheme.surfaceVariant).testTag("mapPlaceholder"),
+            modifier.background(MaterialTheme.colorScheme.surfaceVariant).testTag("mapPlaceholder").clickable(onClick = onMapClick),
             contentAlignment = Alignment.Center,
         ) { Text("Karte", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         return
@@ -94,7 +101,10 @@ fun RouteMap(
 
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
-    val paddingPx = with(LocalDensity.current) { 48.dp.roundToPx() }
+    val density = LocalDensity.current
+    val paddingPx = with(density) { 48.dp.roundToPx() }
+    val obscuredPx = with(density) { obscuredBottom.roundToPx() }
+    val currentOnClick by rememberUpdatedState(onMapClick)
 
     AndroidView(factory = { mapView }, modifier = modifier.consumeAllPointerInput())
 
@@ -109,6 +119,10 @@ fun RouteMap(
                 isRotateGesturesEnabled = false
                 isTiltGesturesEnabled = false
             }
+            m.addOnMapClickListener {
+                currentOnClick()
+                false
+            }
             m.setStyle(Style.Builder().fromUri(STYLE_URL)) { s ->
                 s.addLayers()
                 map = m
@@ -117,12 +131,12 @@ fun RouteMap(
         }
     }
 
-    LaunchedEffect(style, segments, markers) {
+    LaunchedEffect(style, segments, markers, obscuredPx) {
         val s = style ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
         s.getSourceAs<GeoJsonSource>(SOURCE_LINES)?.setGeoJson(segments.toFeatureCollection())
         s.getSourceAs<GeoJsonSource>(SOURCE_MARKERS)?.setGeoJson(markers.toFeatureCollection())
-        m.fitTo(segments.flatMap { it.points } + markers.map { it.point }, paddingPx)
+        m.fitTo(segments.flatMap { it.points } + markers.map { it.point }, paddingPx, obscuredPx)
     }
 }
 
@@ -235,7 +249,9 @@ private fun List<MapMarker>.toFeatureCollection(): FeatureCollection = FeatureCo
     },
 )
 
-private fun MapLibreMap.fitTo(points: List<GeoPoint>, paddingPx: Int) {
+private fun MapLibreMap.fitTo(points: List<GeoPoint>, paddingPx: Int, obscuredBottomPx: Int) {
+    // Verdeckten Bereich unten auch für Mittelpunkt und Zoom berücksichtigen
+    setPadding(0, 0, 0, obscuredBottomPx)
     when {
         points.isEmpty() -> moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(GeoPoint.COLOGNE_CENTER.lat, GeoPoint.COLOGNE_CENTER.lon), 11.0))
         points.distinct().size == 1 -> moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(points[0].lat, points[0].lon), 15.0))

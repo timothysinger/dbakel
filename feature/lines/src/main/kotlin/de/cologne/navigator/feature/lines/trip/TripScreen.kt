@@ -38,7 +38,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.cologne.navigator.core.map.MapMarker
 import de.cologne.navigator.core.map.MapSegment
-import de.cologne.navigator.core.map.RouteMap
+import de.cologne.navigator.core.map.MapWithSheet
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Leg
 import de.cologne.navigator.core.model.LegStop
@@ -108,8 +108,7 @@ private fun TripBody(trip: Leg.Transit) {
     }
     val markers = remember(trip) { stops.mapIndexed { i, s -> MapMarker(GeoPoint(s.lat, s.lon), argb, emphasized = i == 0 || i == stops.lastIndex) } }
 
-    LazyColumn(Modifier.fillMaxSize().testTag("tripDetail")) {
-        item { RouteMap(segments, markers, Modifier.fillMaxWidth().height(260.dp)) }
+    MapWithSheet(segments, markers, Modifier.testTag("tripDetail")) {
         if (!trip.isRealtime) {
             item {
                 Text(

@@ -23,10 +23,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -40,13 +39,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.cologne.navigator.core.map.MapMarker
 import de.cologne.navigator.core.map.MapSegment
-import de.cologne.navigator.core.map.RouteMap
+import de.cologne.navigator.core.map.MapWithSheet
 import de.cologne.navigator.core.model.LineStop
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.TransitLine
@@ -137,18 +137,24 @@ private fun LineDetailBody(
         }
     }
 
-    LazyColumn(modifier.fillMaxSize().testTag("lineDetail")) {
-        item { RouteMap(segments, markers, Modifier.fillMaxWidth().height(260.dp)) }
+    MapWithSheet(segments, markers, modifier.testTag("lineDetail")) {
         if (line.directions.size > 1) {
             item {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(16.dp)) {
+                // Reiter statt Segment-Knöpfen: lange Haltestellennamen dürfen zweizeilig umbrechen
+                PrimaryTabRow(selectedTabIndex = state.directionIndex) {
                     line.directions.forEachIndexed { index, d ->
-                        SegmentedButton(
+                        Tab(
                             selected = index == state.directionIndex,
                             onClick = { onSelectDirection(index) },
-                            shape = SegmentedButtonDefaults.itemShape(index, line.directions.size),
-                            label = { Text("→ ${d.headsign.short()}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             modifier = Modifier.testTag("direction:$index"),
+                            text = {
+                                Text(
+                                    "nach ${d.headsign.short()}",
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
+                            },
                         )
                     }
                 }
