@@ -68,7 +68,7 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   260 dp Karte / 120 dp Liste), Tippen auf die Karte setzt nur zurück, wenn die Karte kleiner als in der
   Ausgangsstellung ist; Griff 40 × 5 dp; Stationsname mit Pfeil beim Antippen.
 - Karten-Beschriftung (`RouteMap`): Namen der Ein-/Ausstiege bzw. Linienenden immer als Text mit weißem Halo
-  (kein Hintergrund); Zwischenhalte erst ab Zoom 12,5, ihre Namen ab Zoom 14. Gleiche Namen am Umstieg nur einmal. Unsichtbare Hindernis-Ebenen auf
+  (kein Hintergrund); Zwischenhalte erst ab Zoom 11,5, ihre Namen ab Zoom 13. Ziel mit eigenem Namen (Vorrang, neben/unter dem Pin). Gleiche Namen am Umstieg nur einmal. Unsichtbare Hindernis-Ebenen auf
   Linien und Punkten liegen ganz oben, damit Namen nie Linien verdecken. Erstes Einpassen lässt Rand für die Namen.
   Verbindungen: Startpunkt als blauer Punkt, Ziel als roter Pin (`MapMarker.Kind`). Schrift „Noto Sans“ (OpenFreeMap).
 - App-Icon: vom Nutzer geliefertes Bild (Flamme + Schriftzug „KVBesser“), Quellen in `docs/icon/`, als

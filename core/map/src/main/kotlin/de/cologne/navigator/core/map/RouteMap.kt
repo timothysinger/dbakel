@@ -103,8 +103,8 @@ private const val MARKER_LAYER = "cn-markers"
 private const val SUBTLE_MARKER_LAYER = "cn-markers-subtle"
 
 /** Ab dieser Zoomstufe erscheinen die Zwischenhalte, ab der zweiten auch ihre Namen. */
-private const val SUBTLE_MIN_ZOOM = 12.5f
-private const val SUBTLE_LABEL_MIN_ZOOM = 14f
+private const val SUBTLE_MIN_ZOOM = 11.5f
+private const val SUBTLE_LABEL_MIN_ZOOM = 13f
 
 private const val IMAGE_PIN = "cn-pin"
 private const val IMAGE_LINE_OBSTACLE = "cn-obstacle-line"
@@ -212,7 +212,7 @@ fun RouteMap(
         s.getSourceAs<GeoJsonSource>(SOURCE_LINES)?.setGeoJson(segments.toFeatureCollection())
         s.getSourceAs<GeoJsonSource>(SOURCE_MARKERS)?.setGeoJson(markers.toFeatureCollection())
         // Platz für die Namen am Rand lassen, damit sie beim ersten Anzeigen nicht abgeschnitten sind
-        val labels = markers.filter { it.kind == MapMarker.Kind.STOP && !it.subtle && it.name != null }.mapNotNull { it.name }
+        val labels = markers.filter { it.kind != MapMarker.Kind.ORIGIN && !it.subtle && it.name != null }.mapNotNull { it.name }
         val padding = labelPadding(labels, paddingPx, density.density * density.fontScale, mapView.width, mapView.height - obscuredPx)
         m.fitTo(segments.flatMap { it.points } + markers.map { it.point }, padding, obscuredPx)
     }
@@ -393,6 +393,19 @@ private fun Style.addLayers() {
     // Namen nur als Text mit weißem Rand (Halo); sie weichen aus, statt Linien, Punkte oder andere Namen zu verdecken
     addLayer(labelLayer("cn-label-subtle", Expression.all(isStop, subtle, Expression.has("name")), bold = false).apply { minZoom = SUBTLE_LABEL_MIN_ZOOM })
     addLayer(labelLayer("cn-label", Expression.all(isStop, notSubtle, Expression.has("name")), bold = true))
+    // Name des Ziels: über den anderen Namen, damit er zuerst Platz bekommt; neben oder unter dem Pin, nie darüber
+    addLayer(
+        labelLayer(
+            "cn-label-destination",
+            Expression.all(Expression.eq(Expression.get("kind"), MapMarker.Kind.DESTINATION.name), Expression.has("name")),
+            bold = true,
+            anchors = arrayOf(
+                Property.TEXT_ANCHOR_LEFT, Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_TOP,
+                Property.TEXT_ANCHOR_TOP_LEFT, Property.TEXT_ANCHOR_TOP_RIGHT,
+            ),
+            radialOffset = 1.4f,
+        ),
+    )
     // Ziel als Pin
     addLayer(
         SymbolLayer("cn-destination", SOURCE_MARKERS).withFilter(Expression.eq(Expression.get("kind"), MapMarker.Kind.DESTINATION.name)).withProperties(
@@ -435,7 +448,18 @@ private fun Style.addLayers() {
 }
 
 /** Stationsnamen neben dem Punkt; die Lage (rechts, links, oben, unten …) wählt MapLibre so, dass nichts verdeckt wird. */
-private fun labelLayer(id: String, filter: Expression, bold: Boolean) = SymbolLayer(id, SOURCE_MARKERS).withFilter(filter).withProperties(
+private val ALL_ANCHORS = arrayOf(
+    Property.TEXT_ANCHOR_LEFT, Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_TOP, Property.TEXT_ANCHOR_BOTTOM,
+    Property.TEXT_ANCHOR_TOP_LEFT, Property.TEXT_ANCHOR_TOP_RIGHT, Property.TEXT_ANCHOR_BOTTOM_LEFT, Property.TEXT_ANCHOR_BOTTOM_RIGHT,
+)
+
+private fun labelLayer(
+    id: String,
+    filter: Expression,
+    bold: Boolean,
+    anchors: Array<String> = ALL_ANCHORS,
+    radialOffset: Float = 0.7f,
+) = SymbolLayer(id, SOURCE_MARKERS).withFilter(filter).withProperties(
     PropertyFactory.textField(Expression.get("name")),
     PropertyFactory.textFont(arrayOf(if (bold) "Noto Sans Bold" else "Noto Sans Regular")),
     PropertyFactory.textSize(if (bold) LABEL_TEXT_SIZE_SP else LABEL_TEXT_SIZE_SP - 1f),
@@ -444,13 +468,8 @@ private fun labelLayer(id: String, filter: Expression, bold: Boolean) = SymbolLa
     PropertyFactory.textHaloWidth(1.8f),
     PropertyFactory.textHaloBlur(0.3f),
     PropertyFactory.textMaxWidth(LABEL_MAX_WIDTH_EM),
-    PropertyFactory.textVariableAnchor(
-        arrayOf(
-            Property.TEXT_ANCHOR_LEFT, Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_TOP, Property.TEXT_ANCHOR_BOTTOM,
-            Property.TEXT_ANCHOR_TOP_LEFT, Property.TEXT_ANCHOR_TOP_RIGHT, Property.TEXT_ANCHOR_BOTTOM_LEFT, Property.TEXT_ANCHOR_BOTTOM_RIGHT,
-        ),
-    ),
-    PropertyFactory.textRadialOffset(0.7f),
+    PropertyFactory.textVariableAnchor(anchors),
+    PropertyFactory.textRadialOffset(radialOffset),
     PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
     PropertyFactory.textPadding(0f),
     PropertyFactory.textAllowOverlap(false),
@@ -547,12 +566,13 @@ private fun List<MapMarker>.toFeatureCollection(): FeatureCollection = FeatureCo
 /**
  * An einem Umstieg liegen Ankunft und Abfahrt meist mit gleichem Namen fast übereinander. Zwei gleiche Namen
  * würden sich gegenseitig verdrängen; beschriftet wird daher nur der erste (der Punkt bleibt).
- * Normale Halte kommen vor dezenten, damit ein Umstieg den Namen bekommt.
+ * Das Ziel hat Vorrang, dann normale Halte vor dezenten, damit ein Umstieg den Namen bekommt.
  */
 internal fun List<MapMarker>.withoutDuplicateNames(): List<MapMarker> {
     val labeled = mutableListOf<MapMarker>()
     val keep = BooleanArray(size)
-    indices.sortedBy { this[it].subtle }.forEach { i ->
+    // Ziel zuerst, dann normale Halte, dann dezente
+    indices.sortedBy { i -> if (this[i].kind == MapMarker.Kind.DESTINATION) 0 else if (!this[i].subtle) 1 else 2 }.forEach { i ->
         val marker = this[i]
         val name = marker.name ?: return@forEach
         if (labeled.none { it.name == name && it.point.distanceTo(marker.point) < DUPLICATE_NAME_METERS }) {

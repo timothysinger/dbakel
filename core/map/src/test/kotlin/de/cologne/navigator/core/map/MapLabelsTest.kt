@@ -16,4 +16,13 @@ class MapLabelsTest {
         )
         assertEquals(listOf(null, "Neumarkt", null, "Neumarkt", "Rudolfplatz"), markers.withoutDuplicateNames().map { it.name })
     }
+
+    @Test
+    fun `Ziel behaelt seinen Namen, die gleichnamige Ausstiegshaltestelle nicht`() {
+        val markers = listOf(
+            MapMarker(GeoPoint(50.9500, 6.9500), 0, name = "Ehrenfeld"),
+            MapMarker(GeoPoint(50.9500, 6.9500), 0, name = "Ehrenfeld", kind = MapMarker.Kind.DESTINATION),
+        )
+        assertEquals(listOf(null, "Ehrenfeld"), markers.withoutDuplicateNames().map { it.name })
+    }
 }

@@ -29,5 +29,6 @@ class JourneyMapTest {
         val destination = markers.single { it.kind == MapMarker.Kind.DESTINATION }
         assertEquals(50.90, origin.point.lat, 1e-9)
         assertEquals(50.95, destination.point.lat, 1e-9)
+        assertEquals("Ehrenfeld", destination.name)
     }
 }
