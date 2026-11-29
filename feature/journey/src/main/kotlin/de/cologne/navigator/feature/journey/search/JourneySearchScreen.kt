@@ -70,6 +70,7 @@ import de.cologne.navigator.core.model.JourneyQuery
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Route
 import de.cologne.navigator.core.model.SavedSearch
+import de.cologne.navigator.core.ui.component.SectionHeader
 import de.cologne.navigator.core.ui.component.icon
 import de.cologne.navigator.core.ui.component.label
 import de.cologne.navigator.core.ui.format.formatDayAndTime
@@ -83,8 +84,11 @@ private val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCAT
 @Composable
 fun JourneySearchScreen(
     onSearch: (JourneyQuery) -> Unit,
+    /** Vom Startscreen („Wohin?“): gleich die Zielauswahl öffnen. */
+    openDestinationPicker: Boolean = false,
     viewModel: JourneySearchViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(Unit) { if (openDestinationPicker) viewModel.openPicker(PlaceField.TO) }
     val form by viewModel.form.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
@@ -376,16 +380,6 @@ private fun RouteText(route: Route) {
         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "nach", modifier = Modifier.size(16.dp).padding(horizontal = 2.dp))
         Text(route.to.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
     }
-}
-
-@Composable
-internal fun SectionHeader(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-    )
 }
 
 @Composable

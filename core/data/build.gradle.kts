@@ -13,6 +13,7 @@ dependencies {
     implementation(libs.play.services.location)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.androidx.datastore.preferences)
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.ktor.client.okhttp)
 }

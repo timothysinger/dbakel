@@ -14,6 +14,10 @@ interface FavoriteStopsRepository {
     fun observeIsFavorite(stopId: String): Flow<Boolean>
     suspend fun add(stop: Stop)
     suspend fun remove(stopId: String)
+    suspend fun rename(stopId: String, name: String)
+
+    /** Neue Reihenfolge, z. B. nach Verschieben in den Einstellungen. */
+    suspend fun reorder(stopIds: List<String>)
 }
 
 internal class RoomFavoriteStopsRepository @Inject constructor(
@@ -31,4 +35,11 @@ internal class RoomFavoriteStopsRepository @Inject constructor(
     }
 
     override suspend fun remove(stopId: String) = dao.delete(stopId)
+
+    override suspend fun rename(stopId: String, name: String) {
+        if (name.isNotBlank()) dao.rename(stopId, name.trim())
+    }
+
+    override suspend fun reorder(stopIds: List<String>) =
+        stopIds.forEachIndexed { index, id -> dao.setPosition(id, index) }
 }

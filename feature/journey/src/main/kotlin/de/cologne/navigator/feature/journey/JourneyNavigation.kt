@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.journey
 
+import androidx.compose.runtime.remember
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -31,8 +32,17 @@ internal fun SavedStateHandle.journeyQuery(): JourneyQuery =
 
 internal fun SavedStateHandle.journeyId(): String = checkNotNull(get<String>("journeyId"))
 
+/**
+ * Schlüssel im `savedStateHandle` des Eintrags [JourneyRoute]: `true` öffnet beim Anzeigen sofort die Zielauswahl
+ * (Feld „Wohin?“ auf dem Startscreen).
+ */
+const val OPEN_DESTINATION_PICKER = "openDestinationPicker"
+
 fun NavGraphBuilder.journeyScreen(onSearch: (JourneyQuery) -> Unit) {
-    composable<JourneyRoute> { JourneySearchScreen(onSearch = onSearch) }
+    composable<JourneyRoute> { entry ->
+        val pickDestination = remember { entry.savedStateHandle.remove<Boolean>(OPEN_DESTINATION_PICKER) == true }
+        JourneySearchScreen(onSearch = onSearch, openDestinationPicker = pickDestination)
+    }
 }
 
 fun NavGraphBuilder.journeyResultsScreen(onBack: () -> Unit, onOpenJourney: (String) -> Unit) {

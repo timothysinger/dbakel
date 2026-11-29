@@ -18,6 +18,15 @@ import de.cologne.navigator.core.ui.theme.CologneNavigatorTheme
 import de.cologne.navigator.navigation.CologneNavigatorAppUi
 import de.cologne.navigator.navigation.TopLevelDestination
 import de.cologne.navigator.core.data.SavedSearchRepository
+import de.cologne.navigator.core.data.FavoriteStopsRepository
+import de.cologne.navigator.core.data.NetworkMonitor
+import de.cologne.navigator.core.data.SettingsRepository
+import de.cologne.navigator.core.model.Stop
+import de.cologne.navigator.core.model.ThemeMode
+import de.cologne.navigator.core.model.TransportMode
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
+import kotlinx.coroutines.flow.first
 import de.cologne.navigator.core.model.Route
 import de.cologne.navigator.core.model.toPlace
 import kotlinx.coroutines.runBlocking
@@ -49,6 +58,15 @@ class NavigationTest {
 
     @Inject
     lateinit var savedSearches: SavedSearchRepository
+
+    @Inject
+    lateinit var favorites: FavoriteStopsRepository
+
+    @Inject
+    lateinit var settings: SettingsRepository
+
+    @Inject
+    lateinit var network: NetworkMonitor
 
     @Before
     fun setUp() = hiltRule.inject()
@@ -272,12 +290,74 @@ class NavigationTest {
     }
 
     @Test
-    fun `Einstellungen oeffnen und zurueck`() {
+    fun `Einstellungen oeffnen, Design waehlen, Favoriten sortieren und zurueck`() {
+        runBlocking {
+            favorites.add(TEST_NEUMARKT)
+            favorites.add(Stop("hbf", "Köln Hbf", 50.943, 6.9587))
+            savedSearches.save(SAVED_NAME, Route(TEST_NEUMARKT.toPlace(), TEST_EHRENFELD))
+        }
         setContent()
         composeRule.onNodeWithContentDescription("Einstellungen").performClick()
-        composeRule.onNodeWithTag("placeholder:Einstellungen").assertIsDisplayed()
+        waitFor { composeRule.onAllNodesWithTagExists("settings") }
+        composeRule.onNodeWithTag("theme:DARK").performClick()
+        waitFor { runBlocking { settings.settings.first().themeMode } == ThemeMode.DARK }
+        composeRule.onNodeWithTag("defaultMode:LONG_DISTANCE").performClick()
+        waitFor { runBlocking { TransportMode.LONG_DISTANCE in settings.settings.first().defaultOptions.modes } }
+        composeRule.onRoot().captureRoboImage("screenshots/18_einstellungen.png")
+
+        composeRule.onNodeWithTag("settings").performScrollToNode(hasTestTag("settingsFavorite:Köln Hbf"))
+        composeRule.onNodeWithContentDescription("Köln Hbf nach oben").performClick()
+        waitFor { runBlocking { favorites.observeFavorites().first().first().name } == "Köln Hbf" }
+        composeRule.onRoot().captureRoboImage("screenshots/19_einstellungen_favoriten.png")
+
         composeRule.onNodeWithContentDescription("Zurück").performClick()
         composeRule.onNodeWithText("Cologne Navigator").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Startscreen zeigt gespeicherte Suche und Favorit, beides mit einem Tippen`() {
+        runBlocking {
+            savedSearches.save(SAVED_NAME, Route(TEST_NEUMARKT.toPlace(), TEST_EHRENFELD))
+            favorites.add(TEST_NEUMARKT)
+        }
+        setContent()
+        waitFor { composeRule.onAllNodesWithTagExists("homeSaved:$SAVED_NAME") }
+        // Nächste Verbindung und Abfahrten am Favoriten sind geladen
+        waitFor { composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark") }
+        composeRule.onRoot().captureRoboImage("screenshots/17_start_mit_daten.png")
+
+        composeRule.onNodeWithTag("homeSaved:$SAVED_NAME").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
+        composeRule.onNodeWithContentDescription("Gespeicherte Suche entfernen").assertIsDisplayed()
+
+        openTab(TopLevelDestination.HOME)
+        waitFor { composeRule.onAllNodesWithTagExists("homeFavorite:Köln Neumarkt") }
+        composeRule.onNodeWithTag("homeFavorite:Köln Neumarkt").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+    }
+
+    @Test
+    fun `Wohin auf dem Startscreen oeffnet die Zielauswahl`() {
+        setContent()
+        composeRule.onNodeWithTag("homeIntro").assertIsDisplayed()
+        composeRule.onNodeWithTag("whereTo").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("placeSearchField") }
+        composeRule.onNodeWithTag("placeSearchField").performTextInput("Ehrenfeld")
+        waitFor { composeRule.onAllNodesWithTagExists("place:Köln Ehrenfeld Bf") }
+        composeRule.onNodeWithTag("place:Köln Ehrenfeld Bf").performClick()
+        composeRule.onNodeWithTag("journeyForm").assertIsDisplayed()
+        composeRule.onNodeWithText("Köln Ehrenfeld Bf").assertIsDisplayed()
+    }
+
+    @Test
+    fun `ohne Internet erscheint ein Hinweis`() {
+        val net = network as TestNetworkMonitor
+        net.online.value = false
+        setContent()
+        waitFor { composeRule.onAllNodesWithTagExists("offlineBanner") }
+        composeRule.onRoot().captureRoboImage("screenshots/20_offline.png")
+        net.online.value = true
+        waitFor { !composeRule.onAllNodesWithTagExists("offlineBanner") }
     }
 
     @Test

@@ -1,6 +1,24 @@
 package de.cologne.navigator.navigation
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import de.cologne.navigator.core.ui.component.LocalIsOnline
+import de.cologne.navigator.feature.journey.JourneyRoute
+import de.cologne.navigator.feature.journey.OPEN_DESTINATION_PICKER
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -48,8 +66,10 @@ import de.cologne.navigator.feature.settings.settingsScreen
 fun CologneNavigatorAppUi(
     navController: NavHostController = rememberNavController(),
     knownLines: KnownLinesViewModel = hiltViewModel(),
+    appStatus: AppStatusViewModel = hiltViewModel(),
 ) {
     val lineIds by knownLines.ids.collectAsStateWithLifecycle()
+    val isOnline by appStatus.isOnline.collectAsStateWithLifecycle()
     // Jede Linienbox öffnet die Seite ihrer Linie; „Zurück“ führt auf die Seite davor
     val lineNavigator = remember(lineIds, navController) {
         LineNavigator(
@@ -57,29 +77,32 @@ fun CologneNavigatorAppUi(
             open = { navController.navigate(LineDetailRoute(it.overviewId)) },
         )
     }
-    CompositionLocalProvider(LocalLineNavigator provides lineNavigator) {
-        AppScaffold(navController)
+    CompositionLocalProvider(LocalLineNavigator provides lineNavigator, LocalIsOnline provides isOnline) {
+        AppScaffold(navController, isOnline)
     }
 }
 
 @Composable
-private fun AppScaffold(navController: NavHostController) {
+private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val showBottomBar = currentDestination?.hasRoute(SettingsRoute::class) != true
 
     Scaffold(
         bottomBar = {
-            if (showBottomBar) {
-                NavigationBar {
-                    TopLevelDestination.entries.forEach { destination ->
-                        NavigationBarItem(
-                            selected = currentDestination.isOn(destination),
-                            onClick = { navController.navigateToTopLevel(destination) },
-                            icon = { Icon(destination.icon, contentDescription = null) },
-                            // Immer einzeilig, auch auf schmalen Displays
-                            label = { Text(destination.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },
-                        )
+            Column {
+                if (!isOnline) OfflineBanner(withInsets = !showBottomBar)
+                if (showBottomBar) {
+                    NavigationBar {
+                        TopLevelDestination.entries.forEach { destination ->
+                            NavigationBarItem(
+                                selected = currentDestination.isOn(destination),
+                                onClick = { navController.navigateToTopLevel(destination) },
+                                icon = { Icon(destination.icon, contentDescription = null) },
+                                // Immer einzeilig, auch auf schmalen Displays
+                                label = { Text(destination.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },
+                            )
+                        }
                     }
                 }
             }
@@ -90,7 +113,20 @@ private fun AppScaffold(navController: NavHostController) {
             startDestination = HomeRoute,
             modifier = Modifier.padding(padding),
         ) {
-            homeScreen(onOpenSettings = { navController.navigate(SettingsRoute) })
+            homeScreen(
+                onOpenSettings = { navController.navigate(SettingsRoute) },
+                onWhereTo = {
+                    // Neues, leeres Formular mit offener Zielauswahl
+                    navController.navigate(JourneyRoute) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                    }
+                    navController.currentBackStackEntry?.savedStateHandle?.set(OPEN_DESTINATION_PICKER, true)
+                },
+                onRunSearch = { query -> navController.navigate(JourneyResultsRoute(query)) },
+                onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) },
+                onOpenAlerts = { navController.navigateToTopLevel(TopLevelDestination.ALERTS) },
+            )
             journeyScreen(onSearch = { query -> navController.navigate(JourneyResultsRoute(query)) })
             journeyResultsScreen(
                 onBack = navController::popBackStack,
@@ -113,6 +149,29 @@ private fun AppScaffold(navController: NavHostController) {
             )
             alertsScreen()
             settingsScreen(onBack = navController::popBackStack)
+        }
+    }
+}
+
+/** Schmale Leiste über der Navigation, solange das Gerät kein Internet hat. */
+@Composable
+private fun OfflineBanner(withInsets: Boolean) {
+    Surface(color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(if (withInsets) Modifier.navigationBarsPadding() else Modifier)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .testTag("offlineBanner")
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(
+                "Keine Internetverbindung – Daten sind evtl. nicht aktuell",
+                Modifier.padding(start = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
     }
 }

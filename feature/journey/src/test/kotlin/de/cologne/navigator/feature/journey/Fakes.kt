@@ -5,6 +5,10 @@ import de.cologne.navigator.core.data.JourneyRepository
 import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
+import de.cologne.navigator.core.data.SettingsRepository
+import de.cologne.navigator.core.model.AppSettings
+import de.cologne.navigator.core.model.JourneyOptions
+import de.cologne.navigator.core.model.ThemeMode
 import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Journey
@@ -92,6 +96,7 @@ class FakeSavedSearchRepository : SavedSearchRepository {
         saved.value = saved.value.map { if (it.id == id) it.copy(name = name) else it }
     }
     override suspend fun delete(id: Long) { saved.value = saved.value.filterNot { it.id == id } }
+    override suspend fun reorder(ids: List<Long>) { saved.value = ids.mapNotNull { id -> saved.value.firstOrNull { it.id == id } } }
     override fun observeRecent(limit: Int) = recent.map { it.take(limit) }
     override suspend fun addRecent(route: Route) { recent.value = listOf(route) + recent.value.filterNot { it == route } }
     override suspend fun clearRecent() { recent.value = emptyList() }
@@ -103,6 +108,8 @@ class FakeFavoriteStopsRepository : FavoriteStopsRepository {
     override fun observeIsFavorite(stopId: String) = favorites.map { l -> l.any { it.id == stopId } }
     override suspend fun add(stop: Stop) { favorites.value = favorites.value + stop }
     override suspend fun remove(stopId: String) { favorites.value = favorites.value.filterNot { it.id == stopId } }
+    override suspend fun rename(stopId: String, name: String) { favorites.value = favorites.value.map { if (it.id == stopId) it.copy(name = name) else it } }
+    override suspend fun reorder(stopIds: List<String>) { favorites.value = stopIds.mapNotNull { id -> favorites.value.firstOrNull { it.id == id } } }
 }
 
 class FakeJourneyRepository : JourneyRepository {
@@ -117,4 +124,11 @@ class FakeJourneyRepository : JourneyRepository {
     }
     override fun cached(journeyId: String): Journey? =
         pages.values.flatMap { it.journeys }.firstOrNull { it.id == journeyId }
+}
+
+class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRepository {
+    val state = MutableStateFlow(initial)
+    override val settings = state
+    override suspend fun setThemeMode(mode: ThemeMode) { state.value = state.value.copy(themeMode = mode) }
+    override suspend fun setDefaultOptions(options: JourneyOptions) { state.value = state.value.copy(defaultOptions = options) }
 }

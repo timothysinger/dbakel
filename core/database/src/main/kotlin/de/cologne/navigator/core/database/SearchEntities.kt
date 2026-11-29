@@ -41,6 +41,9 @@ interface SavedSearchDao {
     @Query("UPDATE saved_searches SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String)
 
+    @Query("UPDATE saved_searches SET position = :position WHERE id = :id")
+    suspend fun setPosition(id: Long, position: Int)
+
     @Query("DELETE FROM saved_searches WHERE id = :id")
     suspend fun delete(id: Long)
 }

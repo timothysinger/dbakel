@@ -80,6 +80,8 @@ class FakeFavoriteStopsRepository : FavoriteStopsRepository {
     override fun observeIsFavorite(stopId: String) = favorites.map { list -> list.any { it.id == stopId } }
     override suspend fun add(stop: Stop) { favorites.value = favorites.value + stop }
     override suspend fun remove(stopId: String) { favorites.value = favorites.value.filterNot { it.id == stopId } }
+    override suspend fun rename(stopId: String, name: String) { favorites.value = favorites.value.map { if (it.id == stopId) it.copy(name = name) else it } }
+    override suspend fun reorder(stopIds: List<String>) { favorites.value = stopIds.mapNotNull { id -> favorites.value.firstOrNull { it.id == id } } }
 }
 
 class FakeLocationProvider(var permission: Boolean = false, var location: GeoPoint? = null) : LocationProvider {

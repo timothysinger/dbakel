@@ -42,6 +42,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.TransportMode
+import de.cologne.navigator.core.ui.component.SectionHeader
 import de.cologne.navigator.core.ui.component.icon
 import de.cologne.navigator.core.ui.component.label
 import de.cologne.navigator.core.ui.format.formatDistance
@@ -218,16 +219,6 @@ private fun ModeIcons(modes: Set<TransportMode>) {
             )
         }
     }
-}
-
-@Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-    )
 }
 
 @Composable
