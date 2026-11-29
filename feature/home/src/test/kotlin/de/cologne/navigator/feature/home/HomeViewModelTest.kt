@@ -108,7 +108,7 @@ class HomeViewModelTest {
         override suspend fun reorder(stopIds: List<String>) = Unit
     }
     private val departures = object : DepartureRepository {
-        override suspend fun departures(stopId: String): List<Departure> =
+        override suspend fun departures(stopId: String, time: kotlinx.datetime.Instant?): List<Departure> =
             if (stopId == "kaputt") error("offline")
             else listOf(departure(L18, -5), departure(L18, 2), departure(L3, 4), departure(L18, 9), departure(L3, 12))
     }

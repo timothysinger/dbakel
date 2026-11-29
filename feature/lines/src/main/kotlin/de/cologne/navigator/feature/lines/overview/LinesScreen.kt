@@ -15,6 +15,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import de.cologne.navigator.core.model.TransportMode
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,12 +52,62 @@ fun LinesScreen(
     viewModel: LinesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LinesContent(state, viewModel::onQueryChange, onOpenLine)
+    LinesContent(
+        state,
+        viewModel::onQueryChange,
+        onOpenLine,
+        mapActions = LinesMapActions(
+            setShowMap = viewModel::setShowMap,
+            toggleLine = viewModel::toggleLine,
+            toggleMode = viewModel::toggleMode,
+            showAll = viewModel::showAllLines,
+            hideAll = viewModel::hideAllLines,
+        ),
+    )
 }
 
+internal class LinesMapActions(
+    val setShowMap: (Boolean) -> Unit = {},
+    val toggleLine: (String) -> Unit = {},
+    val toggleMode: (TransportMode) -> Unit = {},
+    val showAll: () -> Unit = {},
+    val hideAll: () -> Unit = {},
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LinesContent(state: LinesUiState, onQueryChange: (String) -> Unit, onOpenLine: (String) -> Unit) {
+internal fun LinesContent(
+    state: LinesUiState,
+    onQueryChange: (String) -> Unit,
+    onOpenLine: (String) -> Unit,
+    mapActions: LinesMapActions = LinesMapActions(),
+) {
     Column(Modifier.fillMaxSize()) {
+        // Liste oder Karte
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+            SegmentedButton(
+                selected = !state.showMap,
+                onClick = { mapActions.setShowMap(false) },
+                shape = SegmentedButtonDefaults.itemShape(0, 2),
+                icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("linesViewList"),
+            ) { Text("Liste") }
+            SegmentedButton(
+                selected = state.showMap,
+                onClick = { mapActions.setShowMap(true) },
+                shape = SegmentedButtonDefaults.itemShape(1, 2),
+                icon = { Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("linesViewMap"),
+            ) { Text("Karte") }
+        }
+        if (state.showMap) {
+            if (state.isLoading) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            } else {
+                LinesMap(state, mapActions)
+            }
+            return@Column
+        }
         OutlinedTextField(
             value = state.query,
             onValueChange = onQueryChange,

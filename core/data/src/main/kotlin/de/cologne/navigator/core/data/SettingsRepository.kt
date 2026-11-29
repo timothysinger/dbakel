@@ -1,5 +1,6 @@
 package de.cologne.navigator.core.data
 
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -15,6 +16,7 @@ import javax.inject.Inject
 interface SettingsRepository {
     val settings: Flow<AppSettings>
     suspend fun setThemeMode(mode: ThemeMode)
+    suspend fun setMapLines(lineIds: Set<String>)
 }
 
 internal class DataStoreSettingsRepository @Inject constructor(
@@ -30,11 +32,17 @@ internal class DataStoreSettingsRepository @Inject constructor(
         store.edit { it[THEME] = mode.name }
     }
 
+    override suspend fun setMapLines(lineIds: Set<String>) {
+        store.edit { it[MAP_LINES] = lineIds }
+    }
+
     private fun Preferences.toSettings() = AppSettings(
         themeMode = this[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
+        mapLines = this[MAP_LINES],
     )
 
     private companion object {
         val THEME = stringPreferencesKey("theme")
+        val MAP_LINES = stringSetPreferencesKey("map_lines")
     }
 }

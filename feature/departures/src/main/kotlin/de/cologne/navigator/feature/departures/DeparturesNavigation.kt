@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.departures
 
+import kotlinx.datetime.Instant
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -12,15 +13,21 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object DeparturesRoute
 
-/** Abfahrtstafel einer Haltestelle. */
+/**
+ * Abfahrtstafel einer Haltestelle; mit [timeIso] ab dieser Zeit statt ab jetzt (z. B. aus dem Fahrtverlauf:
+ * wenn die Fahrt an diesem Halt ist). [highlightTripId] markiert diese Fahrt in der Liste.
+ */
 @Serializable
 data class DepartureBoardRoute(
     val stopId: String,
     val name: String,
     val lat: Double,
     val lon: Double,
+    val timeIso: String? = null,
+    val highlightTripId: String? = null,
 ) {
-    constructor(stop: Stop) : this(stop.id, stop.name, stop.lat, stop.lon)
+    constructor(stop: Stop, time: Instant? = null, highlightTripId: String? = null) :
+        this(stop.id, stop.name, stop.lat, stop.lon, time?.toString(), highlightTripId)
 
     fun toStop() = Stop(id = stopId, name = name, lat = lat, lon = lon)
 }
@@ -36,6 +43,11 @@ internal fun SavedStateHandle.boardStop() = Stop(
     lat = checkNotNull(get<Double>("lat")),
     lon = checkNotNull(get<Double>("lon")),
 )
+
+/** Zeit, ab der die Tafel zeigt; `null` = jetzt. */
+internal fun SavedStateHandle.boardTime(): Instant? = get<String>("timeIso")?.let { runCatching { Instant.parse(it) }.getOrNull() }
+
+internal fun SavedStateHandle.boardHighlightTrip(): String? = get<String>("highlightTripId")
 
 fun NavGraphBuilder.departuresScreen(onOpenStop: (Stop) -> Unit) {
     composable<DeparturesRoute> {

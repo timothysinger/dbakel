@@ -66,9 +66,11 @@ class FakeDepartureRepository : DepartureRepository {
     var departures: List<Departure> = emptyList()
     var fail = false
     var calls = 0
+    var lastTime: kotlinx.datetime.Instant? = null
 
-    override suspend fun departures(stopId: String): List<Departure> {
+    override suspend fun departures(stopId: String, time: kotlinx.datetime.Instant?): List<Departure> {
         calls++
+        lastTime = time
         if (fail) error("offline")
         return departures
     }

@@ -1,5 +1,9 @@
 package de.cologne.navigator.feature.departures.board
 
+import de.cologne.navigator.core.ui.format.formatDayAndTime
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -105,6 +109,7 @@ fun DepartureBoardScreen(
         onToggleMode = viewModel::toggleMode,
         onToggleFavorite = viewModel::toggleFavorite,
         onOpenTrip = onOpenTrip,
+        onShowNow = viewModel::showNow,
     )
 }
 
@@ -118,6 +123,7 @@ internal fun DepartureBoardContent(
     onToggleMode: (TransportMode) -> Unit,
     onToggleFavorite: () -> Unit,
     onOpenTrip: (String) -> Unit = {},
+    onShowNow: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -164,6 +170,7 @@ internal fun DepartureBoardContent(
                 }
                 state.departures.isEmpty() -> EmptyState(hasError = state.hasError, onRetry = onRefresh)
                 else -> LazyColumn(Modifier.fillMaxSize().testTag("departureList")) {
+                    state.atTime?.let { at -> item { AtTimeHint(at, onShowNow) } }
                     if (state.availableModes.size > 1) {
                         item { ModeFilter(state.availableModes, state.selectedModes, onToggleMode) }
                     }
@@ -173,12 +180,30 @@ internal fun DepartureBoardContent(
                             now,
                             hasAlert = "${departure.line.mode}:${departure.line.name}" in state.linesWithAlerts,
                             onClick = { onOpenTrip(departure.tripId) },
+                            highlighted = departure.tripId == state.highlightTripId,
                         )
                         HorizontalDivider(Modifier.padding(start = 96.dp))
                     }
                 }
             }
         }
+    }
+}
+
+/** Hinweis, dass die Tafel nicht ab jetzt zeigt, mit Knopf zurück zu „jetzt“. */
+@Composable
+private fun AtTimeHint(at: Instant, onShowNow: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp).testTag("atTimeHint"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(
+            "Abfahrten ab ${formatDayAndTime(at, Clock.System.now())}",
+            Modifier.weight(1f).padding(start = 8.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        TextButton(onClick = onShowNow) { Text("Jetzt") }
     }
 }
 
@@ -204,7 +229,14 @@ private fun ModeFilter(
 }
 
 @Composable
-internal fun DepartureRow(departure: Departure, now: Instant, hasAlert: Boolean = false, onClick: () -> Unit = {}) {
+internal fun DepartureRow(
+    departure: Departure,
+    now: Instant,
+    hasAlert: Boolean = false,
+    onClick: () -> Unit = {},
+    /** Die Fahrt, von der aus die Tafel geöffnet wurde. */
+    highlighted: Boolean = false,
+) {
     val delay = departure.delayMinutes
     val timeColor = when {
         departure.isCancelled -> DelayColors.Major
@@ -223,6 +255,7 @@ internal fun DepartureRow(departure: Departure, now: Instant, hasAlert: Boolean 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (highlighted) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
             .clickable(onClick = onClick)
             .testTag("departure:${departure.line.name}:${departure.headsign}")
             .semantics(mergeDescendants = true) { contentDescription = description }

@@ -1,5 +1,8 @@
 package de.cologne.navigator.feature.departures.board
 
+import kotlin.time.Duration.Companion.minutes
+import de.cologne.navigator.feature.departures.boardHighlightTrip
+import de.cologne.navigator.feature.departures.boardTime
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -34,6 +37,10 @@ data class DepartureBoardUiState(
     val isFavorite: Boolean = false,
     /** Linien mit aktueller Meldung (IDs wie `TRAM:18`). */
     val linesWithAlerts: Set<String> = emptySet(),
+    /** Abfahrten ab dieser Zeit statt ab jetzt, z. B. wenn die Fahrt aus dem Fahrtverlauf hier ankommt. */
+    val atTime: Instant? = null,
+    /** Fahrt, von der aus die Tafel geöffnet wurde; wird hervorgehoben. */
+    val highlightTripId: String? = null,
 ) {
     /** Verkehrsmittel, die an dieser Haltestelle vorkommen, für die Filter-Chips. */
     val availableModes: List<TransportMode>
@@ -54,7 +61,9 @@ class DepartureBoardViewModel @Inject constructor(
 
     private val stop = savedStateHandle.boardStop()
 
-    private val _state = MutableStateFlow(DepartureBoardUiState(stop))
+    private val _state = MutableStateFlow(
+        DepartureBoardUiState(stop, atTime = savedStateHandle.boardTime(), highlightTripId = savedStateHandle.boardHighlightTrip()),
+    )
     val state: StateFlow<DepartureBoardUiState> = _state.asStateFlow()
 
     private var refreshInFlight = false
@@ -76,7 +85,8 @@ class DepartureBoardViewModel @Inject constructor(
         refreshInFlight = true
         if (userInitiated) _state.update { it.copy(isRefreshing = true) }
         viewModelScope.launch {
-            val result = runCatching { departures.departures(stop.id) }
+            // Etwas früher anfragen, damit die Fahrt, von der man kommt, oben mit dabei ist
+            val result = runCatching { departures.departures(stop.id, _state.value.atTime?.minus(EARLIER)) }
             _state.update { current ->
                 result.fold(
                     onSuccess = { list ->
@@ -97,6 +107,12 @@ class DepartureBoardViewModel @Inject constructor(
         }
     }
 
+    /** Zurück zu den Abfahrten ab jetzt. */
+    fun showNow() {
+        _state.update { it.copy(atTime = null, highlightTripId = null, isLoading = true, departures = emptyList()) }
+        refresh()
+    }
+
     fun toggleMode(mode: TransportMode) {
         _state.update {
             val modes = if (mode in it.selectedModes) it.selectedModes - mode else it.selectedModes + mode
@@ -110,3 +126,6 @@ class DepartureBoardViewModel @Inject constructor(
         }
     }
 }
+
+/** So viel früher als die gewünschte Zeit werden Abfahrten angefragt. */
+private val EARLIER = 2.minutes

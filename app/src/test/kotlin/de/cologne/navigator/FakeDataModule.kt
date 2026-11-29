@@ -69,7 +69,7 @@ object FakeDataModule {
     @Provides
     @Singleton
     fun departures(clock: Clock): DepartureRepository = object : DepartureRepository {
-        override suspend fun departures(stopId: String): List<Departure> {
+        override suspend fun departures(stopId: String, time: kotlinx.datetime.Instant?): List<Departure> {
             val now = clock.now()
             fun dep(line: Line, headsign: String, inMin: Int, delay: Int, track: String?, realtime: Boolean = true, cancelled: Boolean = false) =
                 Departure("$headsign-$inMin", line, headsign, now + inMin.minutes, now + (inMin + delay).minutes, realtime, cancelled, track)
@@ -202,7 +202,7 @@ object FakeDataModule {
         override suspend fun resolveStop(stop: LineStop): Stop? = TEST_NEUMARKT.takeIf { stop.name == TEST_NEUMARKT.name }
         override suspend fun trip(tripId: String): Leg.Transit {
             val now = clock.now()
-            fun s(name: String, min: Int, track: String?) = LegStop(name, null, 50.93, 6.94, now + min.minutes, now + (min + 2).minutes, track)
+            fun s(name: String, min: Int, track: String?) = LegStop(name, "id-$name", 50.93, 6.94, now + min.minutes, now + (min + 2).minutes, track)
             return Leg.Transit(
                 s("Köln Neumarkt", 0, "4"), s("Köln Weiden West", 20, "1"), now + 2.minutes, now + 22.minutes, emptyList(),
                 now, now + 20.minutes, Line("1", TransportMode.TRAM, 0xFFE1081C, 0xFFFFFFFF), "Köln Weiden West", tripId,
@@ -229,6 +229,7 @@ object FakeDataModule {
         val state = MutableStateFlow(AppSettings())
         override val settings = state
         override suspend fun setThemeMode(mode: ThemeMode) { state.value = state.value.copy(themeMode = mode) }
+        override suspend fun setMapLines(lineIds: Set<String>) { state.value = state.value.copy(mapLines = lineIds) }
     }
 
     @Provides

@@ -25,9 +25,9 @@ class DepartureBoardViewModelTest {
     private val favorites = FakeFavoriteStopsRepository()
     private val clock = FixedClock()
 
-    private fun viewModel() = DepartureBoardViewModel(
+    private fun viewModel(extra: Map<String, Any?> = emptyMap()) = DepartureBoardViewModel(
         SavedStateHandle(
-            mapOf("stopId" to NEUMARKT.id, "name" to NEUMARKT.name, "lat" to NEUMARKT.lat, "lon" to NEUMARKT.lon),
+            mapOf("stopId" to NEUMARKT.id, "name" to NEUMARKT.name, "lat" to NEUMARKT.lat, "lon" to NEUMARKT.lon) + extra,
         ),
         departures,
         favorites,
@@ -41,6 +41,23 @@ class DepartureBoardViewModelTest {
 
     private val tram = departure("18", TransportMode.TRAM, inMinutes = 2, delay = 3)
     private val bus = departure("136", TransportMode.BUS, inMinutes = 5)
+
+    @Test
+    fun `aus dem Fahrtverlauf Abfahrten ab der Zeit der Fahrt, Fahrt hervorgehoben, Jetzt wechselt zurueck`() = runTest {
+        departures.departures = listOf(tram, bus)
+        val at = NOW + 40.minutes
+        val vm = viewModel(mapOf("timeIso" to at.toString(), "highlightTripId" to tram.tripId))
+        vm.refresh()
+        assertEquals(at, vm.state.value.atTime)
+        assertEquals(tram.tripId, vm.state.value.highlightTripId)
+        assertEquals(at - 2.minutes, departures.lastTime)
+
+        vm.showNow()
+        assertEquals(null, vm.state.value.atTime)
+        assertEquals(null, vm.state.value.highlightTripId)
+        assertEquals(null, departures.lastTime)
+        assertEquals(listOf(tram, bus), vm.state.value.departures)
+    }
 
     @Test
     fun `laedt Abfahrten und merkt sich den Zeitpunkt`() = runTest {

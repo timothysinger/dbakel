@@ -46,6 +46,11 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   direkt die Ergebnisliste (wie bei gespeicherten Suchen). Feldtext über `TextFieldValue` (Cursor am Ende).
 - **Zeiten einer Verbindung** (Karte, Startscreen): `Journey.departure/arrival` inklusive Fußwege, Planzeit über
   `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.
+- **Linienkarte** (Tab „Linien“, Umschalter Liste/Karte): Verläufe geradlinig durch die Halte aus `lines.json`
+  (keine Live-Geometrie für alle Linien). Auswahl in `AppSettings.mapLines` (`null` = alle Stadtbahnen).
+  `RouteMap(fitKey = …, avoidLines = false)`: einmal einpassen, keine Ausweich-Hindernisse (Leistung).
+- **Abfahrtstafel zu einer Zeit:** `DepartureBoardRoute(stop, time, highlightTripId)`; aus dem Fahrtverlauf per
+  Antippen eines Halts (Zeit der Fahrt dort, 2 min früher angefragt, Fahrt hervorgehoben, „Jetzt“ wechselt zurück).
 - **Feature-Module** hängen nicht voneinander ab. Gemeinsames gehört nach `core:*`; Navigation zwischen
   Features verdrahtet `app` (`CologneNavigatorAppUi`). Linienboxen öffnen die Linie über `LocalLineNavigator`.
 

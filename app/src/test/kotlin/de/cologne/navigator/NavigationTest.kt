@@ -212,6 +212,32 @@ class NavigationTest {
     }
 
     @Test
+    fun `Linienkarte mit Schnelleinstellungen und Auswahl einzelner Linien`() {
+        setContent()
+        openTab(TopLevelDestination.LINES)
+        waitFor("Linienliste") { composeRule.onAllNodesWithTagExists("lineList") }
+        composeRule.onNodeWithTag("linesViewMap").performClick()
+        waitFor("Linienkarte") { composeRule.onAllNodesWithTagExists("mapPlaceholder") }
+        composeRule.onRoot().captureRoboImage("screenshots/24_linienkarte.png")
+
+        // Ohne eigene Auswahl: alle Stadtbahnen; „Alle ausblenden“ und einzelne Linie wieder ein
+        composeRule.onNodeWithTag("hideAllLines").performClick()
+        waitFor("alle ausgeblendet") { runBlocking { settings.settings.first().mapLines } == emptySet<String>() }
+        composeRule.onNodeWithTag("pickLines").performClick()
+        waitFor("Linienauswahl") { composeRule.onAllNodesWithTagExists("linePicker") }
+        composeRule.onNodeWithTag("pickLine:TRAM:18").performClick()
+        waitFor("Linie 18 eingeblendet") { runBlocking { settings.settings.first().mapLines } == setOf("TRAM:18") }
+        composeRule.onRoot().captureRoboImage("screenshots/25_linienkarte_auswahl.png")
+
+        composeRule.onNodeWithTag("mapMode:TRAM").performClick()
+        waitFor("alle Stadtbahnen") { runBlocking { settings.settings.first().mapLines } == setOf("TRAM:1", "TRAM:18") }
+
+        // Zurück zur Liste
+        composeRule.onNodeWithTag("linesViewList").performClick()
+        waitFor("Linienliste") { composeRule.onAllNodesWithTagExists("lineList") }
+    }
+
+    @Test
     fun `Abfahrt antippen zeigt den Fahrtverlauf`() {
         setContent()
         openTab(TopLevelDestination.DEPARTURES)
@@ -224,6 +250,14 @@ class NavigationTest {
         waitFor { composeRule.onAllNodesWithTagExists("tripDetail") }
         composeRule.onNodeWithText("Köln Moltkestr.").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("screenshots/15_fahrtverlauf.png")
+
+        // Halt antippen: Abfahrten dort zu der Zeit, zu der die Fahrt dort ist
+        composeRule.onNodeWithTag("tripStop:Köln Moltkestr.").performClick()
+        waitFor("Abfahrtstafel mit Zeit") { composeRule.onAllNodesWithTagExists("atTimeHint") }
+        composeRule.onNodeWithText("Köln Moltkestr.").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/15b_abfahrten_zur_fahrtzeit.png")
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor("zurück im Fahrtverlauf") { composeRule.onAllNodesWithTagExists("tripDetail") }
 
         // Von dort zur Linie
         composeRule.onNodeWithContentDescription("Linie ansehen").performClick()

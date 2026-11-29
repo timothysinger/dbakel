@@ -141,6 +141,7 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
             tripScreen(
                 onBack = navController::popBackStack,
                 onOpenLine = { id -> navController.navigate(LineDetailRoute(id)) },
+                onOpenStop = { stop, time, tripId -> navController.navigate(DepartureBoardRoute(stop, time, tripId)) },
             )
             alertsScreen()
             settingsScreen(onBack = navController::popBackStack)

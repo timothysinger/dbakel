@@ -15,6 +15,8 @@ Der Plan steht in [`docs/PROJEKTPLAN.md`](docs/PROJEKTPLAN.md).
 - Phase 5 (Feinschliff): Startscreen mit gespeicherten Suchen, Favoriten und „In der Nähe“, Einstellungen
   (Design, Verwalten, Verlauf, Lizenzen), Fehlerzustände mit „Erneut versuchen“, Offline-Hinweis,
   Kontraste und TalkBack-Beschriftungen
+- Danach: Linienkarte mit Ein-/Ausblenden (einzeln, nach Verkehrsmittel, alle), Abfahrten an einem Halt zur Zeit
+  einer Fahrt (aus dem Fahrtverlauf)
 
 ## Aufbau
 

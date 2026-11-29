@@ -101,6 +101,7 @@ private data class MarkerLabel(val name: String, val x: Float, val y: Float)
 private const val LABEL_VISIBLE_MS = 2_500L
 private const val MARKER_LAYER = "cn-markers"
 private const val SUBTLE_MARKER_LAYER = "cn-markers-subtle"
+private const val LINE_OBSTACLE_LAYER = "cn-obstacle-lines"
 
 /** Ab dieser Zoomstufe erscheinen die Zwischenhalte, ab der zweiten auch ihre Namen. */
 private const val SUBTLE_MIN_ZOOM = 11.5f
@@ -135,6 +136,13 @@ fun RouteMap(
     obscuredBottom: Dp = 0.dp,
     /** Einfaches Tippen auf die Karte (nicht beim Verschieben oder Zoomen). */
     onMapClick: () -> Unit = {},
+    /**
+     * Neu einpassen, wenn sich dieser Wert ändert; `null` = bei jeder Änderung von Linien und Punkten.
+     * Die Linienkarte übergibt einen festen Wert, damit Ein- und Ausblenden den Ausschnitt nicht verändert.
+     */
+    fitKey: Any? = null,
+    /** Namen weichen Linien aus; bei sehr vielen Linien (Linienkarte) aus, sonst wird die Karte träge. */
+    avoidLines: Boolean = true,
 ) {
     if (!LocalMapsEnabled.current) {
         Box(
@@ -204,13 +212,18 @@ fun RouteMap(
         }
     }
 
-    LaunchedEffect(style, segments, markers, obscuredPx) {
+    LaunchedEffect(style, segments, markers, avoidLines) {
         val s = style ?: return@LaunchedEffect
+        s.getSourceAs<GeoJsonSource>(SOURCE_LINES)?.setGeoJson(segments.toFeatureCollection())
+        s.getSourceAs<GeoJsonSource>(SOURCE_MARKERS)?.setGeoJson(markers.toFeatureCollection())
+        s.getLayer(LINE_OBSTACLE_LAYER)?.setProperties(PropertyFactory.visibility(if (avoidLines) Property.VISIBLE else Property.NONE))
+    }
+
+    LaunchedEffect(style, fitKey ?: (segments to markers), obscuredPx) {
+        style ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
         // Erst einpassen, wenn die Karte ihre endgültige Größe hat, sonst stimmt der Zoom nicht
         while (mapView.width == 0 || mapView.height == 0) delay(16)
-        s.getSourceAs<GeoJsonSource>(SOURCE_LINES)?.setGeoJson(segments.toFeatureCollection())
-        s.getSourceAs<GeoJsonSource>(SOURCE_MARKERS)?.setGeoJson(markers.toFeatureCollection())
         // Platz für die Namen am Rand lassen, damit sie beim ersten Anzeigen nicht abgeschnitten sind
         val labels = markers.filter { it.kind != MapMarker.Kind.ORIGIN && !it.subtle && it.name != null }.mapNotNull { it.name }
         val padding = labelPadding(labels, paddingPx, density.density * density.fontScale, mapView.width, mapView.height - obscuredPx)
@@ -418,7 +431,7 @@ private fun Style.addLayers() {
     // Unsichtbare Hindernisse auf Linien und Punkten. MapLibre setzt Beschriftungen von oben nach unten;
     // diese Ebenen liegen ganz oben und belegen daher zuerst den Platz, die Namen müssen ausweichen.
     addLayer(
-        SymbolLayer("cn-obstacle-lines", SOURCE_LINES).withProperties(
+        SymbolLayer(LINE_OBSTACLE_LAYER, SOURCE_LINES).withProperties(
             PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
             PropertyFactory.symbolSpacing(6f),
             PropertyFactory.iconImage(IMAGE_LINE_OBSTACLE),

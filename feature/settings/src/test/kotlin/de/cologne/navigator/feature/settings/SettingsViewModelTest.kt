@@ -42,6 +42,7 @@ class SettingsViewModelTest {
     private val settings = object : SettingsRepository {
         override val settings = settingsState
         override suspend fun setThemeMode(mode: ThemeMode) { settingsState.value = settingsState.value.copy(themeMode = mode) }
+        override suspend fun setMapLines(lineIds: Set<String>) { settingsState.value = settingsState.value.copy(mapLines = lineIds) }
     }
     private val savedRepo = object : SavedSearchRepository {
         override fun observeSaved() = saved

@@ -35,6 +35,16 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun `Linien der Karte werden gespeichert`() = runTest {
+        val repo = DataStoreSettingsRepository(store())
+        assertEquals(null, repo.settings.first().mapLines)
+        repo.setMapLines(setOf("TRAM:18", "BUS:136"))
+        assertEquals(setOf("TRAM:18", "BUS:136"), repo.settings.first().mapLines)
+        repo.setMapLines(emptySet())
+        assertEquals(emptySet<String>(), repo.settings.first().mapLines)
+    }
+
+    @Test
     fun `unbekannter Wert wird ignoriert`() = runTest {
         val store = store()
         store.edit { it[stringPreferencesKey("theme")] = "PINK" }

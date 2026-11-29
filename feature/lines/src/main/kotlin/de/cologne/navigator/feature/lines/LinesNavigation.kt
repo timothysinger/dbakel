@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.lines
 
+import kotlinx.datetime.Instant
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -32,6 +33,11 @@ fun NavGraphBuilder.lineDetailScreen(onBack: () -> Unit, onOpenStop: (Stop) -> U
     composable<LineDetailRoute> { LineDetailScreen(onBack = onBack, onOpenStop = onOpenStop) }
 }
 
-fun NavGraphBuilder.tripScreen(onBack: () -> Unit, onOpenLine: (String) -> Unit) {
-    composable<TripRoute> { TripScreen(onBack = onBack, onOpenLine = onOpenLine) }
+/** [onOpenStop]: Halt angetippt – Abfahrten dort ab der Zeit, zu der die Fahrt dort ist; [tripId] zum Hervorheben. */
+fun NavGraphBuilder.tripScreen(
+    onBack: () -> Unit,
+    onOpenLine: (String) -> Unit,
+    onOpenStop: (stop: Stop, time: Instant?, tripId: String) -> Unit,
+) {
+    composable<TripRoute> { TripScreen(onBack = onBack, onOpenLine = onOpenLine, onOpenStop = onOpenStop) }
 }
