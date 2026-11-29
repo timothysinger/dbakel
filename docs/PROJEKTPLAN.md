@@ -92,7 +92,7 @@ Den Streckenverlauf für die Karte holt die App bei Bedarf live über `/api/v5/t
 
 ## 4. Screens
 
-Navigation über eine untere Leiste mit fünf Bereichen: **Start · Verbindung · Abfahrten · Linien · Meldungen**. Einstellungen über das Menü oben rechts auf dem Startscreen.
+Navigation über eine untere Leiste mit fünf Bereichen: **Start · Route · Abfahrten · Linien · Infos** (Beschriftungen auf Wunsch gekürzt). Einstellungen über das Menü oben rechts auf dem Startscreen.
 
 ### 4.1 Start
 Der Einstieg für den Alltag, alles mit einem Tippen erreichbar.
@@ -166,6 +166,16 @@ Der Einstieg für den Alltag, alles mit einem Tippen erreichbar.
 
 ## 5. Phasen
 
+**Stand 29.11.2026:** Phasen 0–4 fertig und auf GitHub grün. Als Nächstes: Phase 5.
+Abweichungen vom ursprünglichen Plan, die schon umgesetzt sind:
+- Favoriten und „In der Nähe“ stehen vorerst in der Haltestellensuche (Abfahrten) und in der Ortsauswahl der Verbindungssuche.
+- Gespeicherte Suchen und Verlauf stehen in der Verbindungssuche.
+- Karten mit hochziehbarer Liste (drei Stellungen), Stationsnamen beim Antippen.
+- Linienboxen öffnen überall die Linie.
+- DB-Meldungen nur als Link auf zuginfo.nrw; KVB-Meldungen in der App.
+- Linienverläufe kommen live aus einer aktuellen Fahrt (Transitous), Liniendaten fest in der App (`lines.json`).
+
+
 ### Phase 0 – Projektgerüst (ca. 1–2 Tage)
 - Android-Projekt mit Gradle (Kotlin DSL), Versionskatalog, Modulstruktur
 - Compose, Material-3-Theme, Dark Mode, untere Navigation mit leeren Screens
@@ -228,8 +238,8 @@ Der Einstieg für den Alltag, alles mit einem Tippen erreichbar.
 ---
 
 ## 7. Offene Punkte
-- Kachelquelle für die Karte festlegen (z. B. OpenFreeMap, keine Anmeldung nötig)
-- Liefert Transitous Störungsmeldungen? Bei einer aktiven Störung prüfen.
-- Aufbau der KVB-Störungsseite untersuchen
-- KVB-Linienfarben: aus den Fahrplandaten oder eine eigene Tabelle?
+- ~~Kachelquelle für die Karte festlegen~~ → OpenFreeMap (Positron)
+- ~~Liefert Transitous Störungsmeldungen?~~ → derzeit nicht
+- ~~Aufbau der KVB-Störungsseite untersuchen~~ → umgesetzt
+- ~~KVB-Linienfarben~~ → von Transitous, beim Import in `lines.json` gespeichert
 - App-Name und Icon
