@@ -1,5 +1,9 @@
 package de.cologne.navigator.feature.home
 
+import de.cologne.navigator.core.model.GeoPoint
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import de.cologne.navigator.core.ui.component.StatusMessage
 import de.cologne.navigator.core.ui.component.ErrorMessage
 import de.cologne.navigator.core.model.Place
@@ -102,7 +106,8 @@ private val CLOCK_TICK = 15.seconds
 @Composable
 fun HomeScreen(
     onOpenSettings: () -> Unit,
-    onQuickSearch: (Place) -> Unit,
+    /** Ziel der Schnellsuche und, falls schon bekannt, der aktuelle Standort als Start. */
+    onQuickSearch: (Place, GeoPoint?) -> Unit,
     onRunSearch: (JourneyQuery) -> Unit,
     onOpenStop: (Stop) -> Unit,
     onOpenAlerts: () -> Unit,
@@ -140,6 +145,14 @@ fun HomeScreen(
         viewModel.refresh()
     }
 
+    // Standort schon beim Antippen von „Wohin?“ ermitteln, damit die Suche danach sofort losgeht;
+    // ohne Freigabe einmal danach fragen
+    var askedForLocation by remember { mutableStateOf(false) }
+    val quickPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        viewModel.prefetchLocation()
+        viewModel.loadNearby()
+    }
+
     HomeContent(
         state = state,
         now = now,
@@ -149,9 +162,18 @@ fun HomeScreen(
             onSelect = viewModel::selectQuickDestination,
             onClear = viewModel::clearQuickSearch,
             onRetry = viewModel::retryQuickSearch,
+            onFocus = {
+                when {
+                    viewModel.hasLocationPermission() -> viewModel.prefetchLocation()
+                    !askedForLocation -> {
+                        askedForLocation = true
+                        quickPermission.launch(LOCATION_PERMISSIONS)
+                    }
+                }
+            },
             onSearch = {
                 state.quickSearch.destination?.let { destination ->
-                    onQuickSearch(destination)
+                    onQuickSearch(destination, viewModel.prefetchedLocation())
                     viewModel.clearQuickSearch()
                 }
             },
@@ -228,6 +250,7 @@ internal class QuickSearchActions(
     val onSelect: (Place) -> Unit = {},
     val onClear: () -> Unit = {},
     val onRetry: () -> Unit = {},
+    val onFocus: () -> Unit = {},
     val onSearch: () -> Unit = {},
 )
 
@@ -237,14 +260,21 @@ internal class QuickSearchActions(
  */
 private fun LazyListScope.quickSearchSection(state: QuickSearchState, actions: QuickSearchActions) {
     item {
+        // Eigener Feldzustand, damit der Cursor nach Auswahl eines Vorschlags am Ende steht
+        var field by remember { mutableStateOf(TextFieldValue(state.query, TextRange(state.query.length))) }
+        if (field.text != state.query) field = TextFieldValue(state.query, TextRange(state.query.length))
         OutlinedTextField(
-            value = state.query,
-            onValueChange = actions.onQueryChange,
+            value = field,
+            onValueChange = {
+                field = it
+                if (it.text != state.query) actions.onQueryChange(it.text)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                .onFocusChanged { if (it.isFocused) actions.onFocus() }
                 .testTag("whereTo"),
-            placeholder = { Text("Wohin? Haltestelle, Adresse oder Ort") },
+            placeholder = { Text("Wohin?") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
                 if (state.query.isNotEmpty()) {

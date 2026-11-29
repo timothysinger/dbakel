@@ -167,6 +167,18 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `Standort wird beim Antippen von Wohin vorab ermittelt`() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        vm.prefetchLocation()
+        assertNull(vm.prefetchedLocation()) // ohne Freigabe nichts
+
+        permission = true
+        here = GeoPoint(50.94, 6.95)
+        vm.prefetchLocation()
+        assertEquals(GeoPoint(50.94, 6.95), vm.prefetchedLocation())
+    }
+
+    @Test
     fun `Schnellsuche bei Fehler erneut versuchen`() = runTest(main.dispatcher) {
         placesFail = true
         val vm = viewModel()

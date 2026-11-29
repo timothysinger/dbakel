@@ -229,6 +229,21 @@ class HomeViewModel @Inject constructor(
         _state.update { it.copy(quickSearch = QuickSearchState(query = place.name, destination = place)) }
     }
 
+    private var prefetched: Pair<GeoPoint, Instant>? = null
+    private var prefetchJob: Job? = null
+
+    /** Standort im Voraus ermitteln, sobald „Wohin?“ angetippt wird; nur mit Freigabe. */
+    fun prefetchLocation() {
+        if (!location.hasPermission() || prefetchJob?.isActive == true || prefetchedLocation() != null) return
+        prefetchJob = viewModelScope.launch {
+            location.currentLocation()?.let { prefetched = it to clock.now() }
+        }
+    }
+
+    /** Vorab ermittelter Standort, wenn er noch frisch ist (sonst ermittelt der Tab „Route“ ihn neu). */
+    fun prefetchedLocation(): GeoPoint? =
+        prefetched?.takeIf { (_, at) -> clock.now() - at < LOCATION_MAX_AGE }?.first
+
     fun clearQuickSearch() {
         quickJob?.cancel()
         _state.update { it.copy(quickSearch = QuickSearchState()) }
@@ -355,6 +370,7 @@ class HomeViewModel @Inject constructor(
         const val NEARBY_DEPARTURES = 2
         const val MAX_NEARBY = 3
         val STALE_AFTER = 1.minutes
+        val LOCATION_MAX_AGE = 2.minutes
     }
 }
 

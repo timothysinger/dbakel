@@ -48,6 +48,15 @@ class JourneySearchViewModelTest {
     }
 
     @Test
+    fun `Schnellsuche nutzt den schon ermittelten Standort, auch ohne Freigabe hier`() = runTest(main.dispatcher) {
+        location.permission = false
+        val vm = viewModel()
+        val query = vm.quickSearch(EHRENFELD, knownLocation = GeoPoint(50.95, 6.96))!!
+        assertEquals(50.95, query.from.lat, 0.0001)
+        assertFalse(vm.form.value.locating)
+    }
+
+    @Test
     fun `Schnellsuche ohne Standort behaelt das Ziel und zeigt den Hinweis`() = runTest(main.dispatcher) {
         location.permission = false
         val vm = viewModel()

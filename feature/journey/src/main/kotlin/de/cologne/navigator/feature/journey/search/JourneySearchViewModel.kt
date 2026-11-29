@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.journey.search
 
+import de.cologne.navigator.core.model.GeoPoint
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -244,9 +245,9 @@ class JourneySearchViewModel @Inject constructor(
      * Schnellsuche vom Startscreen: [destination] als Ziel, aktueller Standort als Start, Abfahrt jetzt.
      * Liefert die Suche, sobald der Standort bekannt ist; sonst `null` und das Formular zeigt den Hinweis.
      */
-    suspend fun quickSearch(destination: Place): JourneyQuery? {
-        _form.update { it.copy(to = destination, time = TimeChoice.Now, picker = null, locating = true, locationError = false) }
-        val point = if (location.hasPermission()) location.currentLocation() else null
+    suspend fun quickSearch(destination: Place, knownLocation: GeoPoint? = null): JourneyQuery? {
+        _form.update { it.copy(to = destination, time = TimeChoice.Now, picker = null, locating = knownLocation == null, locationError = false) }
+        val point = knownLocation ?: if (location.hasPermission()) location.currentLocation() else null
         _form.update {
             if (point == null) it.copy(locating = false, locationError = true)
             else it.copy(from = Place.currentLocation(point), locating = false)

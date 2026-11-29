@@ -119,13 +119,13 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
         ) {
             homeScreen(
                 onOpenSettings = { navController.navigate(SettingsRoute) },
-                onQuickSearch = { destination ->
+                onQuickSearch = { destination, origin ->
                     // Tab „Route“ frisch öffnen; dort Start = aktueller Standort, Suche startet sofort
                     navController.navigate(JourneyRoute) {
                         popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                         launchSingleTop = true
                     }
-                    navController.currentBackStackEntry?.setQuickDestination(destination)
+                    navController.currentBackStackEntry?.setQuickDestination(destination, origin)
                 },
                 onRunSearch = { query -> navController.navigate(JourneyResultsRoute(query)) },
                 onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) },

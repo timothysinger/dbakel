@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.JourneyQuery
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.feature.journey.detail.JourneyDetailScreen
@@ -37,21 +38,26 @@ internal fun SavedStateHandle.journeyId(): String = checkNotNull(get<String>("jo
 /** Schlüssel im `savedStateHandle` des Eintrags [JourneyRoute] für die Schnellsuche vom Startscreen. */
 private const val QUICK_DESTINATION = "quickDestination"
 
+/** Übergabe der Schnellsuche: Ziel und, falls schon bekannt, der Standort als Start. */
+@Serializable
+data class QuickSearchRequest(val destination: Place, val origin: GeoPoint? = null)
+
 /**
  * Schnellsuche vom Startscreen („Wohin?“): Der Tab „Route“ übernimmt [destination] als Ziel, setzt den aktuellen
- * Standort als Start und sucht sofort. Auf dem gerade geöffneten Eintrag [JourneyRoute] aufrufen.
+ * Standort als Start ([origin], wenn schon ermittelt) und sucht sofort. Auf dem gerade geöffneten Eintrag
+ * [JourneyRoute] aufrufen.
  */
-fun NavBackStackEntry.setQuickDestination(destination: Place) {
-    savedStateHandle[QUICK_DESTINATION] = RouteJson.encodeToString(Place.serializer(), destination)
+fun NavBackStackEntry.setQuickDestination(destination: Place, origin: GeoPoint? = null) {
+    savedStateHandle[QUICK_DESTINATION] = RouteJson.encodeToString(QuickSearchRequest.serializer(), QuickSearchRequest(destination, origin))
 }
 
 fun NavGraphBuilder.journeyScreen(onSearch: (JourneyQuery) -> Unit) {
     composable<JourneyRoute> { entry ->
-        val quickDestination = remember {
+        val quick = remember {
             entry.savedStateHandle.remove<String>(QUICK_DESTINATION)
-                ?.let { runCatching { RouteJson.decodeFromString(Place.serializer(), it) }.getOrNull() }
+                ?.let { runCatching { RouteJson.decodeFromString(QuickSearchRequest.serializer(), it) }.getOrNull() }
         }
-        JourneySearchScreen(onSearch = onSearch, quickDestination = quickDestination)
+        JourneySearchScreen(onSearch = onSearch, quickSearch = quick)
     }
 }
 

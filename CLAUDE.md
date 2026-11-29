@@ -42,7 +42,9 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - **Farben für Verspätungen** (`DelayColors`) hängen vom Design ab und sind daher nur in Composables lesbar.
 - **„Wohin?“** auf dem Startscreen ist eine Schnellsuche nur fürs Ziel (Vorschläge, kein Standort/keine Nähe).
   „Verbindung suchen“ öffnet den Tab „Route“ und übergibt das Ziel per `setQuickDestination` (savedStateHandle
-  von `JourneyRoute`); dort Start = aktueller Standort und sofortige Suche.
+  von `JourneyRoute`); dort Start = aktueller Standort und sofortige Suche. Der Standort wird schon beim
+  Antippen des Felds ermittelt (`HomeViewModel.prefetchLocation`, ohne Freigabe einmal fragen) und mitgegeben.
+  Feldtext über `TextFieldValue`, damit der Cursor nach Auswahl eines Vorschlags am Ende steht.
 - **Zeiten einer Verbindung** (Karte, Startscreen): `Journey.departure/arrival` inklusive Fußwege, Planzeit über
   `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.
 - **Feature-Module** hängen nicht voneinander ab. Gemeinsames gehört nach `core:*`; Navigation zwischen
