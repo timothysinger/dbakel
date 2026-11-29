@@ -1,5 +1,7 @@
 package de.cologne.navigator.feature.journey.search
 
+import de.cologne.navigator.core.ui.component.StatusMessage
+import de.cologne.navigator.core.ui.component.ErrorMessage
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -452,10 +454,10 @@ private fun PlacePicker(
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(32.dp)) }
                 }
                 Suggestions.Error -> item {
-                    Text("Die Suche ist gerade nicht erreichbar.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ErrorMessage("Die Ortssuche hat nicht geantwortet.", onRetry = { onQueryChange(state.query) })
                 }
                 is Suggestions.Results -> {
-                    if (s.places.isEmpty()) item { Text("Nichts gefunden.", Modifier.padding(16.dp)) }
+                    if (s.places.isEmpty()) item { StatusMessage("Nichts gefunden", detail = "Haltestelle, Adresse oder Ort anders schreiben.") }
                     items(s.places, key = { "${it.kind}-${it.apiValue}-${it.name}" }) { PlaceItem(it, onSelect) }
                 }
             }

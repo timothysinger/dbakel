@@ -166,7 +166,8 @@ Der Einstieg für den Alltag, alles mit einem Tippen erreichbar.
 
 ## 5. Phasen
 
-**Stand 29.11.2026:** Phasen 0–4 fertig und auf GitHub grün. Als Nächstes: Phase 5.
+**Stand 29.11.2026:** Phasen 0–4 fertig und auf GitHub grün. Phase 5 umgesetzt (Startscreen, Einstellungen,
+Fehlerzustände, Barrierefreiheit); offen ist nur der Alltagstest („eine Woche ohne grobe Fehler“) durch den Nutzer.
 Abweichungen vom ursprünglichen Plan, die schon umgesetzt sind:
 - Favoriten und „In der Nähe“ stehen vorerst in der Haltestellensuche (Abfahrten) und in der Ortsauswahl der Verbindungssuche.
 - Gespeicherte Suchen und Verlauf stehen in der Verbindungssuche.
@@ -174,6 +175,12 @@ Abweichungen vom ursprünglichen Plan, die schon umgesetzt sind:
 - Linienboxen öffnen überall die Linie.
 - DB-Meldungen nur als Link auf zuginfo.nrw; KVB-Meldungen in der App.
 - Linienverläufe kommen live aus einer aktuellen Fahrt (Transitous), Liniendaten fest in der App (`lines.json`).
+- Startscreen: Meldungshinweis nur für Linien der nächsten Verbindung einer gespeicherten Suche (es gibt keine
+  „Favoriten-Linien“); an Favoriten und „In der Nähe“ markiert ein Warnsymbol Abfahrten mit Meldung.
+- Einstellungen: keine Gehgeschwindigkeit (nicht umgesetzt); Standard-Optionen sind Verkehrsmittel, maximaler
+  Fußweg und barrierefrei. Gespeicherte Suchen behalten ihre eigenen Optionen.
+- Fehlerzustände: Leiste „Keine Internetverbindung“ über der Navigation; Fehlermeldungen unterscheiden
+  „kein Internet“ und „Transitous bzw. KVB-Seite nicht erreichbar“ und bieten „Erneut versuchen“.
 
 
 ### Phase 0 – Projektgerüst (ca. 1–2 Tage)
@@ -210,7 +217,7 @@ Abweichungen vom ursprünglichen Plan, die schon umgesetzt sind:
 - Screen 4.9, Hinweise an Linien, Abfahrten und Verbindungen
 - **Fertig, wenn:** eine aktuelle Störung bei KVB und bei DB in der App erscheint
 
-### Phase 5 – Startscreen und Feinschliff (ca. 2–3 Tage)
+### Phase 5 – Startscreen und Feinschliff (ca. 2–3 Tage) ✅ umgesetzt, Alltagstest offen
 - Screen 4.1 mit allen Karten
 - Screen 4.10
 - Fehlerzustände (kein Netz, Transitous nicht erreichbar), Ladezustände, leere Zustände

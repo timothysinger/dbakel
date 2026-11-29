@@ -37,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
@@ -358,6 +359,21 @@ class NavigationTest {
         composeRule.onRoot().captureRoboImage("screenshots/20_offline.png")
         net.online.value = true
         waitFor { !composeRule.onAllNodesWithTagExists("offlineBanner") }
+    }
+
+    @Test
+    fun `Abfahrtstafel und Startscreen mit doppelter Schriftgroesse`() {
+        RuntimeEnvironment.setFontScale(2f)
+        runBlocking {
+            savedSearches.save(SAVED_NAME, Route(TEST_NEUMARKT.toPlace(), TEST_EHRENFELD))
+            favorites.add(TEST_NEUMARKT)
+        }
+        setContent()
+        waitFor { composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark") }
+        composeRule.onRoot().captureRoboImage("screenshots/21_start_grosse_schrift.png")
+        composeRule.onNodeWithTag("homeFavorite:Köln Neumarkt").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+        composeRule.onRoot().captureRoboImage("screenshots/22_abfahrtstafel_grosse_schrift.png")
     }
 
     @Test

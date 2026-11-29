@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.lines.overview
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,7 +93,7 @@ internal fun LinesContent(state: LinesUiState, onQueryChange: (String) -> Unit, 
 private fun LineRow(line: TransitLine, hasAlert: Boolean, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick).testTag("line:${line.id}"),
-        leadingContent = { LineBadge(line.line, Modifier.width(80.dp)) },
+        leadingContent = { LineBadge(line.line, Modifier.widthIn(min = 80.dp)) },
         headlineContent = {
             val terminals = line.terminals
             Text(

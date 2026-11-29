@@ -1,12 +1,13 @@
 package de.cologne.navigator.feature.lines.trip
 
+import androidx.compose.runtime.getValue
+import de.cologne.navigator.core.ui.component.ErrorMessage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -23,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -89,7 +89,7 @@ internal fun TripContent(state: TripUiState, onBack: () -> Unit, onOpenLine: (St
             when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 trip == null -> LazyColumn(Modifier.fillMaxSize()) {
-                    item { Text("Fahrt konnte nicht geladen werden.", Modifier.padding(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item { ErrorMessage("Der Fahrtverlauf konnte nicht geladen werden.", onRetry = onRefresh) }
                 }
                 else -> TripBody(trip)
             }

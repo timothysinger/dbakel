@@ -12,7 +12,9 @@ Der Plan steht in [`docs/PROJEKTPLAN.md`](docs/PROJEKTPLAN.md).
 - Phase 2 (Routing): Verbindungssuche mit Optionen, Ergebnisse mit früher/später, Details mit Karte, gespeicherte Suchen und Verlauf
 - Phase 3 (Linieninfo): Linienübersicht, Liniendetail mit Karte und Umsteigelinien, Fahrtverlauf aus der Abfahrtstafel
 - Phase 4 (Meldungen): KVB-Meldungen von der Seite „Betriebslage“, Hinweise an Linien und Abfahrten; DB-Meldungen als Link auf zuginfo.nrw
-- Übrige Bereiche: noch Platzhalter
+- Phase 5 (Feinschliff): Startscreen mit gespeicherten Suchen, Favoriten und „In der Nähe“, Einstellungen
+  (Design, Standard-Optionen, Verwalten, Verlauf, Lizenzen), Fehlerzustände mit „Erneut versuchen“, Offline-Hinweis,
+  Kontraste und TalkBack-Beschriftungen
 
 ## Aufbau
 

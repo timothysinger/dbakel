@@ -13,7 +13,7 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   ./gradlew assembleDebug assembleRelease :core:model:test :core:network:testDebugUnitTest \
     :core:ui:testDebugUnitTest :core:data:testDebugUnitTest :feature:departures:testDebugUnitTest \
     :feature:journey:testDebugUnitTest :feature:lines:testDebugUnitTest :feature:alerts:testDebugUnitTest \
-    :app:compileDebugUnitTestKotlin -x :app:hiltAggregateDepsDebugUnitTest
+    :feature:home:testDebugUnitTest :feature:settings:testDebugUnitTest :app:compileDebugUnitTestKotlin -x :app:hiltAggregateDepsDebugUnitTest
   ```
 - **Die UI-Tests der App (`app/src/test/.../NavigationTest.kt`, Robolectric + Hilt) laufen nur auf
   GitHub Actions.** Lokal liefert Maven Central `nativeruntime-dist-compat` (158 MB) über den Proxy
@@ -36,6 +36,10 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - **Signatur:** `app/debug.keystore` ist bewusst eingecheckt (fester Debug-Schlüssel), damit lokale und
   GitHub-APKs sich gegenseitig updaten lassen. `versionCode` = Minuten seit 1.1.2026. Debug-APK nur `arm64-v8a`.
 - **Gradle-Skripte:** `java.time` ist dort von der `java`-Erweiterung verdeckt – oben importieren.
+- **Fehler und Leerzustände** über `ErrorMessage`/`StatusMessage` aus `core:ui`; `LocalIsOnline` (aus dem
+  `NetworkMonitor`) entscheidet zwischen „Keine Internetverbindung“ und „… nicht erreichbar“.
+- **Farben für Verspätungen** (`DelayColors`) hängen vom Design ab und sind daher nur in Composables lesbar.
+- **„Wohin?“** auf dem Startscreen setzt `OPEN_DESTINATION_PICKER` im `savedStateHandle` des Eintrags `JourneyRoute`.
 - **Feature-Module** hängen nicht voneinander ab. Gemeinsames gehört nach `core:*`; Navigation zwischen
   Features verdrahtet `app` (`CologneNavigatorAppUi`). Linienboxen öffnen die Linie über `LocalLineNavigator`.
 

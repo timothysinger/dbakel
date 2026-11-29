@@ -56,6 +56,13 @@ class StopSearchViewModelTest {
         vm.onQueryChange("Neumarkt")
         advanceTimeBy(400); runCurrent()
         assertEquals(SearchState.Error, vm.search.value)
+
+        // „Erneut versuchen“ startet dieselbe Suche noch einmal
+        stops.fail = false
+        vm.retrySearch()
+        advanceTimeBy(400); runCurrent()
+        assertEquals(SearchState.Results(listOf(NEUMARKT)), vm.search.value)
+        assertEquals(listOf("Neumarkt", "Neumarkt"), stops.queries)
     }
 
     @Test

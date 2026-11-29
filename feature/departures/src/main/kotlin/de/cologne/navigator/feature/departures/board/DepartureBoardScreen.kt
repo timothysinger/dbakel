@@ -1,5 +1,11 @@
 package de.cologne.navigator.feature.departures.board
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.DepartureBoard
+import de.cologne.navigator.core.ui.component.StatusMessage
+import de.cologne.navigator.core.ui.component.ErrorMessage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Warning
@@ -32,13 +37,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -160,11 +162,7 @@ internal fun DepartureBoardContent(
                 state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                state.departures.isEmpty() -> EmptyState(
-                    if (state.hasError) "Abfahrten konnten nicht geladen werden. Zum Aktualisieren nach unten ziehen."
-                    else "Keine Abfahrten in nächster Zeit.",
-                    showOffline = state.hasError,
-                )
+                state.departures.isEmpty() -> EmptyState(hasError = state.hasError, onRetry = onRefresh)
                 else -> LazyColumn(Modifier.fillMaxSize().testTag("departureList")) {
                     if (state.availableModes.size > 1) {
                         item { ModeFilter(state.availableModes, state.selectedModes, onToggleMode) }
@@ -231,7 +229,7 @@ internal fun DepartureRow(departure: Departure, now: Instant, hasAlert: Boolean 
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LineBadge(departure.line, Modifier.width(80.dp))
+        LineBadge(departure.line, Modifier.widthIn(min = 80.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(
                 departure.headsign,
@@ -281,19 +279,18 @@ internal fun DepartureRow(departure: Departure, now: Instant, hasAlert: Boolean 
 }
 
 @Composable
-private fun EmptyState(text: String, showOffline: Boolean) {
+private fun EmptyState(hasError: Boolean, onRetry: () -> Unit) {
     // Scrollbar, damit Pull to refresh auch im leeren Zustand funktioniert
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            Column(
-                Modifier.fillMaxWidth().padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (showOffline) {
-                    Icon(Icons.Default.CloudOff, contentDescription = null, modifier = Modifier.size(40.dp), tint = Color.Gray)
-                }
-                Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (hasError) {
+                ErrorMessage("Die Abfahrten konnten nicht geladen werden.", onRetry = onRetry)
+            } else {
+                StatusMessage(
+                    "Keine Abfahrten in nächster Zeit",
+                    detail = "Vielleicht fährt hier gerade nichts, z. B. nachts.",
+                    icon = Icons.Default.DepartureBoard,
+                )
             }
         }
     }
