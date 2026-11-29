@@ -182,8 +182,9 @@ class NavigationTest {
         composeRule.onNodeWithTag("lineStop:Köln Neumarkt").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("screenshots/14_linie_18.png")
 
-        composeRule.onNodeWithTag("direction:1").performClick()
-        composeRule.onNodeWithText("Köln Thielenbruch").assertIsDisplayed()
+        composeRule.onNodeWithText("nach Klettenbergpark").assertIsDisplayed()
+        composeRule.onNodeWithTag("directionToggle").performClick()
+        composeRule.onNodeWithText("nach Thielenbruch").assertIsDisplayed()
 
         composeRule.onNodeWithTag("lineStop:Köln Neumarkt").performClick()
         waitFor { composeRule.onAllNodesWithTagExists("departureList") }

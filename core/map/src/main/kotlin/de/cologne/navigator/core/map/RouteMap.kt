@@ -134,6 +134,8 @@ fun RouteMap(
     LaunchedEffect(style, segments, markers, obscuredPx) {
         val s = style ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
+        // Erst einpassen, wenn die Karte ihre endgültige Größe hat, sonst stimmt der Zoom nicht
+        while (mapView.width == 0 || mapView.height == 0) kotlinx.coroutines.delay(16)
         s.getSourceAs<GeoJsonSource>(SOURCE_LINES)?.setGeoJson(segments.toFeatureCollection())
         s.getSourceAs<GeoJsonSource>(SOURCE_MARKERS)?.setGeoJson(markers.toFeatureCollection())
         m.fitTo(segments.flatMap { it.points } + markers.map { it.point }, paddingPx, obscuredPx)
@@ -250,14 +252,18 @@ private fun List<MapMarker>.toFeatureCollection(): FeatureCollection = FeatureCo
 )
 
 private fun MapLibreMap.fitTo(points: List<GeoPoint>, paddingPx: Int, obscuredBottomPx: Int) {
-    // Verdeckten Bereich unten auch für Mittelpunkt und Zoom berücksichtigen
-    setPadding(0, 0, 0, obscuredBottomPx)
     when {
         points.isEmpty() -> moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(GeoPoint.COLOGNE_CENTER.lat, GeoPoint.COLOGNE_CENTER.lon), 11.0))
-        points.distinct().size == 1 -> moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(points[0].lat, points[0].lon), 15.0))
+        points.distinct().size == 1 -> {
+            val cam = org.maplibre.android.camera.CameraPosition.Builder()
+                .target(LatLng(points[0].lat, points[0].lon)).zoom(15.0)
+                .padding(0.0, 0.0, 0.0, obscuredBottomPx.toDouble()).build()
+            moveCamera(CameraUpdateFactory.newCameraPosition(cam))
+        }
         else -> {
             val bounds = LatLngBounds.Builder().includes(points.map { LatLng(it.lat, it.lon) }).build()
-            moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, paddingPx))
+            // Alle Punkte in den sichtbaren Bereich über dem verdeckten Teil einpassen
+            moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, paddingPx, paddingPx, paddingPx, paddingPx + obscuredBottomPx))
         }
     }
 }
