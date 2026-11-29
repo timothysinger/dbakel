@@ -1,6 +1,5 @@
 package de.cologne.navigator.feature.home
 
-import de.cologne.navigator.core.model.GeoPoint
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -106,8 +105,6 @@ private val CLOCK_TICK = 15.seconds
 @Composable
 fun HomeScreen(
     onOpenSettings: () -> Unit,
-    /** Ziel der Schnellsuche und, falls schon bekannt, der aktuelle Standort als Start. */
-    onQuickSearch: (Place, GeoPoint?) -> Unit,
     onRunSearch: (JourneyQuery) -> Unit,
     onOpenStop: (Stop) -> Unit,
     onOpenAlerts: () -> Unit,
@@ -152,6 +149,11 @@ fun HomeScreen(
         viewModel.prefetchLocation()
         viewModel.loadNearby()
     }
+    // „Verbindung suchen“ ohne Standortfreigabe: erst fragen, dann suchen
+    val quickSearchPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        scope.launch { viewModel.quickQuery()?.let(onRunSearch) }
+        viewModel.loadNearby()
+    }
 
     HomeContent(
         state = state,
@@ -172,9 +174,16 @@ fun HomeScreen(
                 }
             },
             onSearch = {
-                state.quickSearch.destination?.let { destination ->
-                    onQuickSearch(destination, viewModel.prefetchedLocation())
-                    viewModel.clearQuickSearch()
+                // Auf dem Startscreen bleiben, bis der Standort da ist; dann direkt die Verbindungen zeigen
+                if (viewModel.hasLocationPermission()) {
+                    scope.launch {
+                        viewModel.quickQuery()?.let { query ->
+                            onRunSearch(query)
+                            viewModel.clearQuickSearch()
+                        }
+                    }
+                } else {
+                    quickSearchPermission.launch(LOCATION_PERMISSIONS)
                 }
             },
         ),
@@ -230,7 +239,7 @@ internal fun HomeContent(
                 Modifier.fillMaxSize().testTag("home"),
                 contentPadding = PaddingValues(bottom = 16.dp),
             ) {
-                quickSearchSection(state.quickSearch, quickSearch)
+                quickSearchSection(state.quickSearch, quickSearch, state.locating)
                 if (state.locating) item { StatusLine("Standort wird ermittelt …", progress = true) }
                 if (state.locationError) item { StatusLine("Standort nicht verfügbar. Ist die Standortfreigabe aktiv?", error = true) }
                 items(state.alertHints, key = { "hint-" + it.first.id }) { (alert, searchName) ->
@@ -258,7 +267,7 @@ internal class QuickSearchActions(
  * Schnellsuche „Wohin?“: nur das Ziel wählen, mit Vorschlägen beim Tippen. „Verbindung suchen“ öffnet den
  * Tab „Route“ mit dem aktuellen Standort als Start.
  */
-private fun LazyListScope.quickSearchSection(state: QuickSearchState, actions: QuickSearchActions) {
+private fun LazyListScope.quickSearchSection(state: QuickSearchState, actions: QuickSearchActions, locating: Boolean) {
     item {
         // Eigener Feldzustand, damit der Cursor nach Auswahl eines Vorschlags am Ende steht
         var field by remember { mutableStateOf(TextFieldValue(state.query, TextRange(state.query.length))) }
@@ -317,7 +326,7 @@ private fun LazyListScope.quickSearchSection(state: QuickSearchState, actions: Q
     item {
         Button(
             onClick = actions.onSearch,
-            enabled = state.destination != null,
+            enabled = state.destination != null && !locating,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("quickSearchButton"),
         ) {
             Icon(Icons.Default.Search, contentDescription = null)

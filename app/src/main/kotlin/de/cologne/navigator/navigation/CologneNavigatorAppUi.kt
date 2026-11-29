@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.cologne.navigator.core.ui.component.LocalIsOnline
 import de.cologne.navigator.feature.journey.JourneyRoute
-import de.cologne.navigator.feature.journey.setQuickDestination
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -119,14 +118,6 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
         ) {
             homeScreen(
                 onOpenSettings = { navController.navigate(SettingsRoute) },
-                onQuickSearch = { destination, origin ->
-                    // Tab „Route“ frisch öffnen; dort Start = aktueller Standort, Suche startet sofort
-                    navController.navigate(JourneyRoute) {
-                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                    }
-                    navController.currentBackStackEntry?.setQuickDestination(destination, origin)
-                },
                 onRunSearch = { query -> navController.navigate(JourneyResultsRoute(query)) },
                 onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) },
                 onOpenAlerts = { navController.onTabSelected(TopLevelDestination.ALERTS) },

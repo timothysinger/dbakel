@@ -240,9 +240,25 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /** Vorab ermittelter Standort, wenn er noch frisch ist (sonst ermittelt der Tab „Route“ ihn neu). */
+    /** Vorab ermittelter Standort, wenn er noch frisch ist. */
     fun prefetchedLocation(): GeoPoint? =
         prefetched?.takeIf { (_, at) -> clock.now() - at < LOCATION_MAX_AGE }?.first
+
+    /**
+     * Suche für die Schnellsuche: gewähltes Ziel, Start = aktueller Standort, ab jetzt.
+     * Nutzt den vorab ermittelten Standort oder wartet auf ihn; `null`, wenn er nicht zu bekommen ist
+     * (dann zeigt der Startscreen den Hinweis).
+     */
+    suspend fun quickQuery(): JourneyQuery? {
+        val destination = _state.value.quickSearch.destination ?: return null
+        _state.update { it.copy(locating = true, locationError = false) }
+        prefetchJob?.join()
+        val point = prefetchedLocation() ?: if (location.hasPermission()) location.currentLocation() else null
+        _state.update { it.copy(locating = false, locationError = point == null) }
+        point ?: return null
+        prefetched = point to clock.now()
+        return JourneyQuery(from = Place.currentLocation(point), to = destination)
+    }
 
     fun clearQuickSearch() {
         quickJob?.cancel()

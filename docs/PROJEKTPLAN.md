@@ -176,8 +176,8 @@ Abweichungen vom ursprünglichen Plan, die schon umgesetzt sind:
 - Linienverläufe kommen live aus einer aktuellen Fahrt (Transitous), Liniendaten fest in der App (`lines.json`).
 - Startscreen: Meldungshinweis nur für Linien der nächsten Verbindung einer gespeicherten Suche (es gibt keine
   „Favoriten-Linien“); an Favoriten und „In der Nähe“ markiert ein Warnsymbol Abfahrten mit Meldung.
-- Startscreen „Wohin?“: Schnellsuche nur fürs Ziel direkt auf dem Startscreen; „Verbindung suchen“ öffnet
-  den Tab „Route“ mit dem aktuellen Standort als Start und sucht sofort.
+- Startscreen „Wohin?“: Schnellsuche nur fürs Ziel direkt auf dem Startscreen; „Verbindung suchen“ zeigt ab
+  dem aktuellen Standort direkt die Ergebnisliste (Tab „Route“ markiert), ohne die Suchmaske.
 - Einstellungen ohne Standard-Optionen für die Suche (auf Wunsch des Nutzers): Die Optionen stehen nur in der
   Verbindungssuche selbst; gespeicherte Suchen behalten ihre eigenen Optionen.
 - Fehlerzustände: Leiste „Keine Internetverbindung“ über der Navigation; Fehlermeldungen unterscheiden

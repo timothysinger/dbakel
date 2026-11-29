@@ -2,6 +2,7 @@ package de.cologne.navigator.core.map
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.RectF
 import android.view.MotionEvent
 import androidx.compose.foundation.Canvas
@@ -53,6 +54,7 @@ import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
@@ -73,19 +75,46 @@ data class MapMarker(
     val point: GeoPoint,
     /** ARGB der Umrandung */
     val color: Long,
-    /** Groß, z. B. Start und Ziel. */
+    /** Groß hervorgehoben. */
     val emphasized: Boolean = false,
-    /** Klein und dezent, z. B. Zwischenhalte ohne Umstieg. */
+    /** Klein und dezent, z. B. Zwischenhalte ohne Umstieg: erst beim Hineinzoomen sichtbar. */
     val subtle: Boolean = false,
-    /** Name, der beim Antippen kurz erscheint. */
+    /**
+     * Name der Station. Bei normalen Haltestellen steht er immer daneben, bei dezenten erst bei starkem Zoom;
+     * Antippen zeigt ihn zusätzlich kurz als Etikett.
+     */
     val name: String? = null,
-)
+    val kind: Kind = Kind.STOP,
+) {
+    enum class Kind {
+        STOP,
+        /** Startpunkt der Verbindung, z. B. der aktuelle Standort. */
+        ORIGIN,
+        /** Ziel der Verbindung, als Pin. */
+        DESTINATION,
+    }
+}
 
 /** Kurz eingeblendeter Stationsname an einer Bildschirmposition (Pixel relativ zur Karte). */
 private data class MarkerLabel(val name: String, val x: Float, val y: Float)
 
 private const val LABEL_VISIBLE_MS = 2_500L
 private const val MARKER_LAYER = "cn-markers"
+private const val SUBTLE_MARKER_LAYER = "cn-markers-subtle"
+
+/** Ab dieser Zoomstufe erscheinen die Zwischenhalte, ab der zweiten auch ihre Namen. */
+private const val SUBTLE_MIN_ZOOM = 13.5f
+private const val SUBTLE_LABEL_MIN_ZOOM = 15f
+
+private const val IMAGE_PIN = "cn-pin"
+private const val IMAGE_LINE_OBSTACLE = "cn-obstacle-line"
+private const val IMAGE_STOP_OBSTACLE = "cn-obstacle-stop"
+
+private const val LABEL_TEXT_SIZE_SP = 12f
+/** Längere Namen werden nach etwa so vielen Zeichenbreiten umbrochen (MapLibre `text-max-width` in em). */
+private const val LABEL_MAX_WIDTH_EM = 8f
+private const val ORIGIN_COLOR = "#1A73E8"
+private const val DESTINATION_COLOR = 0xFFE2001A.toInt()
 
 /**
  * `false` in Tests: Die native Kartenbibliothek läuft nicht unter Robolectric,
@@ -167,6 +196,7 @@ fun RouteMap(
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) label = null
             }
             m.setStyle(Style.Builder().fromUri(STYLE_URL)) { s ->
+                s.addImages(density.density)
                 s.addLayers()
                 map = m
                 style = s
@@ -181,7 +211,10 @@ fun RouteMap(
         while (mapView.width == 0 || mapView.height == 0) delay(16)
         s.getSourceAs<GeoJsonSource>(SOURCE_LINES)?.setGeoJson(segments.toFeatureCollection())
         s.getSourceAs<GeoJsonSource>(SOURCE_MARKERS)?.setGeoJson(markers.toFeatureCollection())
-        m.fitTo(segments.flatMap { it.points } + markers.map { it.point }, paddingPx, obscuredPx)
+        // Platz für die Namen am Rand lassen, damit sie beim ersten Anzeigen nicht abgeschnitten sind
+        val labels = markers.filter { it.kind == MapMarker.Kind.STOP && !it.subtle && it.name != null }.mapNotNull { it.name }
+        val padding = labelPadding(labels, paddingPx, density.density * density.fontScale, mapView.width, mapView.height - obscuredPx)
+        m.fitTo(segments.flatMap { it.points } + markers.map { it.point }, padding, obscuredPx)
     }
 }
 
@@ -189,7 +222,7 @@ fun RouteMap(
 private fun MapLibreMap.markerNameAt(latLng: LatLng, tolerancePx: Float): Pair<String, LatLng>? {
     val p = projection.toScreenLocation(latLng)
     val box = RectF(p.x - tolerancePx, p.y - tolerancePx, p.x + tolerancePx, p.y + tolerancePx)
-    val feature = queryRenderedFeatures(box, MARKER_LAYER)
+    val feature = queryRenderedFeatures(box, MARKER_LAYER, SUBTLE_MARKER_LAYER)
         .filter { it.hasNonNullValueForProperty("name") }
         .minByOrNull { f ->
             val pt = f.geometry() as? Point ?: return@minByOrNull Float.MAX_VALUE
@@ -326,29 +359,165 @@ private fun Style.addLayers() {
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ),
     )
-    // Drei Stufen: groß (Start/Ziel), normal (Umstiege), dezent (Zwischenhalte)
+    val isStop = Expression.eq(Expression.get("kind"), MapMarker.Kind.STOP.name)
+    val subtle = Expression.eq(Expression.get("subtle"), true)
+    val notSubtle = Expression.eq(Expression.get("subtle"), false)
+    // Zwischenhalte: klein und dezent, erst beim Hineinzoomen
     addLayer(
-        CircleLayer(MARKER_LAYER, SOURCE_MARKERS).withProperties(
+        CircleLayer(SUBTLE_MARKER_LAYER, SOURCE_MARKERS).withFilter(Expression.all(isStop, subtle)).withProperties(
             PropertyFactory.circleColor("#FFFFFF"),
-            PropertyFactory.circleRadius(
-                Expression.switchCase(
-                    Expression.get("emphasized"), Expression.literal(7f),
-                    Expression.get("subtle"), Expression.literal(2.5f),
-                    Expression.literal(4.5f),
-                ),
-            ),
+            PropertyFactory.circleRadius(2.5f),
             PropertyFactory.circleStrokeColor(Expression.get("color")),
-            PropertyFactory.circleStrokeWidth(
-                Expression.switchCase(
-                    Expression.get("emphasized"), Expression.literal(3.5f),
-                    Expression.get("subtle"), Expression.literal(1.5f),
-                    Expression.literal(2.5f),
-                ),
-            ),
-            PropertyFactory.circleStrokeOpacity(Expression.switchCase(Expression.get("subtle"), Expression.literal(0.75f), Expression.literal(1f))),
+            PropertyFactory.circleStrokeWidth(1.5f),
+            PropertyFactory.circleStrokeOpacity(0.75f),
+        ).apply { minZoom = SUBTLE_MIN_ZOOM },
+    )
+    // Ein- und Ausstiege bzw. Anfang und Ende einer Linie
+    addLayer(
+        CircleLayer(MARKER_LAYER, SOURCE_MARKERS).withFilter(Expression.all(isStop, notSubtle)).withProperties(
+            PropertyFactory.circleColor("#FFFFFF"),
+            PropertyFactory.circleRadius(Expression.switchCase(Expression.get("emphasized"), Expression.literal(7f), Expression.literal(4.5f))),
+            PropertyFactory.circleStrokeColor(Expression.get("color")),
+            PropertyFactory.circleStrokeWidth(Expression.switchCase(Expression.get("emphasized"), Expression.literal(3.5f), Expression.literal(2.5f))),
         ),
     )
+    // Startpunkt (z. B. aktueller Standort): blauer Punkt mit weißem Rand
+    addLayer(
+        CircleLayer("cn-origin", SOURCE_MARKERS).withFilter(Expression.eq(Expression.get("kind"), MapMarker.Kind.ORIGIN.name)).withProperties(
+            PropertyFactory.circleColor(ORIGIN_COLOR),
+            PropertyFactory.circleRadius(7f),
+            PropertyFactory.circleStrokeColor("#FFFFFF"),
+            PropertyFactory.circleStrokeWidth(3f),
+        ),
+    )
+    // Namen nur als Text mit weißem Rand (Halo); sie weichen aus, statt Linien, Punkte oder andere Namen zu verdecken
+    addLayer(labelLayer("cn-label-subtle", Expression.all(isStop, subtle, Expression.has("name")), bold = false).apply { minZoom = SUBTLE_LABEL_MIN_ZOOM })
+    addLayer(labelLayer("cn-label", Expression.all(isStop, notSubtle, Expression.has("name")), bold = true))
+    // Ziel als Pin
+    addLayer(
+        SymbolLayer("cn-destination", SOURCE_MARKERS).withFilter(Expression.eq(Expression.get("kind"), MapMarker.Kind.DESTINATION.name)).withProperties(
+            PropertyFactory.iconImage(IMAGE_PIN),
+            PropertyFactory.iconAnchor(Property.ICON_ANCHOR_BOTTOM),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(false),
+        ),
+    )
+    // Unsichtbare Hindernisse auf Linien und Punkten. MapLibre setzt Beschriftungen von oben nach unten;
+    // diese Ebenen liegen ganz oben und belegen daher zuerst den Platz, die Namen müssen ausweichen.
+    addLayer(
+        SymbolLayer("cn-obstacle-lines", SOURCE_LINES).withProperties(
+            PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
+            PropertyFactory.symbolSpacing(6f),
+            PropertyFactory.iconImage(IMAGE_LINE_OBSTACLE),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(false),
+            PropertyFactory.iconPadding(0f),
+        ),
+    )
+    addLayer(
+        SymbolLayer("cn-obstacle-stops", SOURCE_MARKERS).withFilter(Expression.any(Expression.neq(Expression.get("kind"), MapMarker.Kind.STOP.name), notSubtle)).withProperties(
+            PropertyFactory.iconImage(IMAGE_STOP_OBSTACLE),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(false),
+            PropertyFactory.iconPadding(0f),
+        ),
+    )
+    addLayer(
+        SymbolLayer("cn-obstacle-subtle", SOURCE_MARKERS).withFilter(Expression.all(isStop, subtle)).withProperties(
+            PropertyFactory.iconImage(IMAGE_STOP_OBSTACLE),
+            PropertyFactory.iconSize(0.6f),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(false),
+            PropertyFactory.iconPadding(0f),
+        ).apply { minZoom = SUBTLE_MIN_ZOOM },
+    )
 }
+
+/** Stationsnamen neben dem Punkt; die Lage (rechts, links, oben, unten …) wählt MapLibre so, dass nichts verdeckt wird. */
+private fun labelLayer(id: String, filter: Expression, bold: Boolean) = SymbolLayer(id, SOURCE_MARKERS).withFilter(filter).withProperties(
+    PropertyFactory.textField(Expression.get("name")),
+    PropertyFactory.textFont(arrayOf(if (bold) "Noto Sans Bold" else "Noto Sans Regular")),
+    PropertyFactory.textSize(if (bold) LABEL_TEXT_SIZE_SP else LABEL_TEXT_SIZE_SP - 1f),
+    PropertyFactory.textColor(if (bold) "#202124" else "#3C4043"),
+    PropertyFactory.textHaloColor("#FFFFFF"),
+    PropertyFactory.textHaloWidth(1.8f),
+    PropertyFactory.textHaloBlur(0.3f),
+    PropertyFactory.textMaxWidth(LABEL_MAX_WIDTH_EM),
+    PropertyFactory.textVariableAnchor(
+        arrayOf(
+            Property.TEXT_ANCHOR_LEFT, Property.TEXT_ANCHOR_RIGHT, Property.TEXT_ANCHOR_TOP, Property.TEXT_ANCHOR_BOTTOM,
+            Property.TEXT_ANCHOR_TOP_LEFT, Property.TEXT_ANCHOR_TOP_RIGHT, Property.TEXT_ANCHOR_BOTTOM_LEFT, Property.TEXT_ANCHOR_BOTTOM_RIGHT,
+        ),
+    ),
+    PropertyFactory.textRadialOffset(0.9f),
+    PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
+    PropertyFactory.textPadding(2f),
+    PropertyFactory.textAllowOverlap(false),
+    PropertyFactory.textIgnorePlacement(false),
+)
+
+/** Ziel-Pin und unsichtbare Hindernisse für die Beschriftung. */
+private fun Style.addImages(density: Float) {
+    addImage(IMAGE_PIN, pinBitmap(density))
+    addImage(IMAGE_LINE_OBSTACLE, blankBitmap((9 * density).toInt()))
+    addImage(IMAGE_STOP_OBSTACLE, blankBitmap((18 * density).toInt()))
+}
+
+/** Fast durchsichtig: MapLibre braucht ein Bild, damit das Hindernis Platz belegt. */
+private fun blankBitmap(sizePx: Int): Bitmap =
+    Bitmap.createBitmap(sizePx.coerceAtLeast(1), sizePx.coerceAtLeast(1), Bitmap.Config.ARGB_8888).apply {
+        eraseColor(android.graphics.Color.argb(1, 255, 255, 255))
+    }
+
+/** Roter Pin mit weißem Punkt und weißem Rand, Spitze unten. */
+private fun pinBitmap(density: Float): Bitmap {
+    val w = (26 * density).toInt()
+    val h = (36 * density).toInt()
+    val stroke = 2 * density
+    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val r = w / 2f - stroke
+    val cx = w / 2f
+    val cy = r + stroke
+    val circle = android.graphics.Path().apply { addCircle(cx, cy, r, android.graphics.Path.Direction.CW) }
+    val tip = android.graphics.Path().apply {
+        moveTo(cx - r * 0.75f, cy + r * 0.6f)
+        lineTo(cx, h - stroke)
+        lineTo(cx + r * 0.75f, cy + r * 0.6f)
+        close()
+    }
+    circle.op(tip, android.graphics.Path.Op.UNION)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    paint.style = android.graphics.Paint.Style.FILL
+    paint.color = DESTINATION_COLOR
+    canvas.drawPath(circle, paint)
+    paint.style = android.graphics.Paint.Style.STROKE
+    paint.strokeWidth = stroke
+    paint.color = android.graphics.Color.WHITE
+    canvas.drawPath(circle, paint)
+    paint.style = android.graphics.Paint.Style.FILL
+    canvas.drawCircle(cx, cy, r * 0.38f, paint)
+    return bitmap
+}
+
+/**
+ * Rand für das erste Einpassen: so viel, dass die Namen am Rand Platz haben (höchstens ein gutes Viertel der Karte,
+ * damit der Weg selbst groß genug bleibt).
+ */
+private fun labelPadding(labels: List<String>, basePx: Int, scaledDensity: Float, widthPx: Int, heightPx: Int): Padding {
+    if (labels.isEmpty()) return Padding(basePx, basePx)
+    val charPx = LABEL_TEXT_SIZE_SP * 0.6f * scaledDensity
+    val longest = labels.maxOf { it.length }
+    val labelWidth = minOf(longest * charPx, LABEL_MAX_WIDTH_EM * LABEL_TEXT_SIZE_SP * scaledDensity)
+    val lines = if (longest * charPx > labelWidth) 2 else 1
+    val labelHeight = lines * LABEL_TEXT_SIZE_SP * 1.3f * scaledDensity
+    val horizontal = (labelWidth + 8 * scaledDensity).toInt().coerceIn(basePx, (widthPx * 0.28f).toInt().coerceAtLeast(basePx))
+    val vertical = (basePx + labelHeight).toInt().coerceAtMost((heightPx * 0.25f).toInt().coerceAtLeast(basePx))
+    return Padding(horizontal, vertical)
+}
+
+private data class Padding(val horizontal: Int, val vertical: Int)
 
 private fun Long.toCssColor() = "#%06X".format(this and 0xFFFFFF)
 
@@ -368,12 +537,13 @@ private fun List<MapMarker>.toFeatureCollection(): FeatureCollection = FeatureCo
             addStringProperty("color", marker.color.toCssColor())
             addBooleanProperty("emphasized", marker.emphasized)
             addBooleanProperty("subtle", marker.subtle && !marker.emphasized)
+            addStringProperty("kind", marker.kind.name)
             marker.name?.let { addStringProperty("name", it) }
         }
     }.sortedBy { if (it.getBooleanProperty("emphasized")) 2 else if (it.getBooleanProperty("subtle")) 0 else 1 },
 )
 
-private fun MapLibreMap.fitTo(points: List<GeoPoint>, paddingPx: Int, obscuredBottomPx: Int) {
+private fun MapLibreMap.fitTo(points: List<GeoPoint>, padding: Padding, obscuredBottomPx: Int) {
     when {
         points.isEmpty() -> moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(GeoPoint.COLOGNE_CENTER.lat, GeoPoint.COLOGNE_CENTER.lon), 11.0))
         points.distinct().size == 1 -> {
@@ -385,7 +555,11 @@ private fun MapLibreMap.fitTo(points: List<GeoPoint>, paddingPx: Int, obscuredBo
         else -> {
             val bounds = LatLngBounds.Builder().includes(points.map { LatLng(it.lat, it.lon) }).build()
             // Alle Punkte in den sichtbaren Bereich über dem verdeckten Teil einpassen
-            moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, paddingPx, paddingPx, paddingPx, paddingPx + obscuredBottomPx))
+            moveCamera(
+                CameraUpdateFactory.newLatLngBounds(
+                    bounds, padding.horizontal, padding.vertical, padding.horizontal, padding.vertical + obscuredBottomPx,
+                ),
+            )
         }
     }
 }

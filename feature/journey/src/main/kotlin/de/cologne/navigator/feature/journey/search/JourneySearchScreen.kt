@@ -1,6 +1,5 @@
 package de.cologne.navigator.feature.journey.search
 
-import de.cologne.navigator.feature.journey.QuickSearchRequest
 import de.cologne.navigator.core.ui.component.StatusMessage
 import de.cologne.navigator.core.ui.component.ErrorMessage
 import android.Manifest
@@ -88,8 +87,6 @@ private val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCAT
 @Composable
 fun JourneySearchScreen(
     onSearch: (JourneyQuery) -> Unit,
-    /** Schnellsuche vom Startscreen: Ziel übernehmen, ab aktuellem Standort sofort suchen. */
-    quickSearch: QuickSearchRequest? = null,
     viewModel: JourneySearchViewModel = hiltViewModel(),
 ) {
     val form by viewModel.form.collectAsStateWithLifecycle()
@@ -109,19 +106,6 @@ fun JourneySearchScreen(
     val routePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         pendingRoute?.let { route -> scope.launch { viewModel.queryFor(route)?.let(onSearch) } }
         pendingRoute = null
-    }
-
-    // Schnellsuche vom Startscreen; ohne Standortfreigabe erst fragen
-    val quickPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        quickSearch?.let { q -> scope.launch { viewModel.quickSearch(q.destination)?.let(onSearch) } }
-    }
-    LaunchedEffect(Unit) {
-        val q = quickSearch ?: return@LaunchedEffect
-        // Ziel sofort zeigen, auch während noch nach der Standortfreigabe gefragt wird
-        viewModel.setDestination(q.destination)
-        // Standort vom Startscreen schon bekannt: ohne erneute Ermittlung suchen
-        if (q.origin != null || viewModel.hasLocationPermission()) viewModel.quickSearch(q.destination, q.origin)?.let(onSearch)
-        else quickPermissionLauncher.launch(LOCATION_PERMISSIONS)
     }
 
     fun runRoute(route: Route) {

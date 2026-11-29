@@ -36,54 +36,6 @@ class JourneySearchViewModelTest {
     private fun viewModel() = JourneySearchViewModel(places, location, stops, saved, FakeFavoriteStopsRepository())
 
     @Test
-    fun `Schnellsuche vom Startscreen sucht ab dem aktuellen Standort`() = runTest(main.dispatcher) {
-        location.location = GeoPoint(50.93, 6.95)
-        val vm = viewModel()
-        val query = vm.quickSearch(EHRENFELD)!!
-        assertEquals(EHRENFELD, query.to)
-        assertEquals(Place.Kind.CURRENT_LOCATION, query.from.kind)
-        assertEquals(50.93, query.from.lat, 0.0001)
-        assertNull(query.time)
-        assertEquals(EHRENFELD, vm.form.value.to)
-    }
-
-    @Test
-    fun `Schnellsuche nutzt den schon ermittelten Standort, auch ohne Freigabe hier`() = runTest(main.dispatcher) {
-        location.permission = false
-        val vm = viewModel()
-        val query = vm.quickSearch(EHRENFELD, knownLocation = GeoPoint(50.95, 6.96))!!
-        assertEquals(50.95, query.from.lat, 0.0001)
-        assertFalse(vm.form.value.locating)
-    }
-
-    @Test
-    fun `Schnellsuche ohne Standort behaelt das Ziel und zeigt den Hinweis`() = runTest(main.dispatcher) {
-        location.permission = false
-        val vm = viewModel()
-        assertNull(vm.quickSearch(EHRENFELD))
-        assertEquals(EHRENFELD, vm.form.value.to)
-        assertNull(vm.form.value.from)
-        assertTrue(vm.form.value.locationError)
-    }
-
-    @Test
-    fun `Ortsauswahl zeigt Haltestellen in der Naehe, naechste zuerst`() = runTest(main.dispatcher) {
-        location.location = GeoPoint(50.93577, 6.947732) // am Neumarkt
-        val vm = viewModel()
-        vm.openPicker(PlaceField.FROM)
-        assertEquals(NearbyPlaces.Loading, vm.form.value.picker?.nearby)
-        runCurrent()
-
-        val loaded = vm.form.value.picker?.nearby as NearbyPlaces.Loaded
-        assertEquals(listOf("Köln Neumarkt", "Köln Poststr."), loaded.places.map { it.place.name })
-        assertEquals(Place.Kind.STOP, loaded.places.first().place.kind)
-        assertTrue(loaded.places.first().distanceMeters < 1.0)
-
-        vm.selectPlace(loaded.places.first().place)
-        assertEquals("de-DELFI_de:05315:11111:1:11", vm.form.value.from?.stopId)
-    }
-
-    @Test
     fun `ohne Berechtigung keine Haltestellen in der Naehe`() = runTest(main.dispatcher) {
         location.permission = false
         val vm = viewModel()

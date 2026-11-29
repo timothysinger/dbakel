@@ -34,10 +34,14 @@ internal fun Journey.mapSegments(): List<MapSegment> = legs.map { leg ->
 }
 
 /**
- * Ein- und Ausstiege (auch Start und Ziel) als normale Punkte in Linienfarbe, alle Zwischenhalte dezent.
- * Jeder Marker trägt den Namen der Station (erscheint beim Antippen).
+ * Ein- und Ausstiege als normale Punkte in Linienfarbe mit Namen, Zwischenhalte dezent (erst beim Hineinzoomen).
+ * Dazu der Startpunkt (z. B. aktueller Standort) und das Ziel als Pin.
  */
 internal fun Journey.mapMarkers(): List<MapMarker> = buildList {
+    val start = legs.first().from
+    val end = legs.last().to
+    add(MapMarker(GeoPoint(start.lat, start.lon), WALK_COLOR, kind = MapMarker.Kind.ORIGIN))
+    add(MapMarker(GeoPoint(end.lat, end.lon), WALK_COLOR, kind = MapMarker.Kind.DESTINATION))
     transitLegs.forEach { leg ->
         val color = leg.line.color ?: (leg.line.mode.fallbackColor().toArgb().toLong() and 0xFFFFFFFFL)
         leg.intermediateStops.forEach { stop ->

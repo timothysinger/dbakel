@@ -376,7 +376,7 @@ class NavigationTest {
     }
 
     @Test
-    fun `Wohin auf dem Startscreen waehlt nur das Ziel, die Suche oeffnet den Tab Route`() {
+    fun `Wohin auf dem Startscreen waehlt nur das Ziel, ohne Suchmaske von Route`() {
         setContent()
         composeRule.onNodeWithTag("homeIntro").assertIsDisplayed()
         composeRule.onNodeWithTag("quickSearchButton").assertIsNotEnabled()
@@ -389,9 +389,10 @@ class NavigationTest {
         composeRule.onNodeWithTag("home").assertIsDisplayed()
 
         composeRule.onNodeWithTag("quickSearchButton").performClick()
-        // Ohne Standort im Test bleibt der Tab Route mit gewähltem Ziel und Hinweis stehen
-        waitFor("Tab Route mit Ziel") { composeRule.onAllNodesWithTagExists("journeyForm") }
-        composeRule.onNodeWithText("Köln Ehrenfeld Bf").assertIsDisplayed()
+        // Die Suchmaske von „Route“ erscheint nie; ohne Standort im Test bleibt der Startscreen stehen
+        composeRule.waitForIdle()
+        assertTrue(!composeRule.onAllNodesWithTagExists("journeyForm"))
+        composeRule.onNodeWithTag("whereTo").assertIsDisplayed()
     }
 
     @Test

@@ -41,10 +41,9 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   `NetworkMonitor`) entscheidet zwischen „Keine Internetverbindung“ und „… nicht erreichbar“.
 - **Farben für Verspätungen** (`DelayColors`) hängen vom Design ab und sind daher nur in Composables lesbar.
 - **„Wohin?“** auf dem Startscreen ist eine Schnellsuche nur fürs Ziel (Vorschläge, kein Standort/keine Nähe).
-  „Verbindung suchen“ öffnet den Tab „Route“ und übergibt das Ziel per `setQuickDestination` (savedStateHandle
-  von `JourneyRoute`); dort Start = aktueller Standort und sofortige Suche. Der Standort wird schon beim
-  Antippen des Felds ermittelt (`HomeViewModel.prefetchLocation`, ohne Freigabe einmal fragen) und mitgegeben.
-  Feldtext über `TextFieldValue`, damit der Cursor nach Auswahl eines Vorschlags am Ende steht.
+  Die Suchmaske von „Route“ erscheint dabei nie: Der Startscreen bleibt stehen, bis der Standort da ist
+  (`HomeViewModel.quickQuery`, Standort schon beim Antippen des Felds per `prefetchLocation`), dann öffnet sich
+  direkt die Ergebnisliste (wie bei gespeicherten Suchen). Feldtext über `TextFieldValue` (Cursor am Ende).
 - **Zeiten einer Verbindung** (Karte, Startscreen): `Journey.departure/arrival` inklusive Fußwege, Planzeit über
   `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.
 - **Feature-Module** hängen nicht voneinander ab. Gemeinsames gehört nach `core:*`; Navigation zwischen
@@ -67,7 +66,11 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - Untere Leiste: Start, Route, Abfahrten, Linien, Infos (einzeilig).
 - Karten in Verbindung, Linie und Fahrtverlauf: Liste als Sheet mit drei Stellungen (120 dp Karte /
   260 dp Karte / 120 dp Liste), Tippen auf die Karte setzt nur zurück, wenn die Karte kleiner als in der
-  Ausgangsstellung ist; Griff 40 × 5 dp; keine Start-/Zielmarker; Zwischenhalte dezent; Stationsname mit Pfeil beim Antippen.
+  Ausgangsstellung ist; Griff 40 × 5 dp; Stationsname mit Pfeil beim Antippen.
+- Karten-Beschriftung (`RouteMap`): Namen der Ein-/Ausstiege bzw. Linienenden immer als Text mit weißem Halo
+  (kein Hintergrund); Zwischenhalte erst ab Zoom 13,5, ihre Namen ab Zoom 15. Unsichtbare Hindernis-Ebenen auf
+  Linien und Punkten liegen ganz oben, damit Namen nie Linien verdecken. Erstes Einpassen lässt Rand für die Namen.
+  Verbindungen: Startpunkt als blauer Punkt, Ziel als roter Pin (`MapMarker.Kind`). Schrift „Noto Sans“ (OpenFreeMap).
 - Linienboxen mit U-Symbol (Stadtbahn) bzw. S-Symbol (S-Bahn, ohne doppeltes „S“) in der Box.
 - Hinweis ohne Echtzeit: gelb, Text „Keine Live-Daten“.
 - Startscreen und Einstellungen beginnen auf derselben Höhe wie die anderen Seiten (`consumeWindowInsets` am `NavHost`).

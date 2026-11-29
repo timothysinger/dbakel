@@ -179,6 +179,30 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `Schnellsuche sucht ab dem vorab ermittelten Standort`() = runTest(main.dispatcher) {
+        permission = true
+        here = GeoPoint(50.94, 6.95)
+        val vm = viewModel()
+        vm.prefetchLocation()
+        here = null // spätere Abfragen würden scheitern: es muss der vorab ermittelte Standort sein
+        vm.selectQuickDestination(EHRENFELD)
+        val query = vm.quickQuery()!!
+        assertEquals(Place.Kind.CURRENT_LOCATION, query.from.kind)
+        assertEquals(50.94, query.from.lat, 0.0001)
+        assertEquals(EHRENFELD, query.to)
+        assertNull(query.time)
+    }
+
+    @Test
+    fun `Schnellsuche ohne Standort bleibt auf dem Startscreen mit Hinweis`() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        vm.selectQuickDestination(EHRENFELD)
+        assertNull(vm.quickQuery())
+        assertTrue(vm.state.value.locationError)
+        assertEquals(EHRENFELD, vm.state.value.quickSearch.destination)
+    }
+
+    @Test
     fun `Schnellsuche bei Fehler erneut versuchen`() = runTest(main.dispatcher) {
         placesFail = true
         val vm = viewModel()
