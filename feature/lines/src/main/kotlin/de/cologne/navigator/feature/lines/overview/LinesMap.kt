@@ -15,7 +15,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -70,11 +71,11 @@ internal fun LinesMap(state: LinesUiState, actions: LinesMapActions) {
 
     Column(Modifier.fillMaxSize()) {
         QuickSettings(state, actions, onPick = { picking = !picking }, picking = picking)
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize().testTag("linesMap")) {
             RouteMap(
                 segments = segments,
                 markers = markers,
-                modifier = Modifier.fillMaxSize().testTag("linesMap"),
+                modifier = Modifier.fillMaxSize(),
                 // Einmal einpassen, sobald die Linien geladen sind; Ein- und Ausblenden lässt den Ausschnitt stehen
                 fitKey = state.allGroups.isNotEmpty(),
                 avoidLines = false,
@@ -93,46 +94,39 @@ internal fun LinesMap(state: LinesUiState, actions: LinesMapActions) {
 
 @Composable
 private fun QuickSettings(state: LinesUiState, actions: LinesMapActions, onPick: () -> Unit, picking: Boolean) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    // Normale (nicht faule) Zeile: wenige Knöpfe, alle sofort vorhanden
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item {
-            FilterChip(
-                selected = picking,
-                onClick = onPick,
-                label = { Text("Linien wählen") },
-                leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("pickLines"),
-            )
-        }
+        FilterChip(
+            selected = picking,
+            onClick = onPick,
+            label = { Text("Linien wählen") },
+            leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            modifier = Modifier.testTag("pickLines"),
+        )
         state.allGroups.forEach { group ->
-            item(key = "mode-${group.mode}") {
-                FilterChip(
-                    selected = state.allVisible(group.mode),
-                    onClick = { actions.toggleMode(group.mode) },
-                    label = { Text("Alle ${group.mode.pluralLabel}") },
-                    leadingIcon = { Icon(group.mode.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    modifier = Modifier.testTag("mapMode:${group.mode}"),
-                )
-            }
-        }
-        item {
-            AssistChip(
-                onClick = actions.showAll,
-                label = { Text("Alle einblenden") },
-                leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("showAllLines"),
+            FilterChip(
+                selected = state.allVisible(group.mode),
+                onClick = { actions.toggleMode(group.mode) },
+                label = { Text("Alle ${group.mode.pluralLabel}") },
+                leadingIcon = { Icon(group.mode.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                modifier = Modifier.testTag("mapMode:${group.mode}"),
             )
         }
-        item {
-            AssistChip(
-                onClick = actions.hideAll,
-                label = { Text("Alle ausblenden") },
-                leadingIcon = { Icon(Icons.Default.VisibilityOff, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("hideAllLines"),
-            )
-        }
+        AssistChip(
+            onClick = actions.showAll,
+            label = { Text("Alle einblenden") },
+            leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            modifier = Modifier.testTag("showAllLines"),
+        )
+        AssistChip(
+            onClick = actions.hideAll,
+            label = { Text("Alle ausblenden") },
+            leadingIcon = { Icon(Icons.Default.VisibilityOff, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            modifier = Modifier.testTag("hideAllLines"),
+        )
     }
 }
 
