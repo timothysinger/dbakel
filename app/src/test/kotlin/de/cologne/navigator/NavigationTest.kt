@@ -1,0 +1,299 @@
+package de.cologne.navigator
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.runtime.CompositionLocalProvider
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
+import de.cologne.navigator.core.map.LocalMapsEnabled
+import de.cologne.navigator.core.ui.theme.CologneNavigatorTheme
+import de.cologne.navigator.navigation.CologneNavigatorAppUi
+import de.cologne.navigator.navigation.TopLevelDestination
+import de.cologne.navigator.core.data.SavedSearchRepository
+import de.cologne.navigator.core.model.Route
+import de.cologne.navigator.core.model.toPlace
+import kotlinx.coroutines.runBlocking
+import javax.inject.Inject
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
+
+private const val SAVED_NAME = "Neumarkt → Ehrenfeld Bf"
+
+@HiltAndroidTest
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi", application = HiltTestApplication::class)
+class NavigationTest {
+
+    @get:Rule(order = 0)
+    val hiltRule = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val composeRule = createAndroidComposeRule<HiltTestActivity>()
+
+    @Inject
+    lateinit var savedSearches: SavedSearchRepository
+
+    @Before
+    fun setUp() = hiltRule.inject()
+
+    private fun setContent(dark: Boolean = false) = composeRule.setContent {
+        CologneNavigatorTheme(darkTheme = dark) {
+            // MapLibre läuft nicht unter Robolectric
+            CompositionLocalProvider(LocalMapsEnabled provides false) { CologneNavigatorAppUi() }
+        }
+    }
+
+    /**
+     * Wartet auf [condition] und lässt dabei die Uhr des Main-Loopers weiterlaufen.
+     * Robolectric hält den Looper an; ohne das würde z. B. das Debounce der Suche nie ablaufen.
+     */
+    private fun waitFor(condition: () -> Boolean) {
+        repeat(50) {
+            composeRule.waitForIdle()
+            if (condition()) return
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        }
+        composeRule.waitForIdle()
+        check(condition()) { "Bedingung nach 5 s (Looper-Zeit) nicht erfüllt" }
+    }
+
+    private fun openTab(destination: TopLevelDestination) =
+        composeRule.onNodeWithText(destination.label, useUnmergedTree = true).performClick()
+
+    @Test
+    fun `alle fuenf Bereiche sind ueber die untere Leiste erreichbar`() {
+        setContent()
+        composeRule.onNodeWithText("Cologne Navigator").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/01_start.png")
+
+        openTab(TopLevelDestination.JOURNEY)
+        composeRule.onNodeWithTag("journeyForm").assertIsDisplayed()
+
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onNodeWithTag("stopSearchField").assertIsDisplayed()
+
+        openTab(TopLevelDestination.LINES)
+        waitFor { composeRule.onAllNodesWithTagExists("lineList") }
+
+        openTab(TopLevelDestination.ALERTS)
+        waitFor { composeRule.onAllNodesWithTagExists("alertList") }
+    }
+
+    @Test
+    fun `Haltestelle suchen, Abfahrten ansehen und als Favorit speichern`() {
+        setContent()
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onRoot().captureRoboImage("screenshots/02_abfahrten_suche_leer.png")
+
+        composeRule.onNodeWithTag("stopSearchField").performTextInput("Neumarkt")
+        waitFor { composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt") }
+        composeRule.onRoot().captureRoboImage("screenshots/03_abfahrten_suche_treffer.png")
+        composeRule.onNodeWithTag("stop:Köln Neumarkt").performClick()
+
+        // Abfahrtstafel mit Daten aus dem Fake
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+        composeRule.onNodeWithText("Köln Neumarkt").assertIsDisplayed()
+        composeRule.onNodeWithText("Köln Weiden West").assertIsDisplayed()
+        composeRule.onNodeWithText("+14").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/04_abfahrtstafel.png")
+
+        composeRule.onNodeWithContentDescription("Als Favorit speichern").performClick()
+        composeRule.onNodeWithContentDescription("Favorit entfernen").assertIsDisplayed()
+
+        // Zurück zur Suche: Favorit erscheint dort
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        composeRule.onNodeWithContentDescription("Suche löschen").performClick()
+        waitFor { composeRule.onAllNodesWithTextExists("Favoriten") }
+        composeRule.onRoot().captureRoboImage("screenshots/05_abfahrten_favoriten.png")
+    }
+
+    @Test
+    fun `Verbindung suchen, Details ansehen und Suche speichern`() {
+        setContent()
+        openTab(TopLevelDestination.JOURNEY)
+        composeRule.onRoot().captureRoboImage("screenshots/07_verbindung_leer.png")
+
+        composeRule.onNodeWithTag("fromField").performClick()
+        composeRule.onNodeWithTag("placeSearchField").performTextInput("Neumarkt")
+        waitFor { composeRule.onAllNodesWithTagExists("place:Köln Neumarkt") }
+        composeRule.onNodeWithTag("place:Köln Neumarkt").performClick()
+
+        composeRule.onNodeWithTag("toField").performClick()
+        composeRule.onNodeWithTag("placeSearchField").performTextInput("Ehrenfeld")
+        waitFor { composeRule.onAllNodesWithTagExists("place:Köln Ehrenfeld Bf") }
+        composeRule.onRoot().captureRoboImage("screenshots/08_verbindung_ortsauswahl.png")
+        composeRule.onNodeWithTag("place:Köln Ehrenfeld Bf").performClick()
+        composeRule.onRoot().captureRoboImage("screenshots/09_verbindung_formular.png")
+
+        composeRule.onNodeWithTag("searchButton").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
+        composeRule.onRoot().captureRoboImage("screenshots/10_verbindungen.png")
+
+        // Details der Verbindung mit Umstieg
+        composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("journeyCard"))[1].performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyDetail") }
+        composeRule.onNodeWithText("Köln Dom/Hbf").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/11_verbindung_details.png")
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+
+        // Der Speichern-Dialog hängt unter Robolectric (AppNotIdleException, Ursache noch offen);
+        // Speichern selbst prüft JourneyResultsViewModelTest.
+        composeRule.onNodeWithContentDescription("Suche speichern").assertIsDisplayed()
+    }
+
+    @Test
+    fun `gespeicherte Suche mit einem Tippen ausfuehren`() {
+        runBlocking { savedSearches.save(SAVED_NAME, Route(TEST_NEUMARKT.toPlace(), TEST_EHRENFELD)) }
+        setContent()
+        openTab(TopLevelDestination.JOURNEY)
+        waitFor { composeRule.onAllNodesWithTagExists("saved:$SAVED_NAME") }
+        composeRule.onRoot().captureRoboImage("screenshots/12_verbindung_gespeichert.png")
+
+        composeRule.onNodeWithTag("saved:$SAVED_NAME").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
+        composeRule.onNodeWithContentDescription("Gespeicherte Suche entfernen").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Linie ansehen, Richtung wechseln und Abfahrten eines Halts oeffnen`() {
+        setContent()
+        openTab(TopLevelDestination.LINES)
+        waitFor { composeRule.onAllNodesWithTagExists("line:TRAM:18") }
+        composeRule.onRoot().captureRoboImage("screenshots/13_linien.png")
+
+        composeRule.onNodeWithTag("line:TRAM:18").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("lineDetail") }
+        composeRule.onNodeWithTag("lineStop:Köln Neumarkt").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/14_linie_18.png")
+
+        composeRule.onNodeWithText("nach Klettenbergpark").assertIsDisplayed()
+        composeRule.onNodeWithTag("directionToggle").performClick()
+        composeRule.onNodeWithText("nach Thielenbruch").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("lineStop:Köln Neumarkt").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+        composeRule.onNodeWithText("Köln Weiden West").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Abfahrt antippen zeigt den Fahrtverlauf`() {
+        setContent()
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onNodeWithTag("stopSearchField").performTextInput("Neumarkt")
+        waitFor { composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt") }
+        composeRule.onNodeWithTag("stop:Köln Neumarkt").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+
+        composeRule.onNodeWithTag("departure:1:Köln Weiden West").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("tripDetail") }
+        composeRule.onNodeWithText("Köln Moltkestr.").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/15_fahrtverlauf.png")
+
+        // Von dort zur Linie
+        composeRule.onNodeWithContentDescription("Linie ansehen").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("lineDetail") }
+    }
+
+    @Test
+    fun `Linienbox oeffnet die Linie, Zurueck fuehrt zur Seite davor`() {
+        setContent()
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onNodeWithTag("stopSearchField").performTextInput("Neumarkt")
+        waitFor { composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt") }
+        composeRule.onNodeWithTag("stop:Köln Neumarkt").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+
+        composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("lineBadge:TRAM:18"))[0].performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("lineDetail") }
+        composeRule.onNodeWithText("nach Klettenbergpark").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+
+        // Linie 7 gibt es in der Linienübersicht des Tests nicht: Box ist nicht antippbar
+        assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("lineBadge:TRAM:7")).fetchSemanticsNodes().isEmpty())
+
+        // Auch aus einer Verbindung heraus
+        openTab(TopLevelDestination.JOURNEY)
+        composeRule.onNodeWithTag("fromField").performClick()
+        composeRule.onNodeWithTag("placeSearchField").performTextInput("Neumarkt")
+        waitFor { composeRule.onAllNodesWithTagExists("place:Köln Neumarkt") }
+        composeRule.onNodeWithTag("place:Köln Neumarkt").performClick()
+        composeRule.onNodeWithTag("toField").performClick()
+        composeRule.onNodeWithTag("placeSearchField").performTextInput("Ehrenfeld")
+        waitFor { composeRule.onAllNodesWithTagExists("place:Köln Ehrenfeld Bf") }
+        composeRule.onNodeWithTag("place:Köln Ehrenfeld Bf").performClick()
+        composeRule.onNodeWithTag("searchButton").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
+        composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("lineBadge:TRAM:18"))[0].performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("lineDetail") }
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
+    }
+
+    @Test
+    fun `Meldungen filtern, aufklappen und Linie oeffnen`() {
+        setContent()
+        openTab(TopLevelDestination.ALERTS)
+        waitFor { composeRule.onAllNodesWithTagExists("alert:kvb:18") }
+        composeRule.onRoot().captureRoboImage("screenshots/16_meldungen.png")
+
+        // Link zu den DB-Meldungen (zuginfo.nrw) ist vorhanden
+        assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("dbAlertsLink")).fetchSemanticsNodes().isNotEmpty())
+
+        composeRule.onNodeWithTag("alertFilter:BUS").performClick()
+        assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("alert:kvb:18")).fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("alertFilter:ALL").performClick()
+
+        composeRule.onNodeWithTag("alert:kvb:18").performClick()
+        composeRule.onNodeWithText("Zwischen Neumarkt und Appellhofplatz fahren Ersatzbusse.").assertIsDisplayed()
+
+        // Linienbox in der Meldung öffnet die Linie, dort steht die Meldung ebenfalls
+        composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("lineBadge:TRAM:18"))[0].performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("lineDetail") }
+        composeRule.onNodeWithText("Linie 18. Störung zwischen Neumarkt und Appellhofplatz").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Einstellungen oeffnen und zurueck`() {
+        setContent()
+        composeRule.onNodeWithContentDescription("Einstellungen").performClick()
+        composeRule.onNodeWithTag("placeholder:Einstellungen").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        composeRule.onNodeWithText("Cologne Navigator").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Abfahrtstafel im Dark Mode`() {
+        setContent(dark = true)
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onNodeWithTag("stopSearchField").performTextInput("Neumarkt")
+        waitFor { composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt") }
+        composeRule.onNodeWithTag("stop:Köln Neumarkt").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+        composeRule.onRoot().captureRoboImage("screenshots/06_abfahrtstafel_dark.png")
+    }
+}
+
+private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTagExists(tag: String) =
+    onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
+
+private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTextExists(text: String) =
+    onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().isNotEmpty()

@@ -1,0 +1,389 @@
+[
+ {
+  "type": "ADDRESS",
+  "tokens": [
+   [
+    0.0,
+    8.0
+   ],
+   [
+    9.0,
+    3.0
+   ]
+  ],
+  "name": "Aachener Straße",
+  "id": "",
+  "lat": 50.9364143,
+  "lon": 6.9389063,
+  "country": "DE",
+  "zip": "50674",
+  "tz": "Europe/Berlin",
+  "areas": [
+   {
+    "name": "Deutschland",
+    "adminLevel": 2.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Nordrhein-Westfalen",
+    "adminLevel": 4.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Regierungsbezirk Köln",
+    "adminLevel": 5.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Köln",
+    "adminLevel": 6.0,
+    "matched": false,
+    "unique": false,
+    "default": true
+   },
+   {
+    "name": "Innenstadt",
+    "adminLevel": 9.0,
+    "matched": false,
+    "unique": true,
+    "default": false
+   },
+   {
+    "name": "Neustadt/Süd",
+    "adminLevel": 10.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   }
+  ],
+  "score": -30.75
+ },
+ {
+  "type": "STOP",
+  "tokens": [
+   [
+    0.0,
+    8.0
+   ],
+   [
+    9.0,
+    3.0
+   ]
+  ],
+  "name": "Köln Braunsfeld Aachener Str./Gürtel",
+  "id": "de-DELFI_de:05315:13411:1:11",
+  "lat": 50.93702,
+  "lon": 6.907667000000001,
+  "country": "DE",
+  "zip": "50933",
+  "tz": "Europe/Berlin",
+  "areas": [
+   {
+    "name": "Deutschland",
+    "adminLevel": 2.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Nordrhein-Westfalen",
+    "adminLevel": 4.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Regierungsbezirk Köln",
+    "adminLevel": 5.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Köln",
+    "adminLevel": 6.0,
+    "matched": false,
+    "unique": true,
+    "default": true
+   },
+   {
+    "name": "Lindenthal",
+    "adminLevel": 9.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Braunsfeld",
+    "adminLevel": 10.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   }
+  ],
+  "score": -29.850000381469727,
+  "modes": [
+   "TRAM",
+   "BUS"
+  ],
+  "importance": 5.646958015859127e-05
+ },
+ {
+  "type": "STOP",
+  "tokens": [
+   [
+    0.0,
+    8.0
+   ],
+   [
+    9.0,
+    3.0
+   ]
+  ],
+  "name": "Kall Aachener Str.",
+  "id": "de-DELFI_de:05366:77131:2:21",
+  "lat": 50.539425,
+  "lon": 6.550281,
+  "country": "DE",
+  "zip": "53925",
+  "tz": "Europe/Berlin",
+  "areas": [
+   {
+    "name": "Deutschland",
+    "adminLevel": 2.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Nordrhein-Westfalen",
+    "adminLevel": 4.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Regierungsbezirk Köln",
+    "adminLevel": 5.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Kreis Euskirchen",
+    "adminLevel": 6.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Kall",
+    "adminLevel": 8.0,
+    "matched": false,
+    "unique": true,
+    "default": true
+   }
+  ],
+  "score": -28.850000381469727,
+  "modes": [
+   "BUS",
+   "ODM"
+  ],
+  "importance": 4.111017915420234e-06
+ },
+ {
+  "type": "PLACE",
+  "category": "parking_16",
+  "tokens": [
+   [
+    0.0,
+    8.0
+   ],
+   [
+    9.0,
+    3.0
+   ]
+  ],
+  "name": "Aachener Straße",
+  "id": "way/145410141",
+  "lat": 51.078162,
+  "lon": 6.310533,
+  "country": "DE",
+  "zip": "41812",
+  "tz": "Europe/Berlin",
+  "areas": [
+   {
+    "name": "Deutschland",
+    "adminLevel": 2.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Nordrhein-Westfalen",
+    "adminLevel": 4.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Regierungsbezirk Köln",
+    "adminLevel": 5.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Kreis Heinsberg",
+    "adminLevel": 6.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Erkelenz",
+    "adminLevel": 8.0,
+    "matched": false,
+    "unique": true,
+    "default": true
+   }
+  ],
+  "score": -28.25
+ },
+ {
+  "type": "ADDRESS",
+  "tokens": [
+   [
+    0.0,
+    8.0
+   ],
+   [
+    9.0,
+    3.0
+   ]
+  ],
+  "name": "Aachener Straße",
+  "id": "",
+  "lat": 50.9370965,
+  "lon": 6.908692,
+  "country": "DE",
+  "zip": "50933",
+  "tz": "Europe/Berlin",
+  "areas": [
+   {
+    "name": "Deutschland",
+    "adminLevel": 2.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Nordrhein-Westfalen",
+    "adminLevel": 4.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Regierungsbezirk Köln",
+    "adminLevel": 5.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Köln",
+    "adminLevel": 6.0,
+    "matched": false,
+    "unique": false,
+    "default": true
+   },
+   {
+    "name": "Lindenthal",
+    "adminLevel": 9.0,
+    "matched": false,
+    "unique": true,
+    "default": false
+   },
+   {
+    "name": "Braunsfeld",
+    "adminLevel": 10.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   }
+  ],
+  "score": -28.25
+ },
+ {
+  "type": "ADDRESS",
+  "tokens": [
+   [
+    0.0,
+    8.0
+   ],
+   [
+    9.0,
+    3.0
+   ]
+  ],
+  "name": "Aachener Straße",
+  "id": "",
+  "lat": 50.9382725,
+  "lon": 6.8441258,
+  "country": "DE",
+  "zip": "50858",
+  "tz": "Europe/Berlin",
+  "areas": [
+   {
+    "name": "Deutschland",
+    "adminLevel": 2.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Nordrhein-Westfalen",
+    "adminLevel": 4.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Regierungsbezirk Köln",
+    "adminLevel": 5.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   },
+   {
+    "name": "Köln",
+    "adminLevel": 6.0,
+    "matched": false,
+    "unique": false,
+    "default": true
+   },
+   {
+    "name": "Lindenthal",
+    "adminLevel": 9.0,
+    "matched": false,
+    "unique": true,
+    "default": false
+   },
+   {
+    "name": "Weiden",
+    "adminLevel": 10.0,
+    "matched": false,
+    "unique": false,
+    "default": false
+   }
+  ],
+  "score": -28.25
+ }
+]

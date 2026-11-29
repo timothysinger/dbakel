@@ -1,0 +1,6 @@
+[
+ {"type":"STOP","id":"be-sncb_8015321","name":"Köln Ehrenfeld Bf Ehrenfeld","lat":50.9516,"lon":6.9177,"modes":["REGIONAL_RAIL"],"tokens":[],"areas":[],"score":1.0},
+ {"type":"STOP","id":"de-DELFI_de:05315:14201","name":"Köln Ehrenfeld Bf Ehrenfeld","lat":50.9516,"lon":6.9177,"modes":["SUBURBAN","BUS"],"tokens":[],"areas":[],"score":1.0},
+ {"type":"STOP","id":"de-DELFI_de:05315:14011:1:11","name":"Köln Ehrenfeld Piusstr.","lat":50.9446,"lon":6.9263,"modes":["TRAM"],"tokens":[],"areas":[],"score":0.9},
+ {"type":"ADDRESS","id":"addr-1","name":"Ehrenfeldgürtel 1","lat":50.95,"lon":6.92,"tokens":[],"areas":[],"score":0.5}
+]

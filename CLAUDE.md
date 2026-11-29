@@ -1,0 +1,68 @@
+# Cologne Navigator – Hinweise für die Arbeit am Projekt
+
+Persönliche Android-App (Kotlin, Jetpack Compose) für den ÖPNV in Köln. Nur für den Eigengebrauch.
+Plan und Stand: `docs/PROJEKTPLAN.md`. Aufbau, Bauen, Datenquellen: `README.md`.
+Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
+
+## Bauen und testen
+
+- Android SDK erwartet unter `/opt/android-sdk` (`local.properties` mit `sdk.dir`), Plattform 35.
+  In Cloud-Sessions installiert das Setup-Skript der Umgebung „cologne-navigator“ beides.
+- Alles lokal Mögliche:
+  ```bash
+  ./gradlew assembleDebug assembleRelease :core:model:test :core:network:testDebugUnitTest \
+    :core:ui:testDebugUnitTest :core:data:testDebugUnitTest :feature:departures:testDebugUnitTest \
+    :feature:journey:testDebugUnitTest :feature:lines:testDebugUnitTest :feature:alerts:testDebugUnitTest \
+    :app:compileDebugUnitTestKotlin -x :app:hiltAggregateDepsDebugUnitTest
+  ```
+- **Die UI-Tests der App (`app/src/test/.../NavigationTest.kt`, Robolectric + Hilt) laufen nur auf
+  GitHub Actions.** Lokal liefert Maven Central `nativeruntime-dist-compat` (158 MB) über den Proxy
+  mit HTTP 429. Ein lokaler Spiegel per Gradle-Init-Skript wurde als Umgehung abgelehnt; nicht erneut versuchen.
+  Nach jedem Push den Lauf „Android CI“ prüfen (Jobs „Debug-APK“ und „Tests“).
+- Optionale Live-Tests gegen das echte Transitous-API: `TRANSITOUS_LIVE=1` (siehe README).
+- Configuration Cache ist aus (KSP 2.1.0-1.0.29 nicht kompatibel).
+
+## Stolperstellen (bereits gelöst – so lassen)
+
+- **Robolectric-Looper:** Unter Robolectric läuft die Uhr des Main-Loopers nicht von selbst. Warten im
+  UI-Test nur mit `waitFor { … }` aus `NavigationTest` (lässt den Looper in 100-ms-Schritten laufen),
+  nicht mit `composeRule.waitUntil`. Sonst laufen z. B. Debounces nie ab.
+- **Dialoge mit Textfeld** (`AlertDialog`) hängen unter Robolectric (`AppNotIdleException`). UI-Tests meiden
+  sie; die Logik dahinter wird in ViewModel-Tests geprüft.
+- **Navigationsargumente:** ViewModels lesen sie direkt aus `SavedStateHandle` (z. B. `boardStop()`,
+  `journeyQuery()`, `lineId()`), nicht mit `toRoute()` – das braucht Android-Klassen und bricht JVM-Tests.
+- **Karte (MapLibre)** läuft nicht unter Robolectric: Tests setzen `LocalMapsEnabled provides false`.
+  Kartenverhalten (Gesten, Zoom, Etiketten) kann nur der Nutzer auf dem Handy prüfen – so auch sagen.
+- **Signatur:** `app/debug.keystore` ist bewusst eingecheckt (fester Debug-Schlüssel), damit lokale und
+  GitHub-APKs sich gegenseitig updaten lassen. `versionCode` = Minuten seit 1.1.2026. Debug-APK nur `arm64-v8a`.
+- **Gradle-Skripte:** `java.time` ist dort von der `java`-Erweiterung verdeckt – oben importieren.
+- **Feature-Module** hängen nicht voneinander ab. Gemeinsames gehört nach `core:*`; Navigation zwischen
+  Features verdrahtet `app` (`CologneNavigatorAppUi`). Linienboxen öffnen die Linie über `LocalLineNavigator`.
+
+## Datenquellen und Entscheidungen
+
+- **Transitous** (`api.transitous.org`, MOTIS 2): Routing, Abfahrten, Orte, Fahrten. Nicht-kommerziell,
+  ohne Garantie – für den Eigengebrauch vom Nutzer akzeptiert, nicht erneut thematisieren.
+  Zeiten kommen in UTC, Anzeige immer in `Europe/Berlin`. User-Agent: `CologneNavigator/0.1 (private Android app)`.
+- **Linien:** `app/src/main/assets/lines.json`, erzeugt mit `tools/gtfs-import/import_lines.py`
+  (gtfs.de-Fahrplandaten + Farben von Transitous). gtfs.de hat nur gekürzte Haltestellen-IDs; die
+  Transitous-Haltestelle wird bei Bedarf über die Lage ermittelt (`LineRepository.resolveStop`).
+- **Meldungen:** KVB von der Webseite „Betriebslage“ (windows-1252, Jsoup). DB nur als Link auf zuginfo.nrw:
+  verkehrslage.db.info und zuginfo.nrw laden ihre Daten über interne, geschützte Schnittstellen – nicht anzapfen.
+- Fernverkehr ist in der Verbindungssuche standardmäßig aus (Deutschlandticket/VRS).
+
+## Vom Nutzer gewünschte Gestaltung (nicht zurückdrehen)
+
+- Untere Leiste: Start, Route, Abfahrten, Linien, Infos (einzeilig).
+- Karten in Verbindung, Linie und Fahrtverlauf: Liste als Sheet mit drei Stellungen (120 dp Karte /
+  260 dp Karte / 120 dp Liste), Tippen auf die Karte setzt nur zurück, wenn die Karte kleiner als in der
+  Ausgangsstellung ist; Griff 40 × 5 dp; keine Start-/Zielmarker; Zwischenhalte dezent; Stationsname mit Pfeil beim Antippen.
+- Linienboxen mit U-Symbol (Stadtbahn) bzw. S-Symbol (S-Bahn, ohne doppeltes „S“) in der Box.
+- Hinweis ohne Echtzeit: gelb, Text „Keine Live-Daten“.
+- Nicht gewünscht: Aufzugsdaten, KVB-Rad.
+
+## Arbeitsweise
+
+- Nach jeder Änderung: lokal bauen und testen, committen, pushen, CI prüfen, dem Nutzer die Debug-APK
+  aus `app/build/outputs/apk/debug/` schicken.
+- Ehrlich sagen, was nur der Nutzer auf dem Gerät prüfen kann.

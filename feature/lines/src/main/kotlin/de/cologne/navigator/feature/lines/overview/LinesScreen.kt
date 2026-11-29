@@ -1,0 +1,114 @@
+package de.cologne.navigator.feature.lines.overview
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.cologne.navigator.core.model.TransitLine
+import de.cologne.navigator.core.ui.component.LineBadge
+import de.cologne.navigator.core.ui.component.label
+import de.cologne.navigator.core.ui.theme.DelayColors
+
+@Composable
+fun LinesScreen(
+    onOpenLine: (String) -> Unit,
+    viewModel: LinesViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LinesContent(state, viewModel::onQueryChange, onOpenLine)
+}
+
+@Composable
+internal fun LinesContent(state: LinesUiState, onQueryChange: (String) -> Unit, onOpenLine: (String) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = state.query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("lineSearchField"),
+            placeholder = { Text("Linie oder Haltestelle") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                if (state.query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Default.Clear, contentDescription = "Suche löschen") }
+                }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        )
+        if (state.isLoading) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            return
+        }
+        LazyColumn(Modifier.fillMaxSize().testTag("lineList")) {
+            if (state.groups.isEmpty()) {
+                item { Text("Keine Linie gefunden.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            state.groups.forEach { group ->
+                item(key = "header-${group.mode}") {
+                    Text(
+                        group.mode.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                    )
+                }
+                items(group.lines, key = { it.id }) { line ->
+                    LineRow(line, hasAlert = line.id in state.linesWithAlerts) { onOpenLine(line.id) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LineRow(line: TransitLine, hasAlert: Boolean, onClick: () -> Unit) {
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick).testTag("line:${line.id}"),
+        leadingContent = { LineBadge(line.line, Modifier.width(80.dp)) },
+        headlineContent = {
+            val terminals = line.terminals
+            Text(
+                terminals?.let { (a, b) -> "${a.short()} ↔ ${b.short()}" } ?: line.line.name,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingContent = if (hasAlert) {
+            { Icon(Icons.Default.Warning, contentDescription = "Aktuelle Meldung", tint = DelayColors.Minor) }
+        } else {
+            null
+        },
+    )
+    HorizontalDivider(Modifier.padding(start = 112.dp))
+}
+
+/** „Köln Weiden West“ -> „Weiden West“; andere Orte bleiben vollständig. */
+internal fun String.short() = removePrefix("Köln ")

@@ -1,0 +1,166 @@
+package de.cologne.navigator.feature.journey.results
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.cologne.navigator.core.ui.format.formatDayAndTime
+import de.cologne.navigator.feature.journey.search.NameDialog
+import kotlinx.datetime.Clock
+
+@Composable
+fun JourneyResultsScreen(
+    onBack: () -> Unit,
+    onOpenJourney: (String) -> Unit,
+    viewModel: JourneyResultsViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    JourneyResultsContent(
+        state = state,
+        onBack = onBack,
+        onOpenJourney = onOpenJourney,
+        onRefresh = { viewModel.load(userInitiated = true) },
+        onEarlier = viewModel::loadEarlier,
+        onLater = viewModel::loadLater,
+        onSave = viewModel::save,
+        onUnsave = viewModel::unsave,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun JourneyResultsContent(
+    state: JourneyResultsUiState,
+    onBack: () -> Unit,
+    onOpenJourney: (String) -> Unit,
+    onRefresh: () -> Unit,
+    onEarlier: () -> Unit,
+    onLater: () -> Unit,
+    onSave: (String) -> Unit,
+    onUnsave: () -> Unit,
+) {
+    var showSaveDialog by remember { mutableStateOf(false) }
+    val query = state.query
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("${query.from.name} → ${query.to.name}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+                        val time = query.time
+                        Text(
+                            when {
+                                time == null -> "Ab jetzt"
+                                query.arriveBy -> "Ankunft " + formatDayAndTime(time, Clock.System.now())
+                                else -> "Abfahrt " + formatDayAndTime(time, Clock.System.now())
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") } },
+                actions = {
+                    if (state.savedSearchId != null) {
+                        IconButton(onClick = onUnsave) {
+                            Icon(Icons.Default.Star, contentDescription = "Gespeicherte Suche entfernen", tint = MaterialTheme.colorScheme.primary)
+                        }
+                    } else {
+                        IconButton(onClick = { showSaveDialog = true }) { Icon(Icons.Default.StarBorder, contentDescription = "Suche speichern") }
+                    }
+                },
+            )
+        },
+        contentWindowInsets = WindowInsets(0),
+    ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) {
+            when {
+                state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                state.journeys.isEmpty() -> LazyColumn(Modifier.fillMaxSize()) {
+                    item {
+                        Text(
+                            if (state.hasError) "Verbindungen konnten nicht geladen werden. Zum Aktualisieren nach unten ziehen."
+                            else "Keine Verbindung gefunden. Vielleicht helfen andere Optionen, z. B. mehr Fußweg oder weitere Verkehrsmittel.",
+                            modifier = Modifier.fillMaxWidth().padding(32.dp),
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                else -> LazyColumn(
+                    Modifier.fillMaxSize().testTag("journeyList"),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (state.earlierCursor != null) {
+                        item { PagingButton("Früher", state.loadingEarlier, onEarlier) }
+                    }
+                    items(state.journeys, key = { it.id }) { journey ->
+                        JourneyCard(journey, onClick = { onOpenJourney(journey.id) })
+                    }
+                    if (state.pagingError) {
+                        item { Text("Weitere Verbindungen konnten nicht geladen werden.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                    }
+                    if (state.laterCursor != null) {
+                        item { PagingButton("Später", state.loadingLater, onLater) }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSaveDialog) {
+        NameDialog(
+            title = "Suche speichern",
+            initial = state.suggestedName,
+            onConfirm = { onSave(it); showSaveDialog = false },
+            onDismiss = { showSaveDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun PagingButton(label: String, loading: Boolean, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, enabled = !loading, modifier = Modifier.fillMaxWidth().testTag("paging:$label")) {
+        if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text(label)
+    }
+}
