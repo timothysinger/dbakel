@@ -35,8 +35,8 @@ Die App ist nur für den Eigengebrauch gedacht, deshalb dürfen kostenlose, nich
 | Haltestellensuche | **Transitous** `/api/v1/geocode` | ✅ getestet |
 | Halte und Verlauf einer Fahrt | **Transitous** `/api/v5/trip` | ✅ getestet: Zwischenhalte und Streckenverlauf |
 | Linienliste und Haltestellenreihenfolge | **gtfs.de Fahrplandaten** (`download.gtfs.de/germany/free/latest.zip`) | ✅ KVB enthalten (als „Verkehrsverbund Rhein-Sieg“), aber ohne `shapes.txt` |
-| Meldungen DB | Meldungen im Echtzeitfeed von gtfs.de bzw. DELFI, eventuell auch über Transitous | 🟡 vorhanden, aber an Fahrten gekoppelt, nicht an Linien |
-| Meldungen KVB | KVB-Website (Störungsseite) auslesen | 🔴 kein offizielles API, muss noch geprüft werden |
+| Meldungen DB | Link auf zuginfo.nrw (kein frei nutzbares API mit Zuordnung zu Kölner Linien) | ✅ als Link |
+| Meldungen KVB | KVB-Website „Betriebslage“ auslesen | ✅ umgesetzt (kein offizielles API) |
 | Karte | MapLibre mit freien OSM-Vektorkacheln (z. B. OpenFreeMap) | 🟡 Kachelquelle noch festlegen |
 
 **Hinweise**

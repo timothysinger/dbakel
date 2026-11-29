@@ -1,23 +1,18 @@
 package de.cologne.navigator.feature.alerts
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -27,17 +22,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.cologne.navigator.core.model.ServiceAlert
 import de.cologne.navigator.core.ui.component.AlertCard
 import de.cologne.navigator.core.ui.format.toClock
 
@@ -99,6 +92,7 @@ internal fun AlertsContent(state: AlertsUiState, onFilter: (AlertFilter) -> Unit
                 }
             }
             items(state.visible, key = { it.id }) { AlertCard(it) }
+            item { DbAlertsLink() }
             item {
                 Text(
                     "Quelle: KVB Betriebslage" + (state.fetchedAt?.let { " · Stand ${it.toClock()}" } ?: ""),
@@ -109,3 +103,27 @@ internal fun AlertsContent(state: AlertsUiState, onFilter: (AlertFilter) -> Unit
         }
     }
 }
+
+/** Meldungen der DB (S-Bahn, Regionalzüge) gibt es nicht als Daten; Link auf die NRW-Störungsauskunft. */
+@Composable
+private fun DbAlertsLink() {
+    val uriHandler = LocalUriHandler.current
+    OutlinedCard(
+        onClick = { uriHandler.openUri(ZUGINFO_NRW_URL) },
+        modifier = Modifier.fillMaxWidth().testTag("dbAlertsLink"),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("S-Bahn und Regionalzüge", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Meldungen der DB auf zuginfo.nrw ansehen",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Im Browser öffnen")
+        }
+    }
+}
+
+internal const val ZUGINFO_NRW_URL = "https://www.zuginfo.nrw/"

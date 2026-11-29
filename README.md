@@ -11,6 +11,7 @@ Der Plan steht in [`docs/PROJEKTPLAN.md`](docs/PROJEKTPLAN.md).
 - Phase 1 (Haltestellen und Abfahrten): Haltestellensuche, „In der Nähe“, Favoriten, Live-Abfahrtstafel
 - Phase 2 (Routing): Verbindungssuche mit Optionen, Ergebnisse mit früher/später, Details mit Karte, gespeicherte Suchen und Verlauf
 - Phase 3 (Linieninfo): Linienübersicht, Liniendetail mit Karte und Umsteigelinien, Fahrtverlauf aus der Abfahrtstafel
+- Phase 4 (Meldungen): KVB-Meldungen von der Seite „Betriebslage“, Hinweise an Linien und Abfahrten; DB-Meldungen als Link auf zuginfo.nrw
 - Übrige Bereiche: noch Platzhalter
 
 ## Aufbau
@@ -78,4 +79,5 @@ TRANSITOUS_LIVE=1 ./gradlew :core:data:testDebugUnitTest --tests '*LiveLinesTest
 
 - [Transitous](https://transitous.org) – Routing, Abfahrten, Haltestellensuche
 - [GTFS für Deutschland](https://gtfs.de) / DELFI e.V. – Fahrplandaten
+- [KVB Betriebslage](https://www.kvb.koeln/fahrtinfo/betriebslage/) – Störungsmeldungen (Webseite, kein API)
 - [OpenFreeMap](https://openfreemap.org) – Kartenkacheln, © OpenStreetMap-Mitwirkende

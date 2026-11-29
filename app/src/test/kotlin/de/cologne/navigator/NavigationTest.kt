@@ -255,6 +255,9 @@ class NavigationTest {
         waitFor { composeRule.onAllNodesWithTagExists("alert:kvb:18") }
         composeRule.onRoot().captureRoboImage("screenshots/16_meldungen.png")
 
+        // Link zu den DB-Meldungen (zuginfo.nrw) ist vorhanden
+        assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("dbAlertsLink")).fetchSemanticsNodes().isNotEmpty())
+
         composeRule.onNodeWithTag("alertFilter:BUS").performClick()
         assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("alert:kvb:18")).fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithTag("alertFilter:ALL").performClick()
