@@ -83,14 +83,14 @@ class NavigationTest {
      * Wartet auf [condition] und lässt dabei die Uhr des Main-Loopers weiterlaufen.
      * Robolectric hält den Looper an; ohne das würde z. B. das Debounce der Suche nie ablaufen.
      */
-    private fun waitFor(condition: () -> Boolean) {
+    private fun waitFor(what: String = "Bedingung", condition: () -> Boolean) {
         repeat(50) {
             composeRule.waitForIdle()
             if (condition()) return
             ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
         }
         composeRule.waitForIdle()
-        check(condition()) { "Bedingung nach 5 s (Looper-Zeit) nicht erfüllt" }
+        check(condition()) { "$what nach 5 s (Looper-Zeit) nicht erfüllt" }
     }
 
     private fun openTab(destination: TopLevelDestination) =
@@ -322,19 +322,23 @@ class NavigationTest {
             favorites.add(TEST_NEUMARKT)
         }
         setContent()
-        waitFor { composeRule.onAllNodesWithTagExists("homeSaved:$SAVED_NAME") }
+        waitFor("Karte der gespeicherten Suche") { composeRule.onAllNodesWithTagExists("homeSaved:$SAVED_NAME") }
         // Nächste Verbindung und Abfahrten am Favoriten sind geladen
-        waitFor { composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark") }
+        waitFor("Abfahrten am Favoriten") { composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark") }
         composeRule.onRoot().captureRoboImage("screenshots/17_start_mit_daten.png")
 
-        composeRule.onNodeWithTag("homeSaved:$SAVED_NAME").performClick()
-        waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
-        composeRule.onNodeWithContentDescription("Gespeicherte Suche entfernen").assertIsDisplayed()
-
-        openTab(TopLevelDestination.HOME)
-        waitFor { composeRule.onAllNodesWithTagExists("homeFavorite:Köln Neumarkt") }
+        // Favorit öffnet die Abfahrtstafel
+        composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeFavorite:Köln Neumarkt"))
         composeRule.onNodeWithTag("homeFavorite:Köln Neumarkt").performClick()
-        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+        waitFor("Abfahrtstafel nach Tippen auf den Favoriten") { composeRule.onAllNodesWithTagExists("departureList") }
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+
+        // Gespeicherte Suche startet die Verbindungssuche
+        waitFor("Startscreen nach Zurück") { composeRule.onAllNodesWithTagExists("homeSaved:$SAVED_NAME") }
+        composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeSaved:$SAVED_NAME"))
+        composeRule.onNodeWithTag("homeSaved:$SAVED_NAME").performClick()
+        waitFor("Verbindungen nach Tippen auf die gespeicherte Suche") { composeRule.onAllNodesWithTagExists("journeyList") }
+        composeRule.onNodeWithContentDescription("Gespeicherte Suche entfernen").assertIsDisplayed()
     }
 
     @Test
