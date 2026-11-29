@@ -1,6 +1,5 @@
 package de.cologne.navigator
 
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -221,16 +220,15 @@ class NavigationTest {
         waitFor("Linienkarte") { composeRule.onAllNodesWithTagExists("linesMap") && composeRule.onAllNodesWithTagExists("pickLines") }
         composeRule.onRoot().captureRoboImage("screenshots/24_linienkarte.png")
 
-        // Ohne eigene Auswahl: alle Stadtbahnen; „Alle ausblenden“ und einzelne Linie wieder ein
-        composeRule.onNodeWithTag("hideAllLines").performScrollTo().performClick()
-        waitFor("alle ausgeblendet") { runBlocking { settings.settings.first().mapLines } == emptySet<String>() }
-        composeRule.onNodeWithTag("pickLines").performScrollTo().performClick()
+        // Auswahl öffnen: „Keine“, dann einzelne Linie, dann alle Stadtbahnen per Kästchen
+        composeRule.onNodeWithTag("pickLines").performClick()
         waitFor("Linienauswahl") { composeRule.onAllNodesWithTagExists("linePicker") }
+        composeRule.onNodeWithTag("hideAllLines").performClick()
+        waitFor("alle ausgeblendet") { runBlocking { settings.settings.first().mapLines } == emptySet<String>() }
         composeRule.onNodeWithTag("pickLine:TRAM:18").performClick()
         waitFor("Linie 18 eingeblendet") { runBlocking { settings.settings.first().mapLines } == setOf("TRAM:18") }
         composeRule.onRoot().captureRoboImage("screenshots/25_linienkarte_auswahl.png")
-
-        composeRule.onNodeWithTag("mapMode:TRAM").performScrollTo().performClick()
+        composeRule.onNodeWithTag("mapMode:TRAM").performClick()
         waitFor("alle Stadtbahnen") { runBlocking { settings.settings.first().mapLines } == setOf("TRAM:1", "TRAM:18") }
 
         // Zurück zur Liste

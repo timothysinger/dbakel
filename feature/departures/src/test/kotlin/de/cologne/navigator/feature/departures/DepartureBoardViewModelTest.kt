@@ -44,14 +44,20 @@ class DepartureBoardViewModelTest {
 
     @Test
     fun `aus dem Fahrtverlauf Abfahrten ab der Zeit der Fahrt, Fahrt hervorgehoben, Jetzt wechselt zurueck`() = runTest {
-        departures.departures = listOf(tram, bus)
+        // Fahrt kommt um +40 an; eine andere Abfahrt kurz davor darf nicht erscheinen, eine danach schon
+        val own = departure("4", TransportMode.TRAM, inMinutes = 40)
+        val before = departure("13", TransportMode.TRAM, inMinutes = 38, delay = 1)
+        val after = departure("18", TransportMode.TRAM, inMinutes = 42)
+        departures.departures = listOf(before, own, after)
         val at = NOW + 40.minutes
-        val vm = viewModel(mapOf("timeIso" to at.toString(), "highlightTripId" to tram.tripId))
+        val vm = viewModel(mapOf("timeIso" to at.toString(), "highlightTripId" to own.tripId))
         vm.refresh()
+        assertEquals(listOf(own, after), vm.state.value.departures)
         assertEquals(at, vm.state.value.atTime)
-        assertEquals(tram.tripId, vm.state.value.highlightTripId)
+        assertEquals(own.tripId, vm.state.value.highlightTripId)
         assertEquals(at - 2.minutes, departures.lastTime)
 
+        departures.departures = listOf(tram, bus)
         vm.showNow()
         assertEquals(null, vm.state.value.atTime)
         assertEquals(null, vm.state.value.highlightTripId)

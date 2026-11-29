@@ -1,5 +1,12 @@
 package de.cologne.navigator.feature.lines.overview
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.foundation.selection.triStateToggleable
+import androidx.compose.material3.TriStateCheckbox
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,27 +22,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -69,64 +68,39 @@ internal fun LinesMap(state: LinesUiState, actions: LinesMapActions) {
     val segments = remember(visibleLines) { visibleLines.toSegments() }
     val markers = remember(visibleLines) { visibleLines.toMarkers() }
 
-    Column(Modifier.fillMaxSize()) {
-        QuickSettings(state, actions, onPick = { picking = !picking }, picking = picking)
-        BoxWithConstraints(Modifier.fillMaxSize().testTag("linesMap")) {
-            RouteMap(
-                segments = segments,
-                markers = markers,
-                modifier = Modifier.fillMaxSize(),
-                // Einmal einpassen, sobald die Linien geladen sind; Ein- und Ausblenden lässt den Ausschnitt stehen
-                fitKey = state.allGroups.isNotEmpty(),
-                avoidLines = false,
-            )
-            if (picking) {
-                LinePicker(
-                    state,
-                    onToggle = actions.toggleLine,
-                    onClose = { picking = false },
-                    modifier = Modifier.align(Alignment.BottomCenter).heightIn(max = maxHeight * 0.6f),
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("linesMap")) {
+        RouteMap(
+            segments = segments,
+            markers = markers,
+            modifier = Modifier.fillMaxSize(),
+            // Einmal einpassen, sobald die Linien geladen sind; Ein- und Ausblenden lässt den Ausschnitt stehen
+            fitKey = state.allGroups.isNotEmpty(),
+            avoidLines = false,
+        )
+        // Ein kleiner Knopf statt einer Leiste: die Karte bleibt frei
+        SmallFloatingActionButton(
+            onClick = { picking = !picking },
+            modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).testTag("pickLines"),
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(
+                    "Linien (${state.visibleOnMap.size})",
+                    Modifier.padding(start = 6.dp),
+                    style = MaterialTheme.typography.labelLarge,
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun QuickSettings(state: LinesUiState, actions: LinesMapActions, onPick: () -> Unit, picking: Boolean) {
-    // Normale (nicht faule) Zeile: wenige Knöpfe, alle sofort vorhanden
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        FilterChip(
-            selected = picking,
-            onClick = onPick,
-            label = { Text("Linien wählen") },
-            leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            modifier = Modifier.testTag("pickLines"),
-        )
-        state.allGroups.forEach { group ->
-            FilterChip(
-                selected = state.allVisible(group.mode),
-                onClick = { actions.toggleMode(group.mode) },
-                label = { Text("Alle ${group.mode.pluralLabel}") },
-                leadingIcon = { Icon(group.mode.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("mapMode:${group.mode}"),
+        if (picking) {
+            LinePicker(
+                state,
+                actions,
+                onClose = { picking = false },
+                modifier = Modifier.align(Alignment.BottomCenter).heightIn(max = maxHeight * 0.65f),
             )
         }
-        AssistChip(
-            onClick = actions.showAll,
-            label = { Text("Alle einblenden") },
-            leadingIcon = { Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            modifier = Modifier.testTag("showAllLines"),
-        )
-        AssistChip(
-            onClick = actions.hideAll,
-            label = { Text("Alle ausblenden") },
-            leadingIcon = { Icon(Icons.Default.VisibilityOff, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            modifier = Modifier.testTag("hideAllLines"),
-        )
     }
 }
 
@@ -138,10 +112,13 @@ private val TransportMode.pluralLabel: String
         else -> label
     }
 
-/** Auswahl einzelner Linien: Linienboxen zum Antippen, ausgeblendete blass. */
+/**
+ * Auswahl: oben „Alle“ / „Keine“, je Verkehrsmittel ein Kästchen für alle Linien dieser Art
+ * und die Linienboxen zum einzelnen Ein- und Ausblenden (ausgeblendete blass).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LinePicker(state: LinesUiState, onToggle: (String) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+private fun LinePicker(state: LinesUiState, actions: LinesMapActions, onClose: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth().testTag("linePicker"),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -151,25 +128,49 @@ private fun LinePicker(state: LinesUiState, onToggle: (String) -> Unit, onClose:
         Column {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Linien auf der Karte", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = actions.showAll, modifier = Modifier.testTag("showAllLines")) { Text("Alle") }
+                TextButton(onClick = actions.hideAll, modifier = Modifier.testTag("hideAllLines")) { Text("Keine") }
                 IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = "Auswahl schließen") }
             }
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
                 state.allGroups.forEach { group ->
                     item(key = "pick-header-${group.mode}") {
-                        Text(
-                            group.mode.label,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
-                        )
+                        val ids = group.lines.map { it.id }
+                        val shown = ids.count { it in state.visibleOnMap }
+                        val toggle = when (shown) {
+                            ids.size -> ToggleableState.On
+                            0 -> ToggleableState.Off
+                            else -> ToggleableState.Indeterminate
+                        }
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .triStateToggleable(state = toggle, role = Role.Checkbox) { actions.toggleMode(group.mode) }
+                                .padding(top = 8.dp)
+                                .testTag("mapMode:${group.mode}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TriStateCheckbox(state = toggle, onClick = null)
+                            Icon(group.mode.icon, contentDescription = null, modifier = Modifier.padding(start = 8.dp).size(18.dp))
+                            Text(
+                                "Alle ${group.mode.pluralLabel}",
+                                Modifier.weight(1f).padding(start = 6.dp),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text("$shown/${ids.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     item(key = "pick-${group.mode}") {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(
+                            Modifier.padding(start = 4.dp, top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             group.lines.forEach { line ->
                                 val visible = line.id in state.visibleOnMap
                                 Box(
                                     Modifier
-                                        .clickable(role = Role.Checkbox) { onToggle(line.id) }
+                                        .clickable(role = Role.Checkbox) { actions.toggleLine(line.id) }
                                         .semantics(mergeDescendants = true) {
                                             contentDescription = "${line.line.mode.label} ${line.line.name}"
                                             stateDescription = if (visible) "eingeblendet" else "ausgeblendet"

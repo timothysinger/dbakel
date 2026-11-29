@@ -86,7 +86,14 @@ class DepartureBoardViewModel @Inject constructor(
         if (userInitiated) _state.update { it.copy(isRefreshing = true) }
         viewModelScope.launch {
             // Etwas früher anfragen, damit die Fahrt, von der man kommt, oben mit dabei ist
-            val result = runCatching { departures.departures(stop.id, _state.value.atTime?.minus(EARLIER)) }
+            val at = _state.value.atTime
+            val result = runCatching {
+                departures.departures(stop.id, at?.minus(EARLIER)).let { list ->
+                    // Früher angefragt nur, damit die eigene Fahrt sicher dabei ist; frühere Abfahrten nicht zeigen
+                    if (at == null) list
+                    else list.filter { it.tripId == _state.value.highlightTripId || it.estimatedTime >= at }
+                }
+            }
             _state.update { current ->
                 result.fold(
                     onSuccess = { list ->
