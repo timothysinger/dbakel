@@ -18,6 +18,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -169,7 +170,12 @@ internal fun DepartureBoardContent(
                         item { ModeFilter(state.availableModes, state.selectedModes, onToggleMode) }
                     }
                     items(state.visibleDepartures, key = { it.tripId + it.scheduledTime }) { departure ->
-                        DepartureRow(departure, now, onClick = { onOpenTrip(departure.tripId) })
+                        DepartureRow(
+                            departure,
+                            now,
+                            hasAlert = "${departure.line.mode}:${departure.line.name}" in state.linesWithAlerts,
+                            onClick = { onOpenTrip(departure.tripId) },
+                        )
                         HorizontalDivider(Modifier.padding(start = 96.dp))
                     }
                 }
@@ -200,7 +206,7 @@ private fun ModeFilter(
 }
 
 @Composable
-internal fun DepartureRow(departure: Departure, now: Instant, onClick: () -> Unit = {}) {
+internal fun DepartureRow(departure: Departure, now: Instant, hasAlert: Boolean = false, onClick: () -> Unit = {}) {
     val delay = departure.delayMinutes
     val timeColor = when {
         departure.isCancelled -> DelayColors.Major
@@ -238,8 +244,14 @@ internal fun DepartureRow(departure: Departure, now: Instant, onClick: () -> Uni
                 departure.track?.let { "Gleis $it" },
                 if (!departure.isRealtime) "Planzeit" else null,
             ).joinToString(" · ")
-            if (details.isNotEmpty()) {
-                Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (details.isNotEmpty() || hasAlert) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (hasAlert) {
+                        Icon(Icons.Default.Warning, contentDescription = "Meldung zur Linie", tint = DelayColors.Minor, modifier = Modifier.size(14.dp))
+                        Text(if (details.isEmpty()) " Meldung" else " ", style = MaterialTheme.typography.bodySmall, color = DelayColors.Minor)
+                    }
+                    Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         Column(horizontalAlignment = Alignment.End) {

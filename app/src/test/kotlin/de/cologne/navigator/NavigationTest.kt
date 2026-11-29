@@ -93,7 +93,7 @@ class NavigationTest {
         waitFor { composeRule.onAllNodesWithTagExists("lineList") }
 
         openTab(TopLevelDestination.ALERTS)
-        composeRule.onNodeWithTag("placeholder:Meldungen").assertIsDisplayed()
+        waitFor { composeRule.onAllNodesWithTagExists("alertList") }
     }
 
     @Test
@@ -246,6 +246,26 @@ class NavigationTest {
         waitFor { composeRule.onAllNodesWithTagExists("lineDetail") }
         composeRule.onNodeWithContentDescription("Zurück").performClick()
         waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
+    }
+
+    @Test
+    fun `Meldungen filtern, aufklappen und Linie oeffnen`() {
+        setContent()
+        openTab(TopLevelDestination.ALERTS)
+        waitFor { composeRule.onAllNodesWithTagExists("alert:kvb:18") }
+        composeRule.onRoot().captureRoboImage("screenshots/16_meldungen.png")
+
+        composeRule.onNodeWithTag("alertFilter:BUS").performClick()
+        assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("alert:kvb:18")).fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("alertFilter:ALL").performClick()
+
+        composeRule.onNodeWithTag("alert:kvb:18").performClick()
+        composeRule.onNodeWithText("Zwischen Neumarkt und Appellhofplatz fahren Ersatzbusse.").assertIsDisplayed()
+
+        // Linienbox in der Meldung öffnet die Linie, dort steht die Meldung ebenfalls
+        composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("lineBadge:TRAM:18"))[0].performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("lineDetail") }
+        composeRule.onNodeWithText("Linie 18. Störung zwischen Neumarkt und Appellhofplatz").assertIsDisplayed()
     }
 
     @Test

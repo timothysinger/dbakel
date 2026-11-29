@@ -7,7 +7,9 @@ import dagger.hilt.components.SingletonComponent
 import de.cologne.navigator.core.data.DepartureRepository
 import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.data.FusedLocationProvider
+import de.cologne.navigator.core.data.AlertRepository
 import de.cologne.navigator.core.data.AssetLinesSource
+import de.cologne.navigator.core.data.DefaultAlertRepository
 import de.cologne.navigator.core.data.DefaultLineRepository
 import de.cologne.navigator.core.data.JourneyRepository
 import de.cologne.navigator.core.data.LineRepository
@@ -34,6 +36,7 @@ abstract class DataModule {
     @Binds internal abstract fun journeys(impl: TransitousJourneyRepository): JourneyRepository
     @Binds internal abstract fun savedSearches(impl: RoomSavedSearchRepository): SavedSearchRepository
     @Binds internal abstract fun lines(impl: DefaultLineRepository): LineRepository
+    @Binds internal abstract fun alerts(impl: DefaultAlertRepository): AlertRepository
     @Binds internal abstract fun linesSource(impl: AssetLinesSource): LinesSource
 }
 

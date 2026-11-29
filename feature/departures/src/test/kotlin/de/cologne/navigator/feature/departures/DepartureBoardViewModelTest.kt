@@ -1,6 +1,11 @@
 package de.cologne.navigator.feature.departures
 
 import androidx.lifecycle.SavedStateHandle
+import de.cologne.navigator.core.data.AlertRepository
+import de.cologne.navigator.core.data.AlertsSnapshot
+import de.cologne.navigator.core.model.AlertSource
+import de.cologne.navigator.core.model.Line
+import de.cologne.navigator.core.model.ServiceAlert
 import de.cologne.navigator.core.model.TransportMode
 import de.cologne.navigator.feature.departures.board.DepartureBoardViewModel
 import kotlinx.coroutines.test.runTest
@@ -27,6 +32,11 @@ class DepartureBoardViewModelTest {
         departures,
         favorites,
         clock,
+        object : AlertRepository {
+            val list = listOf(ServiceAlert("a", AlertSource.KVB, listOf(Line("18", TransportMode.TRAM)), "Störung", ""))
+            override suspend fun alerts(forceRefresh: Boolean) = AlertsSnapshot(list, NOW)
+            override suspend fun alertsFor(lineId: String) = list
+        },
     )
 
     private val tram = departure("18", TransportMode.TRAM, inMinutes = 2, delay = 3)
@@ -85,6 +95,11 @@ class DepartureBoardViewModelTest {
         vm.toggleMode(TransportMode.BUS)
         vm.toggleMode(TransportMode.TRAM)
         assertEquals("ohne Auswahl alles", listOf(tram, bus), vm.state.value.visibleDepartures)
+    }
+
+    @Test
+    fun `Linien mit Meldung sind markiert`() = runTest {
+        assertEquals(setOf("TRAM:18"), viewModel().state.value.linesWithAlerts)
     }
 
     @Test

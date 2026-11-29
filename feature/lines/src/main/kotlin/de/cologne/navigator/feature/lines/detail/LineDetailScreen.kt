@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -51,6 +52,7 @@ import de.cologne.navigator.core.map.MapWithSheet
 import de.cologne.navigator.core.model.LineStop
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.TransitLine
+import de.cologne.navigator.core.ui.component.AlertCard
 import de.cologne.navigator.core.ui.component.LineBadge
 import de.cologne.navigator.core.ui.component.TimelineRow
 import de.cologne.navigator.core.ui.component.fallbackColor
@@ -147,6 +149,9 @@ private fun LineDetailBody(
                 canSwitch = line.directions.size > 1,
                 onSwitch = { onSelectDirection((state.directionIndex + 1) % line.directions.size) },
             )
+        }
+        items(state.alerts, key = { "alert-" + it.id }) { alert ->
+            AlertCard(alert, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), showLines = alert.lines.size > 1)
         }
         if (state.geometry is Geometry.Straight) {
             item {

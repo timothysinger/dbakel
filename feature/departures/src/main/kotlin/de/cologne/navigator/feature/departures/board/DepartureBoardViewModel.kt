@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.cologne.navigator.core.data.AlertRepository
 import de.cologne.navigator.core.data.DepartureRepository
 import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.model.Departure
@@ -31,6 +32,8 @@ data class DepartureBoardUiState(
     val lastUpdated: Instant? = null,
     val selectedModes: Set<TransportMode> = emptySet(),
     val isFavorite: Boolean = false,
+    /** Linien mit aktueller Meldung (IDs wie `TRAM:18`). */
+    val linesWithAlerts: Set<String> = emptySet(),
 ) {
     /** Verkehrsmittel, die an dieser Haltestelle vorkommen, für die Filter-Chips. */
     val availableModes: List<TransportMode>
@@ -46,6 +49,7 @@ class DepartureBoardViewModel @Inject constructor(
     private val departures: DepartureRepository,
     private val favorites: FavoriteStopsRepository,
     private val clock: Clock,
+    private val alerts: AlertRepository,
 ) : ViewModel() {
 
     private val stop = savedStateHandle.boardStop()
@@ -58,6 +62,11 @@ class DepartureBoardViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             favorites.observeIsFavorite(stop.id).collect { fav -> _state.update { it.copy(isFavorite = fav) } }
+        }
+        viewModelScope.launch {
+            val ids = runCatching { alerts.alerts().alerts }.getOrDefault(emptyList())
+                .flatMap { a -> a.lines.map { "${it.mode}:${it.name}" } }.toSet()
+            _state.update { it.copy(linesWithAlerts = ids) }
         }
     }
 

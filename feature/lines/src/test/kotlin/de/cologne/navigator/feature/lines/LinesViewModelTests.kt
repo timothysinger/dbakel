@@ -1,7 +1,11 @@
 package de.cologne.navigator.feature.lines
 
 import androidx.lifecycle.SavedStateHandle
+import de.cologne.navigator.core.data.AlertRepository
+import de.cologne.navigator.core.data.AlertsSnapshot
 import de.cologne.navigator.core.data.LineRepository
+import de.cologne.navigator.core.model.AlertSource
+import de.cologne.navigator.core.model.ServiceAlert
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Leg
 import de.cologne.navigator.core.model.LegStop
@@ -71,17 +75,24 @@ private class FakeLineRepository : LineRepository {
     override suspend fun trip(tripId: String) = if (tripId == "trip-1") liveLeg(L18.line) else null
 }
 
+private class FakeAlertRepository : AlertRepository {
+    val alerts = listOf(ServiceAlert("a1", AlertSource.KVB, listOf(Line("18", TransportMode.TRAM)), "Störung Linie 18", "Busse fahren."))
+    override suspend fun alerts(forceRefresh: Boolean) = AlertsSnapshot(alerts, Instant.parse("2026-11-29T08:00:00Z"))
+    override suspend fun alertsFor(lineId: String) = alerts.filter { a -> a.lines.any { "${it.mode}:${it.name}" == lineId } }
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class LinesViewModelTests {
 
     private val repo = FakeLineRepository()
+    private val alertRepo = FakeAlertRepository()
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun tearDown() = Dispatchers.resetMain()
 
     @Test
     fun `Uebersicht gruppiert nach Stadtbahn, S-Bahn, Bus`() = runTest {
-        val vm = LinesViewModel(repo)
+        val vm = LinesViewModel(repo, alertRepo)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         val s = vm.state.value
         assertEquals(listOf(TransportMode.TRAM, TransportMode.SUBURBAN, TransportMode.BUS), s.groups.map { it.mode })
@@ -89,8 +100,17 @@ class LinesViewModelTests {
     }
 
     @Test
+    fun `Uebersicht markiert Linien mit Meldung, Detail zeigt sie`() = runTest {
+        val vm = LinesViewModel(repo, alertRepo)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        assertEquals(setOf("TRAM:18"), vm.state.value.linesWithAlerts)
+        assertEquals(listOf("Störung Linie 18"), detail().state.value.alerts.map { it.title })
+        assertTrue(detail(L1.id).state.value.alerts.isEmpty())
+    }
+
+    @Test
     fun `Suche nach Nummer und nach Halt`() = runTest {
-        val vm = LinesViewModel(repo)
+        val vm = LinesViewModel(repo, alertRepo)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         vm.onQueryChange("s12")
         assertEquals(listOf("S12"), vm.state.value.groups.flatMap { it.lines }.map { it.line.name })
@@ -100,7 +120,7 @@ class LinesViewModelTests {
         assertEquals(listOf("S12"), vm.state.value.groups.flatMap { it.lines }.map { it.line.name })
     }
 
-    private fun detail(id: String = L18.id) = LineDetailViewModel(SavedStateHandle(mapOf("lineId" to id)), repo)
+    private fun detail(id: String = L18.id) = LineDetailViewModel(SavedStateHandle(mapOf("lineId" to id)), repo, alertRepo)
 
     @Test
     fun `Detail ohne aktuelle Fahrt zeigt gerade Verbindungen und Umsteigelinien`() = runTest {

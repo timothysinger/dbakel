@@ -4,6 +4,8 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
+import de.cologne.navigator.core.data.AlertRepository
+import de.cologne.navigator.core.data.AlertsSnapshot
 import de.cologne.navigator.core.data.DepartureRepository
 import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.data.JourneyRepository
@@ -13,7 +15,9 @@ import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.data.di.DataModule
+import de.cologne.navigator.core.model.AlertSource
 import de.cologne.navigator.core.model.Departure
+import de.cologne.navigator.core.model.ServiceAlert
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Journey
 import de.cologne.navigator.core.model.JourneyPage
@@ -193,6 +197,17 @@ object FakeDataModule {
                 isRealtime = true, isCancelled = false,
             )
         }
+    }
+
+    @Provides
+    @Singleton
+    fun alerts(clock: Clock): AlertRepository = object : AlertRepository {
+        val list = listOf(
+            ServiceAlert("kvb:18", AlertSource.KVB, listOf(Line("18", TransportMode.TRAM, 0xFF85D1F5, 0xFF000000)), "Linie 18. Störung zwischen Neumarkt und Appellhofplatz", "Zwischen Neumarkt und Appellhofplatz fahren Ersatzbusse."),
+            ServiceAlert("kvb:136", AlertSource.KVB, listOf(Line("136", TransportMode.BUS)), "Linie 136. Umleitung", "Die Haltestelle Moltkestr. ist verlegt."),
+        )
+        override suspend fun alerts(forceRefresh: Boolean) = AlertsSnapshot(list, clock.now())
+        override suspend fun alertsFor(lineId: String) = list.filter { a -> a.lines.any { "${it.mode}:${it.name}" == lineId } }
     }
 
     @Provides

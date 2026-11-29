@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.cologne.navigator.core.data.AlertRepository
 import de.cologne.navigator.core.data.LineRepository
 import de.cologne.navigator.core.model.Leg
+import de.cologne.navigator.core.model.ServiceAlert
 import de.cologne.navigator.core.model.LineDirection
 import de.cologne.navigator.core.model.LineStop
 import de.cologne.navigator.core.model.Stop
@@ -39,6 +41,8 @@ data class LineDetailUiState(
     val transfers: Map<String, List<TransitLine>> = emptyMap(),
     /** Halt, dessen Abfahrten gerade gesucht werden. */
     val resolvingStop: String? = null,
+    /** Aktuelle Meldungen zu dieser Linie. */
+    val alerts: List<ServiceAlert> = emptyList(),
 ) {
     val direction: LineDirection? get() = line?.directions?.getOrNull(directionIndex)
 }
@@ -52,6 +56,7 @@ sealed interface LineDetailEvent {
 class LineDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: LineRepository,
+    private val alertRepository: AlertRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LineDetailUiState())
@@ -73,6 +78,8 @@ class LineDetailViewModel @Inject constructor(
             val transfers = stopNames.associateWith { name -> repository.linesAt(name).filter { it.id != line.id } }
             _state.update { it.copy(line = line, transfers = transfers) }
             loadGeometry()
+            val alerts = runCatching { alertRepository.alertsFor(line.id) }.getOrDefault(emptyList())
+            _state.update { it.copy(alerts = alerts) }
         }
     }
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -34,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.cologne.navigator.core.model.TransitLine
 import de.cologne.navigator.core.ui.component.LineBadge
 import de.cologne.navigator.core.ui.component.label
+import de.cologne.navigator.core.ui.theme.DelayColors
 
 @Composable
 fun LinesScreen(
@@ -78,14 +80,16 @@ internal fun LinesContent(state: LinesUiState, onQueryChange: (String) -> Unit, 
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
                     )
                 }
-                items(group.lines, key = { it.id }) { line -> LineRow(line) { onOpenLine(line.id) } }
+                items(group.lines, key = { it.id }) { line ->
+                    LineRow(line, hasAlert = line.id in state.linesWithAlerts) { onOpenLine(line.id) }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun LineRow(line: TransitLine, onClick: () -> Unit) {
+private fun LineRow(line: TransitLine, hasAlert: Boolean, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick).testTag("line:${line.id}"),
         leadingContent = { LineBadge(line.line, Modifier.width(80.dp)) },
@@ -96,6 +100,11 @@ private fun LineRow(line: TransitLine, onClick: () -> Unit) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        },
+        trailingContent = if (hasAlert) {
+            { Icon(Icons.Default.Warning, contentDescription = "Aktuelle Meldung", tint = DelayColors.Minor) }
+        } else {
+            null
         },
     )
     HorizontalDivider(Modifier.padding(start = 112.dp))
