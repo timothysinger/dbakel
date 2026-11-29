@@ -34,7 +34,7 @@ internal fun Journey.mapSegments(): List<MapSegment> = legs.map { leg ->
 }
 
 /**
- * Marker in drei Stufen: Start und Ziel groß, Ein- und Ausstiege normal, alle Zwischenhalte dezent.
+ * Ein- und Ausstiege (auch Start und Ziel) als normale Punkte in Linienfarbe, alle Zwischenhalte dezent.
  * Jeder Marker trägt den Namen der Station (erscheint beim Antippen).
  */
 internal fun Journey.mapMarkers(): List<MapMarker> = buildList {
@@ -46,7 +46,5 @@ internal fun Journey.mapMarkers(): List<MapMarker> = buildList {
         add(MapMarker(GeoPoint(leg.from.lat, leg.from.lon), color, name = leg.from.name))
         add(MapMarker(GeoPoint(leg.to.lat, leg.to.lon), color, name = leg.to.name))
     }
-    add(MapMarker(GeoPoint(legs.first().from.lat, legs.first().from.lon), 0xFF2E7D32, emphasized = true, name = legs.first().from.name))
-    add(MapMarker(GeoPoint(legs.last().to.lat, legs.last().to.lon), 0xFFC62828, emphasized = true, name = legs.last().to.name))
 }
 

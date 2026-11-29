@@ -93,7 +93,7 @@ internal fun LineDetailContent(
                 title = {
                     if (line != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            LineBadge(line.line)
+                            LineBadge(line.line, openable = false)
                             Text(line.line.mode.label, Modifier.padding(start = 12.dp))
                         }
                     } else {
@@ -134,7 +134,8 @@ private fun LineDetailBody(
     }
     val markers = remember(direction) {
         direction.stops.mapIndexed { i, s ->
-            MapMarker(s.location, colorArgb, emphasized = i == 0 || i == direction.stops.lastIndex, name = s.name)
+            // Wie in der Verbindungskarte: Anfang und Ende normal, Zwischenhalte dezent
+            MapMarker(s.location, colorArgb, subtle = i in 1 until direction.stops.lastIndex, name = s.name)
         }
     }
 

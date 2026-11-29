@@ -1,6 +1,7 @@
 package de.cologne.navigator.core.ui.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -47,13 +49,26 @@ private val SuburbanSymbolGreen = Color(0xFF008D4F)
  * mit in der Box (dann ohne doppeltes „S“, also [Ⓢ 12]). Busse und Züge ohne Symbol.
  */
 @Composable
-fun LineBadge(line: Line, modifier: Modifier = Modifier) {
+fun LineBadge(
+    line: Line,
+    modifier: Modifier = Modifier,
+    /** `false`, wenn Antippen nicht zur Linie führen soll (z. B. im Titel der Linienseite selbst). */
+    openable: Boolean = true,
+) {
+    val navigator = LocalLineNavigator.current
+    val clickModifier = if (openable && navigator != null && navigator.canOpen(line)) {
+        Modifier
+            .clickable(onClickLabel = "Linie ${line.name} öffnen") { navigator.open(line) }
+            .testTag("lineBadge:${line.overviewId}")
+    } else {
+        Modifier
+    }
     val symbol: (@Composable () -> Unit)? = when (line.mode) {
         TransportMode.TRAM -> { { ModeSymbol("U", SubwaySymbolBlue, RoundedCornerShape(3.dp)) } }
         TransportMode.SUBURBAN -> { { ModeSymbol("S", SuburbanSymbolGreen, CircleShape) } }
         else -> null
     }
-    Box(modifier.semantics(mergeDescendants = true) { contentDescription = "${line.mode.label} ${line.name}" }) {
+    Box(modifier.then(clickModifier).semantics(mergeDescendants = true) { contentDescription = "${line.mode.label} ${line.name}" }) {
         LineBadge(
             name = line.displayNumber,
             color = line.color?.let { Color(it) } ?: line.mode.fallbackColor(),

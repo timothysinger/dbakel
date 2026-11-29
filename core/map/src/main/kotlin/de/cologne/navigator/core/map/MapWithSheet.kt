@@ -152,7 +152,7 @@ fun MapWithSheet(
     }
 }
 
-/** Kompakter Griff: Strich 32 × 4 dp mit wenig Abstand. Antippen wechselt zwischen Ausgangsstellung und oben. */
+/** Griff: Strich 40 × 5 dp mit mäßigem Abstand. Antippen wechselt zwischen Ausgangsstellung und oben. */
 @Composable
 private fun DragHandle(onClick: () -> Unit) {
     Box(
@@ -160,13 +160,13 @@ private fun DragHandle(onClick: () -> Unit) {
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .semantics { contentDescription = "Liste verschieben" }
-            .padding(top = 8.dp, bottom = 6.dp),
+            .padding(top = 12.dp, bottom = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
-                .size(width = 32.dp, height = 4.dp)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)),
+                .size(width = 40.dp, height = 5.dp)
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.5.dp)),
         )
     }
 }

@@ -4,10 +4,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.RectF
 import android.view.MotionEvent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -23,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.Layout
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -197,15 +200,19 @@ private fun MapLibreMap.markerNameAt(latLng: LatLng, tolerancePx: Float): Pair<S
     return feature.getStringProperty("name") to LatLng(point.latitude(), point.longitude())
 }
 
-/** Kleines Etikett mit dem Stationsnamen, zentriert über dem Punkt. */
+/** Kleines Etikett mit dem Stationsnamen über dem Punkt, mit Pfeil nach unten auf die Station. */
 @Composable
 private fun MarkerLabelBubble(label: MarkerLabel) {
-    val gap = with(LocalDensity.current) { 14.dp.roundToPx() }
+    val density = LocalDensity.current
+    val gap = with(density) { 6.dp.roundToPx() }
+    val arrowW = with(density) { 12.dp.toPx() }
+    val arrowH = with(density) { 6.dp.toPx() }
+    val bubbleColor = MaterialTheme.colorScheme.inverseSurface
     Layout(
         content = {
             Surface(
                 shape = RoundedCornerShape(8.dp),
-                color = MaterialTheme.colorScheme.inverseSurface,
+                color = bubbleColor,
                 contentColor = MaterialTheme.colorScheme.inverseOnSurface,
                 shadowElevation = 4.dp,
             ) {
@@ -215,13 +222,28 @@ private fun MarkerLabelBubble(label: MarkerLabel) {
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 )
             }
+            Canvas(Modifier.size(12.dp, 6.dp)) {
+                val path = Path().apply {
+                    moveTo(0f, 0f)
+                    lineTo(arrowW, 0f)
+                    lineTo(arrowW / 2f, arrowH)
+                    close()
+                }
+                drawPath(path, bubbleColor)
+            }
         },
     ) { measurables, constraints ->
-        val placeable = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val bubble = measurables[0].measure(loose)
+        val arrow = measurables[1].measure(loose)
         layout(constraints.maxWidth, constraints.maxHeight) {
-            val x = (label.x - placeable.width / 2f).toInt().coerceIn(0, (constraints.maxWidth - placeable.width).coerceAtLeast(0))
-            val y = (label.y - placeable.height - gap).toInt().coerceAtLeast(0)
-            placeable.place(x, y)
+            val arrowY = (label.y - arrow.height - gap).toInt()
+            val arrowX = (label.x - arrow.width / 2f).toInt()
+            val x = (label.x - bubble.width / 2f).toInt().coerceIn(0, (constraints.maxWidth - bubble.width).coerceAtLeast(0))
+            // Pfeil überlappt den Rand der Blase um 1 px, damit keine Lücke entsteht
+            val y = (arrowY - bubble.height + 1).coerceAtLeast(0)
+            bubble.place(x, y)
+            arrow.place(arrowX, arrowY)
         }
     }
 }

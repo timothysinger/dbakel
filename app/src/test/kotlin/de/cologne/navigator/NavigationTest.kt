@@ -22,6 +22,7 @@ import de.cologne.navigator.core.model.Route
 import de.cologne.navigator.core.model.toPlace
 import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -208,6 +209,43 @@ class NavigationTest {
         // Von dort zur Linie
         composeRule.onNodeWithContentDescription("Linie ansehen").performClick()
         waitFor { composeRule.onAllNodesWithTagExists("lineDetail") }
+    }
+
+    @Test
+    fun `Linienbox oeffnet die Linie, Zurueck fuehrt zur Seite davor`() {
+        setContent()
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onNodeWithTag("stopSearchField").performTextInput("Neumarkt")
+        waitFor { composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt") }
+        composeRule.onNodeWithTag("stop:Köln Neumarkt").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+
+        composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("lineBadge:TRAM:18"))[0].performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("lineDetail") }
+        composeRule.onNodeWithText("nach Klettenbergpark").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+
+        // Linie 7 gibt es in der Linienübersicht des Tests nicht: Box ist nicht antippbar
+        assertTrue(composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("lineBadge:TRAM:7")).fetchSemanticsNodes().isEmpty())
+
+        // Auch aus einer Verbindung heraus
+        openTab(TopLevelDestination.JOURNEY)
+        composeRule.onNodeWithTag("fromField").performClick()
+        composeRule.onNodeWithTag("placeSearchField").performTextInput("Neumarkt")
+        waitFor { composeRule.onAllNodesWithTagExists("place:Köln Neumarkt") }
+        composeRule.onNodeWithTag("place:Köln Neumarkt").performClick()
+        composeRule.onNodeWithTag("toField").performClick()
+        composeRule.onNodeWithTag("placeSearchField").performTextInput("Ehrenfeld")
+        waitFor { composeRule.onAllNodesWithTagExists("place:Köln Ehrenfeld Bf") }
+        composeRule.onNodeWithTag("place:Köln Ehrenfeld Bf").performClick()
+        composeRule.onNodeWithTag("searchButton").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
+        composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("lineBadge:TRAM:18"))[0].performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("lineDetail") }
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
     }
 
     @Test

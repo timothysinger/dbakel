@@ -7,7 +7,14 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.cologne.navigator.core.ui.component.LineNavigator
+import de.cologne.navigator.core.ui.component.LocalLineNavigator
+import de.cologne.navigator.core.ui.component.overviewId
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavDestination
@@ -38,7 +45,25 @@ import de.cologne.navigator.feature.settings.SettingsRoute
 import de.cologne.navigator.feature.settings.settingsScreen
 
 @Composable
-fun CologneNavigatorAppUi(navController: NavHostController = rememberNavController()) {
+fun CologneNavigatorAppUi(
+    navController: NavHostController = rememberNavController(),
+    knownLines: KnownLinesViewModel = hiltViewModel(),
+) {
+    val lineIds by knownLines.ids.collectAsStateWithLifecycle()
+    // Jede Linienbox öffnet die Seite ihrer Linie; „Zurück“ führt auf die Seite davor
+    val lineNavigator = remember(lineIds, navController) {
+        LineNavigator(
+            canOpen = { it.overviewId in lineIds },
+            open = { navController.navigate(LineDetailRoute(it.overviewId)) },
+        )
+    }
+    CompositionLocalProvider(LocalLineNavigator provides lineNavigator) {
+        AppScaffold(navController)
+    }
+}
+
+@Composable
+private fun AppScaffold(navController: NavHostController) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val showBottomBar = currentDestination?.hasRoute(SettingsRoute::class) != true

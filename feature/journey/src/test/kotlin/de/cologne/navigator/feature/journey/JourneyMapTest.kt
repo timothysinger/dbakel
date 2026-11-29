@@ -10,7 +10,7 @@ import org.junit.Test
 
 class JourneyMapTest {
     @Test
-    fun `alle Halte auf der Karte, Zwischenhalte dezent, alle mit Namen`() {
+    fun `alle Halte auf der Karte, Zwischenhalte dezent, ohne Start- und Zielmarkierung`() {
         val base = journey("a", 0).legs.single() as Leg.Transit
         val stop = { n: String -> LegStop(n, null, 50.9, 6.9, base.start, base.start, null) }
         val leg = base.copy(from = stop("Neumarkt"), to = stop("Ehrenfeld"), intermediateStops = listOf(stop("Rudolfplatz"), stop("Friesenplatz")))
@@ -18,7 +18,8 @@ class JourneyMapTest {
 
         val subtle = markers.filter { it.subtle }.map { it.name }
         assertEquals(listOf("Rudolfplatz", "Friesenplatz"), subtle)
-        assertEquals(setOf("Neumarkt", "Ehrenfeld"), markers.filter { it.emphasized }.map { it.name }.toSet())
+        assertEquals(listOf("Neumarkt", "Ehrenfeld"), markers.filter { !it.subtle }.map { it.name })
+        assertTrue("keine eigene Start-/Zielmarkierung", markers.none { it.emphasized })
         assertTrue(markers.all { it.name != null })
     }
 }
