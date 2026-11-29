@@ -87,11 +87,10 @@ private val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCAT
 @Composable
 fun JourneySearchScreen(
     onSearch: (JourneyQuery) -> Unit,
-    /** Vom Startscreen („Wohin?“): gleich die Zielauswahl öffnen. */
-    openDestinationPicker: Boolean = false,
+    /** Schnellsuche vom Startscreen: Ziel übernehmen, ab aktuellem Standort sofort suchen. */
+    quickDestination: Place? = null,
     viewModel: JourneySearchViewModel = hiltViewModel(),
 ) {
-    LaunchedEffect(Unit) { if (openDestinationPicker) viewModel.openPicker(PlaceField.TO) }
     val form by viewModel.form.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
@@ -109,6 +108,18 @@ fun JourneySearchScreen(
     val routePermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         pendingRoute?.let { route -> scope.launch { viewModel.queryFor(route)?.let(onSearch) } }
         pendingRoute = null
+    }
+
+    // Schnellsuche vom Startscreen; ohne Standortfreigabe erst fragen
+    val quickPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        quickDestination?.let { place -> scope.launch { viewModel.quickSearch(place)?.let(onSearch) } }
+    }
+    LaunchedEffect(Unit) {
+        val place = quickDestination ?: return@LaunchedEffect
+        // Ziel sofort zeigen, auch während noch nach der Standortfreigabe gefragt wird
+        viewModel.setDestination(place)
+        if (viewModel.hasLocationPermission()) viewModel.quickSearch(place)?.let(onSearch)
+        else quickPermissionLauncher.launch(LOCATION_PERMISSIONS)
     }
 
     fun runRoute(route: Route) {

@@ -2,9 +2,11 @@ package de.cologne.navigator.feature.journey
 
 import androidx.compose.runtime.remember
 import androidx.lifecycle.SavedStateHandle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import de.cologne.navigator.core.model.JourneyQuery
+import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.feature.journey.detail.JourneyDetailScreen
 import de.cologne.navigator.feature.journey.results.JourneyResultsScreen
 import de.cologne.navigator.feature.journey.search.JourneySearchScreen
@@ -32,16 +34,24 @@ internal fun SavedStateHandle.journeyQuery(): JourneyQuery =
 
 internal fun SavedStateHandle.journeyId(): String = checkNotNull(get<String>("journeyId"))
 
+/** Schlüssel im `savedStateHandle` des Eintrags [JourneyRoute] für die Schnellsuche vom Startscreen. */
+private const val QUICK_DESTINATION = "quickDestination"
+
 /**
- * Schlüssel im `savedStateHandle` des Eintrags [JourneyRoute]: `true` öffnet beim Anzeigen sofort die Zielauswahl
- * (Feld „Wohin?“ auf dem Startscreen).
+ * Schnellsuche vom Startscreen („Wohin?“): Der Tab „Route“ übernimmt [destination] als Ziel, setzt den aktuellen
+ * Standort als Start und sucht sofort. Auf dem gerade geöffneten Eintrag [JourneyRoute] aufrufen.
  */
-const val OPEN_DESTINATION_PICKER = "openDestinationPicker"
+fun NavBackStackEntry.setQuickDestination(destination: Place) {
+    savedStateHandle[QUICK_DESTINATION] = RouteJson.encodeToString(Place.serializer(), destination)
+}
 
 fun NavGraphBuilder.journeyScreen(onSearch: (JourneyQuery) -> Unit) {
     composable<JourneyRoute> { entry ->
-        val pickDestination = remember { entry.savedStateHandle.remove<Boolean>(OPEN_DESTINATION_PICKER) == true }
-        JourneySearchScreen(onSearch = onSearch, openDestinationPicker = pickDestination)
+        val quickDestination = remember {
+            entry.savedStateHandle.remove<String>(QUICK_DESTINATION)
+                ?.let { runCatching { RouteJson.decodeFromString(Place.serializer(), it) }.getOrNull() }
+        }
+        JourneySearchScreen(onSearch = onSearch, quickDestination = quickDestination)
     }
 }
 

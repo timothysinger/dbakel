@@ -58,17 +58,10 @@ internal fun JourneyCard(journey: Journey, onClick: () -> Unit, modifier: Modifi
     Card(onClick = onClick, modifier = modifier.fillMaxWidth().semantics { contentDescription = description }.testTag("journeyCard")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (first != null) {
-                    TimeWithDelay(first.scheduledStart, first.start, first.isRealtime, cancelled = journey.isCancelled)
-                } else {
-                    Text(journey.departure.toClock(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
-                }
+                // Mit Fußweg zur ersten bzw. von der letzten Haltestelle: Beginn und Ende der ganzen Verbindung
+                TimeWithDelay(journey.scheduledDeparture, journey.departure, first?.isRealtime == true, cancelled = journey.isCancelled)
                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.padding(horizontal = 8.dp).size(16.dp))
-                if (last != null) {
-                    TimeWithDelay(last.scheduledEnd, last.end, last.isRealtime)
-                } else {
-                    Text(journey.arrival.toClock(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
-                }
+                TimeWithDelay(journey.scheduledArrival, journey.arrival, last?.isRealtime == true)
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
                     Text(formatDuration(journey.duration), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)

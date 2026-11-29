@@ -1,6 +1,7 @@
 package de.cologne.navigator
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -372,15 +373,21 @@ class NavigationTest {
     }
 
     @Test
-    fun `Wohin auf dem Startscreen oeffnet die Zielauswahl`() {
+    fun `Wohin auf dem Startscreen waehlt nur das Ziel, die Suche oeffnet den Tab Route`() {
         setContent()
         composeRule.onNodeWithTag("homeIntro").assertIsDisplayed()
-        composeRule.onNodeWithTag("whereTo").performClick()
-        waitFor { composeRule.onAllNodesWithTagExists("placeSearchField") }
-        composeRule.onNodeWithTag("placeSearchField").performTextInput("Ehrenfeld")
-        waitFor { composeRule.onAllNodesWithTagExists("place:Köln Ehrenfeld Bf") }
-        composeRule.onNodeWithTag("place:Köln Ehrenfeld Bf").performClick()
-        composeRule.onNodeWithTag("journeyForm").assertIsDisplayed()
+        composeRule.onNodeWithTag("quickSearchButton").assertIsNotEnabled()
+        composeRule.onNodeWithTag("whereTo").performTextInput("Ehrenfeld")
+        waitFor("Vorschlag auf dem Startscreen") { composeRule.onAllNodesWithTagExists("quickPlace:Köln Ehrenfeld Bf") }
+        // Keine Standort- oder Nähe-Vorschläge in der Schnellsuche
+        assertTrue(!composeRule.onAllNodesWithTagExists("currentLocation"))
+        composeRule.onRoot().captureRoboImage("screenshots/23_start_schnellsuche.png")
+        composeRule.onNodeWithTag("quickPlace:Köln Ehrenfeld Bf").performClick()
+        composeRule.onNodeWithTag("home").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("quickSearchButton").performClick()
+        // Ohne Standort im Test bleibt der Tab Route mit gewähltem Ziel und Hinweis stehen
+        waitFor("Tab Route mit Ziel") { composeRule.onAllNodesWithTagExists("journeyForm") }
         composeRule.onNodeWithText("Köln Ehrenfeld Bf").assertIsDisplayed()
     }
 

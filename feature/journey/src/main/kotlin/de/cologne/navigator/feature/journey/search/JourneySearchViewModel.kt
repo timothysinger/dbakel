@@ -237,6 +237,23 @@ class JourneySearchViewModel @Inject constructor(
         return route.copy(from = route.from.resolved(), to = route.to.resolved()).toQuery()
     }
 
+    /** Ziel setzen, z. B. aus der Schnellsuche vom Startscreen. */
+    fun setDestination(place: Place) = _form.update { it.copy(to = place, picker = null) }
+
+    /**
+     * Schnellsuche vom Startscreen: [destination] als Ziel, aktueller Standort als Start, Abfahrt jetzt.
+     * Liefert die Suche, sobald der Standort bekannt ist; sonst `null` und das Formular zeigt den Hinweis.
+     */
+    suspend fun quickSearch(destination: Place): JourneyQuery? {
+        _form.update { it.copy(to = destination, time = TimeChoice.Now, picker = null, locating = true, locationError = false) }
+        val point = if (location.hasPermission()) location.currentLocation() else null
+        _form.update {
+            if (point == null) it.copy(locating = false, locationError = true)
+            else it.copy(from = Place.currentLocation(point), locating = false)
+        }
+        return if (point == null) null else buildQuery()
+    }
+
     /** Übernimmt eine Verbindung ins Formular, z. B. zum Anpassen von Zeit oder Optionen. */
     fun fillFrom(route: Route) = _form.update { it.copy(from = route.from, to = route.to, options = route.options) }
 

@@ -36,6 +36,28 @@ class JourneySearchViewModelTest {
     private fun viewModel() = JourneySearchViewModel(places, location, stops, saved, FakeFavoriteStopsRepository())
 
     @Test
+    fun `Schnellsuche vom Startscreen sucht ab dem aktuellen Standort`() = runTest(main.dispatcher) {
+        location.location = GeoPoint(50.93, 6.95)
+        val vm = viewModel()
+        val query = vm.quickSearch(EHRENFELD)!!
+        assertEquals(EHRENFELD, query.to)
+        assertEquals(Place.Kind.CURRENT_LOCATION, query.from.kind)
+        assertEquals(50.93, query.from.lat, 0.0001)
+        assertNull(query.time)
+        assertEquals(EHRENFELD, vm.form.value.to)
+    }
+
+    @Test
+    fun `Schnellsuche ohne Standort behaelt das Ziel und zeigt den Hinweis`() = runTest(main.dispatcher) {
+        location.permission = false
+        val vm = viewModel()
+        assertNull(vm.quickSearch(EHRENFELD))
+        assertEquals(EHRENFELD, vm.form.value.to)
+        assertNull(vm.form.value.from)
+        assertTrue(vm.form.value.locationError)
+    }
+
+    @Test
     fun `Ortsauswahl zeigt Haltestellen in der Naehe, naechste zuerst`() = runTest(main.dispatcher) {
         location.location = GeoPoint(50.93577, 6.947732) // am Neumarkt
         val vm = viewModel()

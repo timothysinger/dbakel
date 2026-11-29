@@ -8,6 +8,7 @@ import de.cologne.navigator.core.data.DepartureRepository
 import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.data.JourneyRepository
 import de.cologne.navigator.core.data.LocationProvider
+import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.model.Departure
@@ -15,6 +16,7 @@ import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Journey
 import de.cologne.navigator.core.model.JourneyQuery
 import de.cologne.navigator.core.model.Line
+import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Route
 import de.cologne.navigator.core.model.SavedSearch
 import de.cologne.navigator.core.model.ServiceAlert
@@ -24,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -72,7 +75,23 @@ sealed interface NearbySection {
     data class Loaded(val stops: List<StopCard>) : NearbySection
 }
 
+/** Vorschläge der Schnellsuche „Wohin?“. */
+sealed interface QuickSuggestions {
+    data object Idle : QuickSuggestions
+    data object Loading : QuickSuggestions
+    data class Results(val places: List<Place>) : QuickSuggestions
+    data object Error : QuickSuggestions
+}
+
+/** Schnellsuche auf dem Startscreen: nur das Ziel; Start ist später der aktuelle Standort. */
+data class QuickSearchState(
+    val query: String = "",
+    val suggestions: QuickSuggestions = QuickSuggestions.Idle,
+    val destination: Place? = null,
+)
+
 data class HomeUiState(
+    val quickSearch: QuickSearchState = QuickSearchState(),
     val savedSearches: List<SavedSearchCard> = emptyList(),
     val favorites: List<StopCard> = emptyList(),
     val nearby: NearbySection = NearbySection.NoPermission,
@@ -102,6 +121,7 @@ class HomeViewModel @Inject constructor(
     private val alerts: AlertRepository,
     private val location: LocationProvider,
     private val clock: Clock,
+    private val places: PlaceRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -181,6 +201,38 @@ class HomeViewModel @Inject constructor(
             ?.flatMap { alertIds[it.line.id].orEmpty() }
             ?.distinctBy { it.id }
             .orEmpty()
+
+    // --- Schnellsuche „Wohin?“ ---
+
+    private var quickJob: Job? = null
+
+    /** Texteingabe im Feld „Wohin?“; ändert der Nutzer den Text, gilt das gewählte Ziel nicht mehr. */
+    fun onQuickQueryChange(text: String) {
+        quickJob?.cancel()
+        val trimmed = text.trim()
+        val idle = trimmed.length < MIN_QUERY_LENGTH
+        _state.update { it.copy(quickSearch = QuickSearchState(query = text, suggestions = if (idle) QuickSuggestions.Idle else QuickSuggestions.Loading)) }
+        if (idle) return
+        quickJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MS)
+            val result = runCatching { places.search(trimmed) }
+                .fold({ QuickSuggestions.Results(it) }, { QuickSuggestions.Error })
+            _state.update { it.copy(quickSearch = it.quickSearch.copy(suggestions = result)) }
+        }
+    }
+
+    /** Nach „Erneut versuchen“. */
+    fun retryQuickSearch() = onQuickQueryChange(_state.value.quickSearch.query)
+
+    fun selectQuickDestination(place: Place) {
+        quickJob?.cancel()
+        _state.update { it.copy(quickSearch = QuickSearchState(query = place.name, destination = place)) }
+    }
+
+    fun clearQuickSearch() {
+        quickJob?.cancel()
+        _state.update { it.copy(quickSearch = QuickSearchState()) }
+    }
 
     // --- Gespeicherte Suchen ---
 
@@ -297,6 +349,8 @@ class HomeViewModel @Inject constructor(
     }
 
     internal companion object {
+        const val SEARCH_DEBOUNCE_MS = 300L
+        const val MIN_QUERY_LENGTH = 2
         const val FAVORITE_DEPARTURES = 3
         const val NEARBY_DEPARTURES = 2
         const val MAX_NEARBY = 3

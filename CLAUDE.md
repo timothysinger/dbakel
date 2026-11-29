@@ -40,7 +40,11 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - **Fehler und Leerzustände** über `ErrorMessage`/`StatusMessage` aus `core:ui`; `LocalIsOnline` (aus dem
   `NetworkMonitor`) entscheidet zwischen „Keine Internetverbindung“ und „… nicht erreichbar“.
 - **Farben für Verspätungen** (`DelayColors`) hängen vom Design ab und sind daher nur in Composables lesbar.
-- **„Wohin?“** auf dem Startscreen setzt `OPEN_DESTINATION_PICKER` im `savedStateHandle` des Eintrags `JourneyRoute`.
+- **„Wohin?“** auf dem Startscreen ist eine Schnellsuche nur fürs Ziel (Vorschläge, kein Standort/keine Nähe).
+  „Verbindung suchen“ öffnet den Tab „Route“ und übergibt das Ziel per `setQuickDestination` (savedStateHandle
+  von `JourneyRoute`); dort Start = aktueller Standort und sofortige Suche.
+- **Zeiten einer Verbindung** (Karte, Startscreen): `Journey.departure/arrival` inklusive Fußwege, Planzeit über
+  `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.
 - **Feature-Module** hängen nicht voneinander ab. Gemeinsames gehört nach `core:*`; Navigation zwischen
   Features verdrahtet `app` (`CologneNavigatorAppUi`). Linienboxen öffnen die Linie über `LocalLineNavigator`.
 

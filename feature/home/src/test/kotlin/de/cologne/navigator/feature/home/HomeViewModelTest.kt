@@ -6,6 +6,7 @@ import de.cologne.navigator.core.data.DepartureRepository
 import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.data.JourneyRepository
 import de.cologne.navigator.core.data.LocationProvider
+import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.model.AlertSource
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.Clock
@@ -130,8 +132,51 @@ class HomeViewModelTest {
         override suspend fun currentLocation() = if (permission) here else null
     }
     private val clock = object : Clock { override fun now() = NOW }
+    private var placesFail = false
+    private val placeQueries = mutableListOf<String>()
+    private val places = object : PlaceRepository {
+        override suspend fun search(query: String): List<Place> {
+            placeQueries += query
+            if (placesFail) error("offline")
+            return listOf(EHRENFELD)
+        }
+    }
 
-    private fun viewModel() = HomeViewModel(savedRepo, favoritesRepo, departures, stops, journeys, alerts, location, clock)
+    private fun viewModel() = HomeViewModel(savedRepo, favoritesRepo, departures, stops, journeys, alerts, location, clock, places)
+
+    @Test
+    fun `Schnellsuche schlaegt Ziele vor, ohne Standort abzufragen`() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        vm.onQuickQueryChange("E")
+        assertEquals(QuickSuggestions.Idle, vm.state.value.quickSearch.suggestions)
+        vm.onQuickQueryChange("Ehrenf")
+        advanceTimeBy(400)
+        assertEquals(QuickSuggestions.Results(listOf(EHRENFELD)), vm.state.value.quickSearch.suggestions)
+        assertEquals(listOf("Ehrenf"), placeQueries)
+
+        vm.selectQuickDestination(EHRENFELD)
+        assertEquals(EHRENFELD, vm.state.value.quickSearch.destination)
+        assertEquals("Köln Ehrenfeld Bf", vm.state.value.quickSearch.query)
+
+        // Weitertippen hebt die Auswahl auf
+        vm.onQuickQueryChange("Köln Ehrenfeld")
+        assertNull(vm.state.value.quickSearch.destination)
+        vm.clearQuickSearch()
+        assertEquals(QuickSearchState(), vm.state.value.quickSearch)
+    }
+
+    @Test
+    fun `Schnellsuche bei Fehler erneut versuchen`() = runTest(main.dispatcher) {
+        placesFail = true
+        val vm = viewModel()
+        vm.onQuickQueryChange("Ehrenfeld")
+        advanceTimeBy(400)
+        assertEquals(QuickSuggestions.Error, vm.state.value.quickSearch.suggestions)
+        placesFail = false
+        vm.retryQuickSearch()
+        advanceTimeBy(400)
+        assertTrue(vm.state.value.quickSearch.suggestions is QuickSuggestions.Results)
+    }
 
     @Test
     fun `gespeicherte Suche zeigt die naechste nicht ausfallende Verbindung`() = runTest(main.dispatcher) {

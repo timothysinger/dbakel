@@ -1,5 +1,17 @@
 package de.cologne.navigator.feature.home
 
+import de.cologne.navigator.core.ui.component.StatusMessage
+import de.cologne.navigator.core.ui.component.ErrorMessage
+import de.cologne.navigator.core.model.Place
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.DirectionsTransit
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import android.Manifest
@@ -90,7 +102,7 @@ private val CLOCK_TICK = 15.seconds
 @Composable
 fun HomeScreen(
     onOpenSettings: () -> Unit,
-    onWhereTo: () -> Unit,
+    onQuickSearch: (Place) -> Unit,
     onRunSearch: (JourneyQuery) -> Unit,
     onOpenStop: (Stop) -> Unit,
     onOpenAlerts: () -> Unit,
@@ -132,7 +144,18 @@ fun HomeScreen(
         state = state,
         now = now,
         onOpenSettings = onOpenSettings,
-        onWhereTo = onWhereTo,
+        quickSearch = QuickSearchActions(
+            onQueryChange = viewModel::onQuickQueryChange,
+            onSelect = viewModel::selectQuickDestination,
+            onClear = viewModel::clearQuickSearch,
+            onRetry = viewModel::retryQuickSearch,
+            onSearch = {
+                state.quickSearch.destination?.let { destination ->
+                    onQuickSearch(destination)
+                    viewModel.clearQuickSearch()
+                }
+            },
+        ),
         onRefresh = { viewModel.refresh(userInitiated = true) },
         onRunRoute = { route ->
             if (route.needsLocation && !viewModel.hasLocationPermission()) {
@@ -155,7 +178,7 @@ internal fun HomeContent(
     state: HomeUiState,
     now: Instant,
     onOpenSettings: () -> Unit,
-    onWhereTo: () -> Unit,
+    quickSearch: QuickSearchActions,
     onRefresh: () -> Unit,
     onRunRoute: (Route) -> Unit,
     onOpenStop: (Stop) -> Unit,
@@ -185,7 +208,7 @@ internal fun HomeContent(
                 Modifier.fillMaxSize().testTag("home"),
                 contentPadding = PaddingValues(bottom = 16.dp),
             ) {
-                item { WhereToField(onWhereTo) }
+                quickSearchSection(state.quickSearch, quickSearch)
                 if (state.locating) item { StatusLine("Standort wird ermittelt …", progress = true) }
                 if (state.locationError) item { StatusLine("Standort nicht verfügbar. Ist die Standortfreigabe aktiv?", error = true) }
                 items(state.alertHints, key = { "hint-" + it.first.id }) { (alert, searchName) ->
@@ -200,24 +223,80 @@ internal fun HomeContent(
     }
 }
 
-@Composable
-private fun WhereToField(onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp)
-            .heightIn(min = 56.dp)
-            .testTag("whereTo")
-            .semantics { contentDescription = "Wohin? Verbindung suchen" },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+internal class QuickSearchActions(
+    val onQueryChange: (String) -> Unit = {},
+    val onSelect: (Place) -> Unit = {},
+    val onClear: () -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onSearch: () -> Unit = {},
+)
+
+/**
+ * Schnellsuche „Wohin?“: nur das Ziel wählen, mit Vorschlägen beim Tippen. „Verbindung suchen“ öffnet den
+ * Tab „Route“ mit dem aktuellen Standort als Start.
+ */
+private fun LazyListScope.quickSearchSection(state: QuickSearchState, actions: QuickSearchActions) {
+    item {
+        OutlinedTextField(
+            value = state.query,
+            onValueChange = actions.onQueryChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                .testTag("whereTo"),
+            placeholder = { Text("Wohin? Haltestelle, Adresse oder Ort") },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+                if (state.query.isNotEmpty()) {
+                    IconButton(onClick = actions.onClear) { Icon(Icons.Default.Clear, contentDescription = "Ziel löschen") }
+                }
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        )
+    }
+    if (state.destination == null) {
+        when (val s = state.suggestions) {
+            QuickSuggestions.Idle -> Unit
+            QuickSuggestions.Loading -> item {
+                Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(24.dp))
+                }
+            }
+            QuickSuggestions.Error -> item { ErrorMessage("Die Ortssuche hat nicht geantwortet.", onRetry = actions.onRetry) }
+            is QuickSuggestions.Results -> {
+                if (s.places.isEmpty()) {
+                    item { StatusMessage("Nichts gefunden", detail = "Haltestelle, Adresse oder Ort anders schreiben.") }
+                }
+                items(s.places.take(MAX_SUGGESTIONS), key = { "quick-${it.kind}-${it.apiValue}-${it.name}" }) { place ->
+                    ListItem(
+                        modifier = Modifier.clickable { actions.onSelect(place) }.testTag("quickPlace:${place.name}"),
+                        leadingContent = {
+                            Icon(
+                                if (place.kind == Place.Kind.STOP) Icons.Default.DirectionsTransit else Icons.Default.LocationOn,
+                                contentDescription = null,
+                            )
+                        },
+                        headlineContent = { Text(place.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingContent = place.area?.let { area -> { Text(area, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                    )
+                }
+            }
+        }
+    }
+    item {
+        Button(
+            onClick = actions.onSearch,
+            enabled = state.destination != null,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("quickSearchButton"),
+        ) {
             Icon(Icons.Default.Search, contentDescription = null)
-            Text("Wohin?", Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Verbindung suchen", Modifier.padding(start = 8.dp))
         }
     }
 }
+
+private const val MAX_SUGGESTIONS = 6
 
 @Composable
 private fun StatusLine(text: String, progress: Boolean = false, error: Boolean = false) {
@@ -348,11 +427,8 @@ private fun NextConnection(journey: Journey, now: Instant) {
                 color = delayColor(journey.firstDepartureDelay),
             )
             Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (first != null) {
-                TimeWithDelay(first.scheduledStart, first.start, first.isRealtime, style = MaterialTheme.typography.bodyMedium)
-            } else {
-                Text(journey.departure.toClock(), style = MaterialTheme.typography.bodyMedium)
-            }
+            // Mit Fußweg zur ersten Haltestelle: Zeit, zu der man losgehen muss
+            TimeWithDelay(journey.scheduledDeparture, journey.departure, first?.isRealtime == true, style = MaterialTheme.typography.bodyMedium)
             Text("→ ${journey.arrival.toClock()}", style = MaterialTheme.typography.bodyMedium)
             Text("· ${formatDuration(journey.duration)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
