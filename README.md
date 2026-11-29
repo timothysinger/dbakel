@@ -66,6 +66,7 @@ Sie wird aus den Fahrplandaten von gtfs.de erzeugt; die Linienfarben kommen von 
 ```bash
 pip install duckdb
 python3 tools/gtfs-import/import_lines.py
+python3 tools/gtfs-import/fetch_shapes.py   # Streckenverläufe von Transitous (einige Minuten)
 ```
 
 Ohne `--gtfs-dir` lädt das Skript die Fahrplandaten (~350 MB) selbst herunter.

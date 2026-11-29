@@ -191,19 +191,26 @@ private fun LinePicker(state: LinesUiState, actions: LinesMapActions, onClose: (
 
 private fun TransitLine.argb(): Long = line.color ?: (line.mode.fallbackColor().toArgb().toLong() and 0xFFFFFFFFL)
 
-/** Je Richtung ein Linienzug durch die Halte (Richtungen mit gleicher Haltefolge nur einmal). */
+/**
+ * Je Richtung der Streckenverlauf aus der App-Datei, ohne Verlauf geradlinig durch die Halte
+ * (Richtungen mit gleicher Haltefolge nur einmal).
+ */
 private fun List<TransitLine>.toSegments(): List<MapSegment> = flatMap { line ->
     line.directions
         .distinctBy { d -> d.stops.map { it.name }.sorted() }
         .filter { it.stops.size >= 2 }
-        .map { d -> MapSegment(d.stops.map { it.location }, line.argb()) }
+        .map { d -> MapSegment(d.geometry.takeIf { it.size >= 2 } ?: d.stops.map { it.location }, line.argb()) }
 }
 
-/** Halte der eingeblendeten Linien, jeder Name nur einmal; Endhalte mit Namen, die übrigen dezent. */
+/** Halte der eingeblendeten Linien, jeder Name nur einmal; Endhalte klein mit Namen, die übrigen dezent. */
 private fun List<TransitLine>.toMarkers(): List<MapMarker> {
     val terminals = flatMap { l -> l.directions.flatMap { d -> listOfNotNull(d.stops.firstOrNull(), d.stops.lastOrNull()) } }
         .map { it.name }.toSet()
     return flatMap { line -> line.directions.flatMap { d -> d.stops.map { it to line } } }
         .distinctBy { (stop, _) -> stop.name }
-        .map { (stop, line) -> MapMarker(stop.location, line.argb(), subtle = stop.name !in terminals, name = stop.name) }
+        .map { (stop, line) ->
+            // Endhalte so klein wie Zwischenhalte, aber immer sichtbar und beschriftet
+            val terminal = stop.name in terminals
+            MapMarker(stop.location, line.argb(), subtle = !terminal, compact = terminal, name = stop.name)
+        }
 }

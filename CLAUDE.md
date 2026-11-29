@@ -32,7 +32,8 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   sie; die Logik dahinter wird in ViewModel-Tests geprüft.
 - **Navigationsargumente:** ViewModels lesen sie direkt aus `SavedStateHandle` (z. B. `boardStop()`,
   `journeyQuery()`, `lineId()`), nicht mit `toRoute()` – das braucht Android-Klassen und bricht JVM-Tests.
-- **Karte (MapLibre)** läuft nicht unter Robolectric: Tests setzen `LocalMapsEnabled provides false`.
+- **Karte (MapLibre)** im TextureView-Modus (`textureMode(true)`), damit sie bei Seitenwechseln mit ausblendet
+  (SurfaceView blieb kurz stehen). Läuft nicht unter Robolectric: Tests setzen `LocalMapsEnabled provides false`.
   Kartenverhalten (Gesten, Zoom, Etiketten) kann nur der Nutzer auf dem Handy prüfen – so auch sagen.
 - **Signatur:** `app/debug.keystore` ist bewusst eingecheckt (fester Debug-Schlüssel), damit lokale und
   GitHub-APKs sich gegenseitig updaten lassen. `versionCode` = Minuten seit 1.1.2026. Debug-APK nur `arm64-v8a`.
@@ -46,8 +47,8 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   direkt die Ergebnisliste (wie bei gespeicherten Suchen). Feldtext über `TextFieldValue` (Cursor am Ende).
 - **Zeiten einer Verbindung** (Karte, Startscreen): `Journey.departure/arrival` inklusive Fußwege, Planzeit über
   `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.
-- **Linienkarte** (Tab „Linien“, Umschalter Liste/Karte): Verläufe geradlinig durch die Halte aus `lines.json`
-  (keine Live-Geometrie für alle Linien). Auswahl in `AppSettings.mapLines` (`null` = alle Stadtbahnen).
+- **Linienkarte** (Tab „Linien“, Umschalter Liste/Karte): Verläufe aus `lines.json` (`LineDirection.geometry`),
+  ohne Verlauf geradlinig durch die Halte. Endhalte dort klein (`MapMarker.compact`), aber immer sichtbar. Auswahl in `AppSettings.mapLines` (`null` = alle Stadtbahnen).
   `RouteMap(fitKey = …, avoidLines = false)`: einmal einpassen, keine Ausweich-Hindernisse (Leistung).
 - **Abfahrtstafel zu einer Zeit:** `DepartureBoardRoute(stop, time, highlightTripId)`; aus dem Fahrtverlauf per
   Antippen eines Halts (Zeit der Fahrt dort, 2 min früher angefragt, Fahrt hervorgehoben, „Jetzt“ wechselt zurück).
@@ -60,7 +61,8 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   ohne Garantie – für den Eigengebrauch vom Nutzer akzeptiert, nicht erneut thematisieren.
   Zeiten kommen in UTC, Anzeige immer in `Europe/Berlin`. User-Agent: `CologneNavigator/0.1 (private Android app)`.
 - **Linien:** `app/src/main/assets/lines.json`, erzeugt mit `tools/gtfs-import/import_lines.py`
-  (gtfs.de-Fahrplandaten + Farben von Transitous). gtfs.de hat nur gekürzte Haltestellen-IDs; die
+  (gtfs.de-Fahrplandaten + Farben von Transitous), danach `tools/gtfs-import/fetch_shapes.py`: Streckenverläufe
+  je Richtung (Feld `shape`, Polyline Genauigkeit 5) von einer echten Transitous-Fahrt, weil gtfs.de keine shapes hat. gtfs.de hat nur gekürzte Haltestellen-IDs; die
   Transitous-Haltestelle wird bei Bedarf über die Lage ermittelt (`LineRepository.resolveStop`).
 - **Meldungen:** KVB von der Webseite „Betriebslage“ (windows-1252, Jsoup). DB nur als Link auf zuginfo.nrw:
   verkehrslage.db.info und zuginfo.nrw laden ihre Daten über interne, geschützte Schnittstellen – nicht anzapfen.
@@ -71,7 +73,7 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - Untere Leiste: Start, Route, Abfahrten, Linien, Infos (einzeilig).
 - Karten in Verbindung, Linie und Fahrtverlauf: Liste als Sheet mit drei Stellungen (120 dp Karte /
   260 dp Karte / 120 dp Liste), Tippen auf die Karte setzt nur zurück, wenn die Karte kleiner als in der
-  Ausgangsstellung ist; Griff 40 × 5 dp; Stationsname mit Pfeil beim Antippen.
+  Ausgangsstellung ist; Griff 40 × 5 dp. Kein Tooltip beim Antippen einer Station (vom Nutzer entfernt).
 - Karten-Beschriftung (`RouteMap`): Namen der Ein-/Ausstiege bzw. Linienenden immer als Text mit weißem Halo
   (kein Hintergrund); Zwischenhalte erst ab Zoom 11,5, ihre Namen ab Zoom 13. Ziel mit eigenem Namen (Vorrang, neben/unter dem Pin). Gleiche Namen am Umstieg nur einmal. Unsichtbare Hindernis-Ebenen auf
   Linien und Punkten liegen ganz oben, damit Namen nie Linien verdecken. Erstes Einpassen lässt Rand für die Namen.

@@ -3,7 +3,6 @@ package de.cologne.navigator.core.map
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.RectF
 import android.view.MotionEvent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,9 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -27,7 +24,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.layout.Layout
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,6 +43,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
@@ -79,12 +76,11 @@ data class MapMarker(
     val emphasized: Boolean = false,
     /** Klein und dezent, z. B. Zwischenhalte ohne Umstieg: erst beim Hineinzoomen sichtbar. */
     val subtle: Boolean = false,
-    /**
-     * Name der Station. Bei normalen Haltestellen steht er immer daneben, bei dezenten erst bei starkem Zoom;
-     * Antippen zeigt ihn zusätzlich kurz als Etikett.
-     */
+    /** Name der Station. Bei normalen Haltestellen steht er immer daneben, bei dezenten erst bei starkem Zoom. */
     val name: String? = null,
     val kind: Kind = Kind.STOP,
+    /** Immer sichtbar und beschriftet, aber klein wie ein Zwischenhalt (z. B. Endhalte auf der Linienkarte). */
+    val compact: Boolean = false,
 ) {
     enum class Kind {
         STOP,
@@ -95,10 +91,6 @@ data class MapMarker(
     }
 }
 
-/** Kurz eingeblendeter Stationsname an einer Bildschirmposition (Pixel relativ zur Karte). */
-private data class MarkerLabel(val name: String, val x: Float, val y: Float)
-
-private const val LABEL_VISIBLE_MS = 2_500L
 private const val MARKER_LAYER = "cn-markers"
 private const val SUBTLE_MARKER_LAYER = "cn-markers-subtle"
 private const val LINE_OBSTACLE_LAYER = "cn-obstacle-lines"
@@ -162,18 +154,9 @@ fun RouteMap(
     val paddingPx = with(density) { 48.dp.roundToPx() }
     val obscuredPx = with(density) { obscuredBottom.roundToPx() }
     val currentOnClick by rememberUpdatedState(onMapClick)
-    var label by remember { mutableStateOf<MarkerLabel?>(null) }
-    val tapTolerancePx = with(density) { 14.dp.toPx() }
 
     Box(modifier) {
         AndroidView(factory = { mapView }, modifier = Modifier.matchParentSize().consumeAllPointerInput())
-        label?.let { MarkerLabelBubble(it) }
-    }
-    LaunchedEffect(label) {
-        if (label != null) {
-            delay(LABEL_VISIBLE_MS)
-            label = null
-        }
     }
 
     LaunchedEffect(mapView) {
@@ -187,21 +170,9 @@ fun RouteMap(
                 isRotateGesturesEnabled = false
                 isTiltGesturesEnabled = false
             }
-            m.addOnMapClickListener { latLng ->
-                val tapped = m.markerNameAt(latLng, tapTolerancePx)
-                if (tapped != null) {
-                    // Station angetippt: Namen zeigen, die Liste bleibt, wo sie ist
-                    val p = m.projection.toScreenLocation(tapped.second)
-                    label = MarkerLabel(tapped.first, p.x, p.y)
-                } else {
-                    label = null
-                    currentOnClick()
-                }
+            m.addOnMapClickListener {
+                currentOnClick()
                 true
-            }
-            // Beim Verschieben passt die Position des Namens nicht mehr
-            m.addOnCameraMoveStartedListener { reason ->
-                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) label = null
             }
             m.setStyle(Style.Builder().fromUri(STYLE_URL)) { s ->
                 s.addImages(density.density)
@@ -231,73 +202,12 @@ fun RouteMap(
     }
 }
 
-/** Name und Lage der Station unter dem Finger, falls dort eine ist. */
-private fun MapLibreMap.markerNameAt(latLng: LatLng, tolerancePx: Float): Pair<String, LatLng>? {
-    val p = projection.toScreenLocation(latLng)
-    val box = RectF(p.x - tolerancePx, p.y - tolerancePx, p.x + tolerancePx, p.y + tolerancePx)
-    val feature = queryRenderedFeatures(box, MARKER_LAYER, SUBTLE_MARKER_LAYER)
-        .filter { it.hasNonNullValueForProperty("name") }
-        .minByOrNull { f ->
-            val pt = f.geometry() as? Point ?: return@minByOrNull Float.MAX_VALUE
-            val s = projection.toScreenLocation(LatLng(pt.latitude(), pt.longitude()))
-            (s.x - p.x) * (s.x - p.x) + (s.y - p.y) * (s.y - p.y)
-        } ?: return null
-    val point = feature.geometry() as? Point ?: return null
-    return feature.getStringProperty("name") to LatLng(point.latitude(), point.longitude())
-}
-
-/** Kleines Etikett mit dem Stationsnamen über dem Punkt, mit Pfeil nach unten auf die Station. */
-@Composable
-private fun MarkerLabelBubble(label: MarkerLabel) {
-    val density = LocalDensity.current
-    val gap = with(density) { 6.dp.roundToPx() }
-    val arrowW = with(density) { 12.dp.toPx() }
-    val arrowH = with(density) { 6.dp.toPx() }
-    val bubbleColor = MaterialTheme.colorScheme.inverseSurface
-    Layout(
-        content = {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = bubbleColor,
-                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                shadowElevation = 4.dp,
-            ) {
-                Text(
-                    label.name,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                )
-            }
-            Canvas(Modifier.size(12.dp, 6.dp)) {
-                val path = Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(arrowW, 0f)
-                    lineTo(arrowW / 2f, arrowH)
-                    close()
-                }
-                drawPath(path, bubbleColor)
-            }
-        },
-    ) { measurables, constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val bubble = measurables[0].measure(loose)
-        val arrow = measurables[1].measure(loose)
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            val arrowY = (label.y - arrow.height - gap).toInt()
-            val arrowX = (label.x - arrow.width / 2f).toInt()
-            val x = (label.x - bubble.width / 2f).toInt().coerceIn(0, (constraints.maxWidth - bubble.width).coerceAtLeast(0))
-            // Pfeil überlappt den Rand der Blase um 1 px, damit keine Lücke entsteht
-            val y = (arrowY - bubble.height + 1).coerceAtLeast(0)
-            bubble.place(x, y)
-            arrow.place(arrowX, arrowY)
-        }
-    }
-}
-
 @SuppressLint("ClickableViewAccessibility")
 private fun createMapView(context: Context): MapView {
     MapLibre.getInstance(context)
-    return MapView(context).also { view ->
+    // TextureView statt SurfaceView: Die Karte blendet bei Seitenwechseln mit aus, statt kurz stehen zu bleiben
+    val options = MapLibreMapOptions.createFromAttributes(context).textureMode(true)
+    return MapView(context, options).also { view ->
         view.onCreate(null)
         // Umgebende scrollbare Elemente sollen Gesten auf der Karte nicht abfangen
         view.setOnTouchListener { v, event ->
@@ -389,9 +299,21 @@ private fun Style.addLayers() {
     addLayer(
         CircleLayer(MARKER_LAYER, SOURCE_MARKERS).withFilter(Expression.all(isStop, notSubtle)).withProperties(
             PropertyFactory.circleColor("#FFFFFF"),
-            PropertyFactory.circleRadius(Expression.switchCase(Expression.get("emphasized"), Expression.literal(7f), Expression.literal(4.5f))),
+            PropertyFactory.circleRadius(
+                Expression.switchCase(
+                    Expression.get("emphasized"), Expression.literal(7f),
+                    Expression.get("compact"), Expression.literal(2.5f),
+                    Expression.literal(4.5f),
+                ),
+            ),
             PropertyFactory.circleStrokeColor(Expression.get("color")),
-            PropertyFactory.circleStrokeWidth(Expression.switchCase(Expression.get("emphasized"), Expression.literal(3.5f), Expression.literal(2.5f))),
+            PropertyFactory.circleStrokeWidth(
+                Expression.switchCase(
+                    Expression.get("emphasized"), Expression.literal(3.5f),
+                    Expression.get("compact"), Expression.literal(1.5f),
+                    Expression.literal(2.5f),
+                ),
+            ),
         ),
     )
     // Startpunkt (z. B. aktueller Standort): blauer Punkt mit weißem Rand
@@ -571,6 +493,7 @@ private fun List<MapMarker>.toFeatureCollection(): FeatureCollection = FeatureCo
             addBooleanProperty("emphasized", marker.emphasized)
             addBooleanProperty("subtle", marker.subtle && !marker.emphasized)
             addStringProperty("kind", marker.kind.name)
+            addBooleanProperty("compact", marker.compact)
             marker.name?.let { addStringProperty("name", it) }
         }
     }.sortedBy { if (it.getBooleanProperty("emphasized")) 2 else if (it.getBooleanProperty("subtle")) 0 else 1 },

@@ -36,6 +36,25 @@ class LinesTest {
     }
 
     @Test
+    fun `Streckenverlauf aus der Liniendatei wird gelesen, fehlender bleibt leer`() {
+        val json = """{"lines":[{"name":"1","mode":"TRAM","directions":[
+            {"headsign":"A","stops":[],"shape":"qk{uHi~ki@qa@aaA"},
+            {"headsign":"B","stops":[]}]}]}"""
+        val (withShape, without) = parseLines(json).single().directions
+        assertEquals(2, withShape.geometry.size)
+        assertEquals(50.93577, withShape.geometry[0].lat, 1e-5)
+        assertEquals(6.95830, withShape.geometry[1].lon, 1e-5)
+        assertTrue(without.geometry.isEmpty())
+    }
+
+    @Test
+    fun `Stadtbahnen der App haben einen Streckenverlauf`() {
+        val trams = parseLines(realLines).filter { it.line.mode == TransportMode.TRAM }
+        val missing = trams.flatMap { l -> l.directions.filter { it.geometry.size < 2 }.map { "${l.line.name} → ${it.headsign}" } }
+        assertTrue("ohne Verlauf: $missing", missing.isEmpty())
+    }
+
+    @Test
     fun `Linie 1 faehrt Bensberg - Weiden West mit Neumarkt`() {
         val one = parseLines(realLines).first { it.id == "TRAM:1" }
         assertEquals(0xFFE1081CL, one.line.color)

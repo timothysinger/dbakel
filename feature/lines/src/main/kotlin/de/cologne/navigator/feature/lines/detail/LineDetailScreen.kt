@@ -131,7 +131,8 @@ private fun LineDetailBody(
 
     val segments = remember(state.geometry, direction) {
         val live = (state.geometry as? Geometry.Live)?.trip?.geometry
-        val points = live?.takeIf { it.size >= 2 } ?: direction.stops.map { it.location }
+        // Live-Fahrt, sonst der Verlauf aus der App-Datei, sonst geradlinig durch die Halte
+        val points = live?.takeIf { it.size >= 2 } ?: direction.geometry.takeIf { it.size >= 2 } ?: direction.stops.map { it.location }
         listOf(MapSegment(points, colorArgb))
     }
     val markers = remember(direction) {
@@ -153,7 +154,8 @@ private fun LineDetailBody(
         items(state.alerts, key = { "alert-" + it.id }) { alert ->
             AlertCard(alert, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), showLines = alert.lines.size > 1)
         }
-        if (state.geometry is Geometry.Straight) {
+        // Hinweis nur, wenn auch die App-Datei keinen Verlauf kennt
+        if (state.geometry is Geometry.Straight && direction.geometry.size < 2) {
             item {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Info, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
