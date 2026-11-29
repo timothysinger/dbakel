@@ -217,7 +217,7 @@ class NavigationTest {
         openTab(TopLevelDestination.LINES)
         waitFor("Linienliste") { composeRule.onAllNodesWithTagExists("lineList") }
         composeRule.onNodeWithTag("linesViewMap").performClick()
-        waitFor("Linienkarte") { composeRule.onAllNodesWithTagExists("mapPlaceholder") }
+        waitFor("Linienkarte") { composeRule.onAllNodesWithTagExists("linesMap") && composeRule.onAllNodesWithTagExists("pickLines") }
         composeRule.onRoot().captureRoboImage("screenshots/24_linienkarte.png")
 
         // Ohne eigene Auswahl: alle Stadtbahnen; „Alle ausblenden“ und einzelne Linie wieder ein
