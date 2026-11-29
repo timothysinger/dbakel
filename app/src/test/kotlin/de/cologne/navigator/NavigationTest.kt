@@ -322,7 +322,10 @@ class NavigationTest {
         setContent()
         waitFor("Karte der gespeicherten Suche") { composeRule.onAllNodesWithTagExists("homeSaved:$SAVED_NAME") }
         // Nächste Verbindung und Abfahrten am Favoriten sind geladen
-        waitFor("Abfahrten am Favoriten") { composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark") }
+        waitFor("Abfahrten am Favoriten") {
+            runCatching { composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeFavorite:Köln Neumarkt")) }.isSuccess &&
+                composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark")
+        }
         composeRule.onRoot().captureRoboImage("screenshots/17_start_mit_daten.png")
 
         // Favorit öffnet die Abfahrtstafel
@@ -410,8 +413,13 @@ class NavigationTest {
             favorites.add(TEST_NEUMARKT)
         }
         setContent()
-        waitFor { composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark") }
         composeRule.onRoot().captureRoboImage("screenshots/21_start_grosse_schrift.png")
+        // Bei großer Schrift liegt der Favorit unterhalb des sichtbaren Bereichs
+        waitFor("Favorit nach Scrollen") {
+            runCatching { composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeFavorite:Köln Neumarkt")) }.isSuccess &&
+                composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark")
+        }
+        composeRule.onRoot().captureRoboImage("screenshots/21b_start_grosse_schrift_favorit.png")
         composeRule.onNodeWithTag("homeFavorite:Köln Neumarkt").performClick()
         waitFor { composeRule.onAllNodesWithTagExists("departureList") }
         composeRule.onRoot().captureRoboImage("screenshots/22_abfahrtstafel_grosse_schrift.png")

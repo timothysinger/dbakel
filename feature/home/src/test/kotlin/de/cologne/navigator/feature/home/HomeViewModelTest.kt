@@ -75,6 +75,7 @@ private fun journey(id: String, inMinutes: Int, line: Line, cancelled: Boolean =
 private fun departure(line: Line, inMinutes: Int) =
     Departure("t$inMinutes", line, "Ziel", NOW + inMinutes.minutes, NOW + inMinutes.minutes, true, false, null)
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
 
     @get:Rule
