@@ -53,6 +53,15 @@ jobs:
         with:
           cache-read-only: false
 
+      # Robolectric lädt die Android-Laufzeit beim Testen selbst nach ~/.m2, nicht über Gradle;
+      # ohne Cache bei jedem Lauf neu (und mit Abbruchrisiko bei Netzwerkfehlern)
+      - name: Robolectric-Laufzeit zwischenspeichern
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
+
       - name: Unit- und UI-Tests
         run: ./gradlew testDebugUnitTest :core:model:test -Proborazzi.test.record=true --console=plain
 
