@@ -1,4 +1,4 @@
-# Cologne Navigator
+# KVBesser (Projekt „Cologne Navigator“)
 
 Persönliche Android-App für den ÖPNV in Köln: Verbindungen mit KVB, S-Bahn und Fußwegen,
 Live-Abfahrten, Linieninfo, Meldungen und gespeicherte Suchen.

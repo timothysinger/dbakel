@@ -325,7 +325,7 @@ private fun AboutSection() {
             )
         }
         Text(
-            "Cologne Navigator" + (version?.let { " $it" } ?: "") + " · nur für den Eigengebrauch",
+            "KVBesser" + (version?.let { " $it" } ?: "") + " · nur für den Eigengebrauch",
             Modifier.padding(16.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

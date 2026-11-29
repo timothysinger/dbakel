@@ -166,7 +166,7 @@ internal fun HomeContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Cologne Navigator") },
+                title = { Text("KVBesser") },
                 actions = {
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, contentDescription = "Einstellungen")

@@ -1,5 +1,6 @@
 # Cologne Navigator – Hinweise für die Arbeit am Projekt
 
+App-Name „KVBesser“ (Projekt, Paket und User-Agent heißen weiter „Cologne Navigator“).
 Persönliche Android-App (Kotlin, Jetpack Compose) für den ÖPNV in Köln. Nur für den Eigengebrauch.
 Plan und Stand: `docs/PROJEKTPLAN.md`. Aufbau, Bauen, Datenquellen: `README.md`.
 Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.

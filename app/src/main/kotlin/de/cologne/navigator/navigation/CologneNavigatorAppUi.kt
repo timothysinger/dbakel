@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -98,7 +99,7 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                         TopLevelDestination.entries.forEach { destination ->
                             NavigationBarItem(
                                 selected = currentDestination.isOn(destination),
-                                onClick = { navController.navigateToTopLevel(destination) },
+                                onClick = { navController.onTabSelected(destination) },
                                 icon = { Icon(destination.icon, contentDescription = null) },
                                 // Immer einzeilig, auch auf schmalen Displays
                                 label = { Text(destination.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },
@@ -128,7 +129,7 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                 },
                 onRunSearch = { query -> navController.navigate(JourneyResultsRoute(query)) },
                 onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) },
-                onOpenAlerts = { navController.navigateToTopLevel(TopLevelDestination.ALERTS) },
+                onOpenAlerts = { navController.onTabSelected(TopLevelDestination.ALERTS) },
             )
             journeyScreen(onSearch = { query -> navController.navigate(JourneyResultsRoute(query)) })
             journeyResultsScreen(
@@ -181,6 +182,30 @@ private fun OfflineBanner(withInsets: Boolean) {
 
 private fun NavDestination?.isOn(destination: TopLevelDestination): Boolean =
     this?.hierarchy?.any { dest -> destination.routeClasses.any { dest.hasRoute(it) } } == true
+
+/**
+ * Tippen auf einen Tab: Normalerweise öffnet sich die zuletzt gesehene Ansicht dieses Tabs, auch wenn die zu
+ * einem anderen Bereich gehört (z. B. eine Linie, die aus der Abfahrtstafel geöffnet wurde).
+ * War man schon dort – der Tab ist markiert oder die aktuelle Ansicht wurde von ihm aus geöffnet –,
+ * führt das Tippen zur Standardansicht des Tabs zurück.
+ */
+private fun NavHostController.onTabSelected(destination: TopLevelDestination) {
+    val stack = currentBackStack.value.filter { it.destination !is NavGraph }
+    val current = stack.lastOrNull()?.destination
+    // Bereich, von dem aus die aktuellen Ansichten geöffnet wurden: erste Ansicht über „Start“, sonst „Start“
+    val rootTab = stack.getOrNull(1)?.destination
+        ?.let { first -> TopLevelDestination.entries.firstOrNull { first.hasRoute(it.route::class) } }
+        ?: TopLevelDestination.HOME
+    when {
+        destination == rootTab -> popBackStack(destination.route, inclusive = false)
+        current.isOn(destination) -> navigate(destination.route) {
+            // Aktuellen Stapel für seinen Tab merken, den angetippten Tab aber frisch öffnen
+            popUpTo(graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+        }
+        else -> navigateToTopLevel(destination)
+    }
+}
 
 private fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
     navigate(destination.route) {

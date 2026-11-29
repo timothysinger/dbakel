@@ -98,7 +98,7 @@ class NavigationTest {
     @Test
     fun `alle fuenf Bereiche sind ueber die untere Leiste erreichbar`() {
         setContent()
-        composeRule.onNodeWithText("Cologne Navigator").assertIsDisplayed()
+        composeRule.onNodeWithText("KVBesser").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("screenshots/01_start.png")
 
         openTab(TopLevelDestination.JOURNEY)
@@ -309,7 +309,7 @@ class NavigationTest {
         composeRule.onRoot().captureRoboImage("screenshots/19_einstellungen_favoriten.png")
 
         composeRule.onNodeWithContentDescription("Zurück").performClick()
-        composeRule.onNodeWithText("Cologne Navigator").assertIsDisplayed()
+        composeRule.onNodeWithText("KVBesser").assertIsDisplayed()
     }
 
     @Test
@@ -336,6 +336,39 @@ class NavigationTest {
         composeRule.onNodeWithTag("homeSaved:$SAVED_NAME").performClick()
         waitFor("Verbindungen nach Tippen auf die gespeicherte Suche") { composeRule.onAllNodesWithTagExists("journeyList") }
         composeRule.onNodeWithContentDescription("Gespeicherte Suche entfernen").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Tab erneut antippen fuehrt zur Standardansicht des Tabs`() {
+        setContent()
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onNodeWithTag("stopSearchField").performTextInput("Neumarkt")
+        waitFor("Suchtreffer") { composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt") }
+        composeRule.onNodeWithTag("stop:Köln Neumarkt").performClick()
+        waitFor("Abfahrtstafel") { composeRule.onAllNodesWithTagExists("departureList") }
+        composeRule.onAllNodes(hasTestTag("lineBadge:TRAM:18"))[0].performClick()
+        waitFor("Linie aus der Abfahrtstafel") { composeRule.onAllNodesWithTagExists("lineDetail") }
+
+        // Markierter Tab „Linien“: Linienübersicht statt der weitergeleiteten Linie
+        openTab(TopLevelDestination.LINES)
+        waitFor("Linienübersicht") { composeRule.onAllNodesWithTagExists("lineList") }
+
+        // „Abfahrten“ einmal: zuletzt gesehene Ansicht (die Linie), noch einmal: Haltestellensuche
+        openTab(TopLevelDestination.DEPARTURES)
+        waitFor("zuletzt gesehene Linie") { composeRule.onAllNodesWithTagExists("lineDetail") }
+        openTab(TopLevelDestination.DEPARTURES)
+        waitFor("Haltestellensuche") { composeRule.onAllNodesWithTagExists("stopSearchField") }
+        assertTrue(!composeRule.onAllNodesWithTagExists("lineDetail"))
+
+        // Vom Startscreen geöffnete Abfahrtstafel: „Start“ führt zurück
+        runBlocking { favorites.add(TEST_NEUMARKT) }
+        openTab(TopLevelDestination.HOME)
+        waitFor("Favorit auf dem Startscreen") { composeRule.onAllNodesWithTagExists("homeFavorite:Köln Neumarkt") }
+        composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeFavorite:Köln Neumarkt"))
+        composeRule.onNodeWithTag("homeFavorite:Köln Neumarkt").performClick()
+        waitFor("Abfahrtstafel vom Startscreen") { composeRule.onAllNodesWithTagExists("departureList") }
+        openTab(TopLevelDestination.HOME)
+        waitFor("Startscreen") { composeRule.onAllNodesWithTagExists("whereTo") }
     }
 
     @Test

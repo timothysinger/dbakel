@@ -23,13 +23,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Accessible
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.TripOrigin
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -375,12 +376,20 @@ private fun LazyListScope.recentSection(recent: List<Route>, onRun: (Route) -> U
     }
 }
 
+/** Start und Ziel untereinander, damit auch lange Namen lesbar bleiben. */
 @Composable
 private fun RouteText(route: Route) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        RouteLine(Icons.Default.TripOrigin, "von", route.from.name)
+        RouteLine(Icons.Default.LocationOn, "nach", route.to.name)
+    }
+}
+
+@Composable
+private fun RouteLine(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, name: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(route.from.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "nach", modifier = Modifier.size(16.dp).padding(horizontal = 2.dp))
-        Text(route.to.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Icon(icon, contentDescription = description, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(name, Modifier.padding(start = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
