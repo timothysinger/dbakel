@@ -12,7 +12,7 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - Alles lokal Mögliche:
   ```bash
   ./gradlew assembleDebug assembleRelease :core:model:test :core:network:testDebugUnitTest \
-    :core:ui:testDebugUnitTest :core:data:testDebugUnitTest :feature:departures:testDebugUnitTest \
+    :core:ui:testDebugUnitTest :core:data:testDebugUnitTest :core:map:testDebugUnitTest :feature:departures:testDebugUnitTest \
     :feature:journey:testDebugUnitTest :feature:lines:testDebugUnitTest :feature:alerts:testDebugUnitTest \
     :feature:home:testDebugUnitTest :feature:settings:testDebugUnitTest :app:compileDebugUnitTestKotlin -x :app:hiltAggregateDepsDebugUnitTest
   ```
@@ -68,9 +68,11 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   260 dp Karte / 120 dp Liste), Tippen auf die Karte setzt nur zurück, wenn die Karte kleiner als in der
   Ausgangsstellung ist; Griff 40 × 5 dp; Stationsname mit Pfeil beim Antippen.
 - Karten-Beschriftung (`RouteMap`): Namen der Ein-/Ausstiege bzw. Linienenden immer als Text mit weißem Halo
-  (kein Hintergrund); Zwischenhalte erst ab Zoom 13,5, ihre Namen ab Zoom 15. Unsichtbare Hindernis-Ebenen auf
+  (kein Hintergrund); Zwischenhalte erst ab Zoom 12,5, ihre Namen ab Zoom 14. Gleiche Namen am Umstieg nur einmal. Unsichtbare Hindernis-Ebenen auf
   Linien und Punkten liegen ganz oben, damit Namen nie Linien verdecken. Erstes Einpassen lässt Rand für die Namen.
   Verbindungen: Startpunkt als blauer Punkt, Ziel als roter Pin (`MapMarker.Kind`). Schrift „Noto Sans“ (OpenFreeMap).
+- App-Icon: vom Nutzer geliefertes Bild (Flamme + Schriftzug „KVBesser“), Quellen in `docs/icon/`, als
+  adaptives Icon in `mipmap-*/ic_launcher_foreground.png` (Hintergrund #C8010F).
 - Linienboxen mit U-Symbol (Stadtbahn) bzw. S-Symbol (S-Bahn, ohne doppeltes „S“) in der Box.
 - Hinweis ohne Echtzeit: gelb, Text „Keine Live-Daten“.
 - Startscreen und Einstellungen beginnen auf derselben Höhe wie die anderen Seiten (`consumeWindowInsets` am `NavHost`).

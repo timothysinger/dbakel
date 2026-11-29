@@ -103,8 +103,8 @@ private const val MARKER_LAYER = "cn-markers"
 private const val SUBTLE_MARKER_LAYER = "cn-markers-subtle"
 
 /** Ab dieser Zoomstufe erscheinen die Zwischenhalte, ab der zweiten auch ihre Namen. */
-private const val SUBTLE_MIN_ZOOM = 13.5f
-private const val SUBTLE_LABEL_MIN_ZOOM = 15f
+private const val SUBTLE_MIN_ZOOM = 12.5f
+private const val SUBTLE_LABEL_MIN_ZOOM = 14f
 
 private const val IMAGE_PIN = "cn-pin"
 private const val IMAGE_LINE_OBSTACLE = "cn-obstacle-line"
@@ -450,9 +450,9 @@ private fun labelLayer(id: String, filter: Expression, bold: Boolean) = SymbolLa
             Property.TEXT_ANCHOR_TOP_LEFT, Property.TEXT_ANCHOR_TOP_RIGHT, Property.TEXT_ANCHOR_BOTTOM_LEFT, Property.TEXT_ANCHOR_BOTTOM_RIGHT,
         ),
     ),
-    PropertyFactory.textRadialOffset(0.9f),
+    PropertyFactory.textRadialOffset(0.7f),
     PropertyFactory.textJustify(Property.TEXT_JUSTIFY_AUTO),
-    PropertyFactory.textPadding(2f),
+    PropertyFactory.textPadding(0f),
     PropertyFactory.textAllowOverlap(false),
     PropertyFactory.textIgnorePlacement(false),
 )
@@ -460,8 +460,9 @@ private fun labelLayer(id: String, filter: Expression, bold: Boolean) = SymbolLa
 /** Ziel-Pin und unsichtbare Hindernisse für die Beschriftung. */
 private fun Style.addImages(density: Float) {
     addImage(IMAGE_PIN, pinBitmap(density))
-    addImage(IMAGE_LINE_OBSTACLE, blankBitmap((9 * density).toInt()))
-    addImage(IMAGE_STOP_OBSTACLE, blankBitmap((18 * density).toInt()))
+    // Knapp so breit wie die Linie mit Rand bzw. wie der Punkt: Namen dürfen dicht heran, aber nicht darüber
+    addImage(IMAGE_LINE_OBSTACLE, blankBitmap((7 * density).toInt()))
+    addImage(IMAGE_STOP_OBSTACLE, blankBitmap((12 * density).toInt()))
 }
 
 /** Fast durchsichtig: MapLibre braucht ein Bild, damit das Hindernis Platz belegt. */
@@ -532,7 +533,7 @@ private fun List<MapSegment>.toFeatureCollection(): FeatureCollection = FeatureC
 
 @JvmName("markersToFeatureCollection")
 private fun List<MapMarker>.toFeatureCollection(): FeatureCollection = FeatureCollection.fromFeatures(
-    map { marker ->
+    withoutDuplicateNames().map { marker ->
         Feature.fromGeometry(Point.fromLngLat(marker.point.lon, marker.point.lat)).apply {
             addStringProperty("color", marker.color.toCssColor())
             addBooleanProperty("emphasized", marker.emphasized)
@@ -542,6 +543,27 @@ private fun List<MapMarker>.toFeatureCollection(): FeatureCollection = FeatureCo
         }
     }.sortedBy { if (it.getBooleanProperty("emphasized")) 2 else if (it.getBooleanProperty("subtle")) 0 else 1 },
 )
+
+/**
+ * An einem Umstieg liegen Ankunft und Abfahrt meist mit gleichem Namen fast übereinander. Zwei gleiche Namen
+ * würden sich gegenseitig verdrängen; beschriftet wird daher nur der erste (der Punkt bleibt).
+ * Normale Halte kommen vor dezenten, damit ein Umstieg den Namen bekommt.
+ */
+internal fun List<MapMarker>.withoutDuplicateNames(): List<MapMarker> {
+    val labeled = mutableListOf<MapMarker>()
+    val keep = BooleanArray(size)
+    indices.sortedBy { this[it].subtle }.forEach { i ->
+        val marker = this[i]
+        val name = marker.name ?: return@forEach
+        if (labeled.none { it.name == name && it.point.distanceTo(marker.point) < DUPLICATE_NAME_METERS }) {
+            labeled += marker
+            keep[i] = true
+        }
+    }
+    return mapIndexed { i, m -> if (m.name != null && !keep[i]) m.copy(name = null) else m }
+}
+
+private const val DUPLICATE_NAME_METERS = 300.0
 
 private fun MapLibreMap.fitTo(points: List<GeoPoint>, padding: Padding, obscuredBottomPx: Int) {
     when {
