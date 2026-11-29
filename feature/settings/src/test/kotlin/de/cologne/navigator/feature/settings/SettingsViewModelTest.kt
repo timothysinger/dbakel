@@ -4,13 +4,11 @@ import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.model.AppSettings
-import de.cologne.navigator.core.model.JourneyOptions
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Route
 import de.cologne.navigator.core.model.SavedSearch
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.ThemeMode
-import de.cologne.navigator.core.model.TransportMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,7 +42,6 @@ class SettingsViewModelTest {
     private val settings = object : SettingsRepository {
         override val settings = settingsState
         override suspend fun setThemeMode(mode: ThemeMode) { settingsState.value = settingsState.value.copy(themeMode = mode) }
-        override suspend fun setDefaultOptions(options: JourneyOptions) { settingsState.value = settingsState.value.copy(defaultOptions = options) }
     }
     private val savedRepo = object : SavedSearchRepository {
         override fun observeSaved() = saved
@@ -75,30 +72,11 @@ class SettingsViewModelTest {
         backgroundScope.launch(dispatcher) { vm.state.collect {} }
 
     @Test
-    fun `Design und Standard-Optionen werden gespeichert`() = runTest(dispatcher) {
+    fun `Design wird gespeichert`() = runTest(dispatcher) {
         val vm = viewModel()
         subscribe(vm)
         vm.setThemeMode(ThemeMode.DARK)
-        vm.toggleDefaultMode(TransportMode.LONG_DISTANCE)
-        vm.setDefaultMaxWalk(10)
-        vm.setDefaultWheelchair(true)
-        val s = vm.state.value.settings
-        assertEquals(ThemeMode.DARK, s.themeMode)
-        assertTrue(TransportMode.LONG_DISTANCE in s.defaultOptions.modes)
-        assertEquals(10, s.defaultOptions.maxWalkMinutes)
-        assertTrue(s.defaultOptions.wheelchairAccessible)
-
-        vm.resetDefaultOptions()
-        assertEquals(JourneyOptions(), vm.state.value.settings.defaultOptions)
-    }
-
-    @Test
-    fun `das letzte Verkehrsmittel laesst sich nicht abwaehlen`() = runTest(dispatcher) {
-        settingsState.value = AppSettings(defaultOptions = JourneyOptions(modes = setOf(TransportMode.TRAM)))
-        val vm = viewModel()
-        subscribe(vm)
-        vm.toggleDefaultMode(TransportMode.TRAM)
-        assertEquals(setOf(TransportMode.TRAM), vm.state.value.settings.defaultOptions.modes)
+        assertEquals(ThemeMode.DARK, vm.state.value.settings.themeMode)
     }
 
     @Test

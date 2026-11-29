@@ -7,7 +7,6 @@ import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
-import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.model.JourneyOptions
 import de.cologne.navigator.core.model.JourneyQuery
@@ -25,7 +24,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -87,22 +85,10 @@ class JourneySearchViewModel @Inject constructor(
     private val stops: StopRepository,
     private val savedSearches: SavedSearchRepository,
     favorites: FavoriteStopsRepository,
-    settings: SettingsRepository,
 ) : ViewModel() {
 
     private val _form = MutableStateFlow(JourneyFormState())
     val form: StateFlow<JourneyFormState> = _form.asStateFlow()
-
-    /** `true`, sobald der Nutzer Optionen geändert oder eine Suche übernommen hat. */
-    private var optionsTouched = false
-
-    init {
-        // Standard-Optionen aus den Einstellungen, solange der Nutzer sie hier nicht selbst geändert hat
-        viewModelScope.launch {
-            val defaults = runCatching { settings.settings.first().defaultOptions }.getOrNull() ?: return@launch
-            if (!optionsTouched) _form.update { it.copy(options = defaults) }
-        }
-    }
 
     val saved: StateFlow<List<SavedSearch>> = savedSearches.observeSaved()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -212,20 +198,15 @@ class JourneySearchViewModel @Inject constructor(
 
     fun toggleOptions() = _form.update { it.copy(optionsExpanded = !it.optionsExpanded) }
 
-    fun toggleMode(mode: TransportMode) = touchOptions {
+    fun toggleMode(mode: TransportMode) = _form.update {
         val modes = it.options.modes.let { m -> if (mode in m) m - mode else m + mode }
         // Mindestens ein Verkehrsmittel muss bleiben
         if (modes.isEmpty()) it else it.copy(options = it.options.copy(modes = modes))
     }
 
-    fun setMaxWalk(minutes: Int?) = touchOptions { it.copy(options = it.options.copy(maxWalkMinutes = minutes)) }
+    fun setMaxWalk(minutes: Int?) = _form.update { it.copy(options = it.options.copy(maxWalkMinutes = minutes)) }
 
-    fun setWheelchair(enabled: Boolean) = touchOptions { it.copy(options = it.options.copy(wheelchairAccessible = enabled)) }
-
-    private fun touchOptions(change: (JourneyFormState) -> JourneyFormState) {
-        optionsTouched = true
-        _form.update(change)
-    }
+    fun setWheelchair(enabled: Boolean) = _form.update { it.copy(options = it.options.copy(wheelchairAccessible = enabled)) }
 
     // --- Suchen ---
 
@@ -257,7 +238,7 @@ class JourneySearchViewModel @Inject constructor(
     }
 
     /** Übernimmt eine Verbindung ins Formular, z. B. zum Anpassen von Zeit oder Optionen. */
-    fun fillFrom(route: Route) = touchOptions { it.copy(from = route.from, to = route.to, options = route.options) }
+    fun fillFrom(route: Route) = _form.update { it.copy(from = route.from, to = route.to, options = route.options) }
 
     fun renameSaved(id: Long, name: String) = viewModelScope.launch { savedSearches.rename(id, name) }
 

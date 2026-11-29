@@ -3,28 +3,22 @@ package de.cologne.navigator.feature.settings
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.filled.Accessible
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
@@ -32,7 +26,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,7 +35,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -61,11 +53,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import de.cologne.navigator.core.model.JourneyOptions
 import de.cologne.navigator.core.model.ThemeMode
-import de.cologne.navigator.core.model.TransportMode
 import de.cologne.navigator.core.ui.component.SectionHeader
-import de.cologne.navigator.core.ui.component.icon
 import de.cologne.navigator.core.ui.component.label
 import kotlinx.serialization.Serializable
 
@@ -87,10 +76,6 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
         onBack = onBack,
         actions = SettingsActions(
             setTheme = viewModel::setThemeMode,
-            toggleMode = viewModel::toggleDefaultMode,
-            setMaxWalk = viewModel::setDefaultMaxWalk,
-            setWheelchair = viewModel::setDefaultWheelchair,
-            resetOptions = viewModel::resetDefaultOptions,
             moveSaved = viewModel::moveSavedSearch,
             renameSaved = viewModel::renameSavedSearch,
             deleteSaved = viewModel::deleteSavedSearch,
@@ -104,10 +89,6 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
 
 internal class SettingsActions(
     val setTheme: (ThemeMode) -> Unit = {},
-    val toggleMode: (TransportMode) -> Unit = {},
-    val setMaxWalk: (Int?) -> Unit = {},
-    val setWheelchair: (Boolean) -> Unit = {},
-    val resetOptions: () -> Unit = {},
     val moveSaved: (Long, Int) -> Unit = { _, _ -> },
     val renameSaved: (Long, String) -> Unit = { _, _ -> },
     val deleteSaved: (Long) -> Unit = {},
@@ -137,7 +118,6 @@ internal fun SettingsContent(state: SettingsUiState, onBack: () -> Unit, actions
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
             themeSection(state.settings.themeMode, actions.setTheme)
-            item { OptionsSection(state.settings.defaultOptions, actions) }
             reorderableSection(
                 title = "Gespeicherte Suchen",
                 empty = "Noch keine. Über den Stern in den Verbindungen speicherst du eine Suche.",
@@ -196,59 +176,6 @@ private val ThemeMode.label: String
         ThemeMode.LIGHT -> "Hell"
         ThemeMode.DARK -> "Dunkel"
     }
-
-// --- Standard für die Verbindungssuche ---
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun OptionsSection(options: JourneyOptions, actions: SettingsActions) {
-    Column {
-        SectionHeader("Standard für die Verbindungssuche")
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Verkehrsmittel", style = MaterialTheme.typography.labelLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                JourneyOptions.SELECTABLE_MODES.sortedBy { it.ordinal }.forEach { mode ->
-                    FilterChip(
-                        selected = mode in options.modes,
-                        onClick = { actions.toggleMode(mode) },
-                        label = { Text(mode.label) },
-                        leadingIcon = { Icon(mode.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                        modifier = Modifier.testTag("defaultMode:$mode"),
-                    )
-                }
-            }
-            Text("Längster Fußweg zur ersten und von der letzten Haltestelle", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf<Int?>(null, 5, 10, 15).forEach { minutes ->
-                    FilterChip(
-                        selected = options.maxWalkMinutes == minutes,
-                        onClick = { actions.setMaxWalk(minutes) },
-                        label = { Text(minutes?.let { "max. $it min" } ?: "Standard") },
-                    )
-                }
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .toggleable(value = options.wheelchairAccessible, onValueChange = actions.setWheelchair, role = Role.Switch),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Accessible, contentDescription = null)
-                Text("Nur barrierefreie Wege", Modifier.weight(1f).padding(start = 8.dp))
-                Switch(checked = options.wheelchairAccessible, onCheckedChange = null)
-            }
-            if (options != JourneyOptions()) {
-                TextButton(onClick = actions.resetOptions) { Text("Auf Standard zurücksetzen") }
-            }
-            Text(
-                "Gilt für neue Suchen. Gespeicherte Suchen behalten ihre eigenen Optionen.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
 
 // --- Gespeicherte Suchen und Favoriten ---
 

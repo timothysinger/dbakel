@@ -17,7 +17,6 @@ import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.data.NetworkMonitor
 import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.model.AppSettings
-import de.cologne.navigator.core.model.JourneyOptions
 import de.cologne.navigator.core.model.ThemeMode
 import de.cologne.navigator.core.data.di.DataModule
 import de.cologne.navigator.core.model.AlertSource
@@ -230,7 +229,6 @@ object FakeDataModule {
         val state = MutableStateFlow(AppSettings())
         override val settings = state
         override suspend fun setThemeMode(mode: ThemeMode) { state.value = state.value.copy(themeMode = mode) }
-        override suspend fun setDefaultOptions(options: JourneyOptions) { state.value = state.value.copy(defaultOptions = options) }
     }
 
     @Provides

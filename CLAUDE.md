@@ -63,7 +63,8 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   Ausgangsstellung ist; Griff 40 × 5 dp; keine Start-/Zielmarker; Zwischenhalte dezent; Stationsname mit Pfeil beim Antippen.
 - Linienboxen mit U-Symbol (Stadtbahn) bzw. S-Symbol (S-Bahn, ohne doppeltes „S“) in der Box.
 - Hinweis ohne Echtzeit: gelb, Text „Keine Live-Daten“.
-- Nicht gewünscht: Aufzugsdaten, KVB-Rad.
+- Startscreen und Einstellungen beginnen auf derselben Höhe wie die anderen Seiten (`consumeWindowInsets` am `NavHost`).
+- Nicht gewünscht: Aufzugsdaten, KVB-Rad, Standard-Optionen der Suche in den Einstellungen (Optionen nur in der Suche).
 
 ## Arbeitsweise
 

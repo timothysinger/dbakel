@@ -23,7 +23,6 @@ import de.cologne.navigator.core.data.NetworkMonitor
 import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.ThemeMode
-import de.cologne.navigator.core.model.TransportMode
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollToNode
 import kotlinx.coroutines.flow.first
@@ -302,8 +301,6 @@ class NavigationTest {
         waitFor { composeRule.onAllNodesWithTagExists("settings") }
         composeRule.onNodeWithTag("theme:DARK").performClick()
         waitFor { runBlocking { settings.settings.first().themeMode } == ThemeMode.DARK }
-        composeRule.onNodeWithTag("defaultMode:LONG_DISTANCE").performClick()
-        waitFor { runBlocking { TransportMode.LONG_DISTANCE in settings.settings.first().defaultOptions.modes } }
         composeRule.onRoot().captureRoboImage("screenshots/18_einstellungen.png")
 
         composeRule.onNodeWithTag("settings").performScrollToNode(hasTestTag("settingsFavorite:Köln Hbf"))

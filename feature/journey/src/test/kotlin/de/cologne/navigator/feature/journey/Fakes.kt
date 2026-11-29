@@ -5,10 +5,6 @@ import de.cologne.navigator.core.data.JourneyRepository
 import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
-import de.cologne.navigator.core.data.SettingsRepository
-import de.cologne.navigator.core.model.AppSettings
-import de.cologne.navigator.core.model.JourneyOptions
-import de.cologne.navigator.core.model.ThemeMode
 import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Journey
@@ -124,11 +120,4 @@ class FakeJourneyRepository : JourneyRepository {
     }
     override fun cached(journeyId: String): Journey? =
         pages.values.flatMap { it.journeys }.firstOrNull { it.id == journeyId }
-}
-
-class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRepository {
-    val state = MutableStateFlow(initial)
-    override val settings = state
-    override suspend fun setThemeMode(mode: ThemeMode) { state.value = state.value.copy(themeMode = mode) }
-    override suspend fun setDefaultOptions(options: JourneyOptions) { state.value = state.value.copy(defaultOptions = options) }
 }

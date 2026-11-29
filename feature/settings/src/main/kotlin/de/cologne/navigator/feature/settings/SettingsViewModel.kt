@@ -7,15 +7,12 @@ import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.model.AppSettings
-import de.cologne.navigator.core.model.JourneyOptions
 import de.cologne.navigator.core.model.SavedSearch
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.ThemeMode
-import de.cologne.navigator.core.model.TransportMode
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -45,26 +42,6 @@ class SettingsViewModel @Inject constructor(
     // --- Design ---
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settings.setThemeMode(mode) }
-
-    // --- Standard-Optionen ---
-
-    fun toggleDefaultMode(mode: TransportMode) = updateOptions { o ->
-        val modes = if (mode in o.modes) o.modes - mode else o.modes + mode
-        // Mindestens ein Verkehrsmittel muss bleiben
-        if (modes.isEmpty()) o else o.copy(modes = modes)
-    }
-
-    fun setDefaultMaxWalk(minutes: Int?) = updateOptions { it.copy(maxWalkMinutes = minutes) }
-
-    fun setDefaultWheelchair(enabled: Boolean) = updateOptions { it.copy(wheelchairAccessible = enabled) }
-
-    fun resetDefaultOptions() = viewModelScope.launch { settings.setDefaultOptions(JourneyOptions()) }
-
-    private fun updateOptions(change: (JourneyOptions) -> JourneyOptions) = viewModelScope.launch {
-        val current = settings.settings.first().defaultOptions
-        val next = change(current)
-        if (next != current) settings.setDefaultOptions(next)
-    }
 
     // --- Gespeicherte Suchen ---
 

@@ -158,7 +158,6 @@ Der Einstieg für den Alltag, alles mit einem Tippen erreichbar.
 ### 4.10 Einstellungen
 - Gespeicherte Suchen und Favoriten verwalten: umbenennen, sortieren, löschen
 - Verlauf löschen
-- Standard-Optionen für die Suche, z. B. Gehgeschwindigkeit und maximaler Fußweg
 - Design: hell, dunkel oder wie das System
 - Datenquellen und Lizenzen (Transitous, gtfs.de/DELFI, OpenStreetMap)
 
@@ -177,8 +176,8 @@ Abweichungen vom ursprünglichen Plan, die schon umgesetzt sind:
 - Linienverläufe kommen live aus einer aktuellen Fahrt (Transitous), Liniendaten fest in der App (`lines.json`).
 - Startscreen: Meldungshinweis nur für Linien der nächsten Verbindung einer gespeicherten Suche (es gibt keine
   „Favoriten-Linien“); an Favoriten und „In der Nähe“ markiert ein Warnsymbol Abfahrten mit Meldung.
-- Einstellungen: keine Gehgeschwindigkeit (nicht umgesetzt); Standard-Optionen sind Verkehrsmittel, maximaler
-  Fußweg und barrierefrei. Gespeicherte Suchen behalten ihre eigenen Optionen.
+- Einstellungen ohne Standard-Optionen für die Suche (auf Wunsch des Nutzers): Die Optionen stehen nur in der
+  Verbindungssuche selbst; gespeicherte Suchen behalten ihre eigenen Optionen.
 - Fehlerzustände: Leiste „Keine Internetverbindung“ über der Navigation; Fehlermeldungen unterscheiden
   „kein Internet“ und „Transitous bzw. KVB-Seite nicht erreichbar“ und bieten „Erneut versuchen“.
 

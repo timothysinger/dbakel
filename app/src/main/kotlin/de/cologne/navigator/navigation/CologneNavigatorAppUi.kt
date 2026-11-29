@@ -1,6 +1,7 @@
 package de.cologne.navigator.navigation
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -111,7 +112,9 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
         NavHost(
             navController = navController,
             startDestination = HomeRoute,
-            modifier = Modifier.padding(padding),
+            // Abstände für Status- und Navigationsleiste sind hier schon berücksichtigt; ohne consumeWindowInsets
+            // rechnen Titelleisten (TopAppBar) die Statusleiste ein zweites Mal ein und die Seite beginnt zu tief
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             homeScreen(
                 onOpenSettings = { navController.navigate(SettingsRoute) },

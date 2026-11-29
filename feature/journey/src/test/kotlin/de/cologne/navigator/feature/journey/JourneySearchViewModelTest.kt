@@ -1,7 +1,6 @@
 package de.cologne.navigator.feature.journey
 
 import de.cologne.navigator.core.model.GeoPoint
-import de.cologne.navigator.core.model.AppSettings
 import de.cologne.navigator.core.model.JourneyOptions
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Route
@@ -34,18 +33,7 @@ class JourneySearchViewModelTest {
     private val saved = FakeSavedSearchRepository()
     private val stops = FakeStopRepository()
 
-    private val settings = FakeSettingsRepository()
-
-    private fun viewModel() = JourneySearchViewModel(places, location, stops, saved, FakeFavoriteStopsRepository(), settings)
-
-    @Test
-    fun `Optionen starten mit den Standardwerten aus den Einstellungen`() = runTest(main.dispatcher) {
-        val defaults = JourneyOptions(modes = setOf(TransportMode.TRAM), maxWalkMinutes = 10, wheelchairAccessible = true)
-        settings.state.value = AppSettings(defaultOptions = defaults)
-        val vm = viewModel()
-        runCurrent()
-        assertEquals(defaults, vm.form.value.options)
-    }
+    private fun viewModel() = JourneySearchViewModel(places, location, stops, saved, FakeFavoriteStopsRepository())
 
     @Test
     fun `Ortsauswahl zeigt Haltestellen in der Naehe, naechste zuerst`() = runTest(main.dispatcher) {
