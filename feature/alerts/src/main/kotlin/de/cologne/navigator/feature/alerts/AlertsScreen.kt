@@ -1,5 +1,9 @@
 package de.cologne.navigator.feature.alerts
 
+import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.CheckCircle
+import de.cologne.navigator.core.ui.component.StatusMessage
+import de.cologne.navigator.core.ui.component.ErrorMessage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,13 +25,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,20 +77,11 @@ internal fun AlertsContent(state: AlertsUiState, onFilter: (AlertFilter) -> Unit
             }
             if (state.hasError) {
                 item {
-                    Text(
-                        "Meldungen der KVB konnten nicht geladen werden. Zum Aktualisieren nach unten ziehen.",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
+                    ErrorMessage("Die Meldungen der KVB konnten nicht geladen werden.", service = "Die KVB-Seite", onRetry = onRefresh)
                 }
             } else if (state.visible.isEmpty()) {
                 item {
-                    Text(
-                        "Keine aktuellen Meldungen.",
-                        Modifier.fillMaxWidth().padding(24.dp),
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    StatusMessage("Keine aktuellen Meldungen", detail = "Die KVB meldet gerade keine Störungen für diese Auswahl.", icon = Icons.Default.CheckCircle)
                 }
             }
             items(state.visible, key = { it.id }) { AlertCard(it) }

@@ -1,5 +1,8 @@
 package de.cologne.navigator.feature.departures.search
 
+import androidx.compose.runtime.getValue
+import de.cologne.navigator.core.ui.component.StatusMessage
+import de.cologne.navigator.core.ui.component.ErrorMessage
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,7 +35,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -42,6 +44,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.TransportMode
+import de.cologne.navigator.core.ui.component.SectionHeader
 import de.cologne.navigator.core.ui.component.icon
 import de.cologne.navigator.core.ui.component.label
 import de.cologne.navigator.core.ui.format.formatDistance
@@ -73,6 +76,7 @@ fun StopSearchScreen(
             )
         },
         onRefreshNearby = viewModel::loadNearby,
+        onRetrySearch = viewModel::retrySearch,
     )
 }
 
@@ -87,6 +91,7 @@ internal fun StopSearchContent(
     onRequestLocation: () -> Unit,
     onRefreshNearby: () -> Unit,
     modifier: Modifier = Modifier,
+    onRetrySearch: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -117,11 +122,11 @@ internal fun StopSearchContent(
                 }
                 SearchState.Loading -> item { CenteredProgress() }
                 SearchState.Error -> item {
-                    InfoText("Die Suche ist gerade nicht erreichbar. Bitte später erneut versuchen.")
+                    ErrorMessage("Die Haltestellensuche hat nicht geantwortet.", onRetry = onRetrySearch)
                 }
                 is SearchState.Results -> {
                     if (search.stops.isEmpty()) {
-                        item { InfoText("Keine Haltestelle gefunden.") }
+                        item { StatusMessage("Keine Haltestelle gefunden", detail = "Bitte den Namen anders schreiben, z. B. „Neumarkt“ statt „Neum.“.") }
                     }
                     items(search.stops, key = { it.id }) { stop ->
                         StopRow(stop = stop, onClick = { onOpenStop(stop) })
@@ -218,16 +223,6 @@ private fun ModeIcons(modes: Set<TransportMode>) {
             )
         }
     }
-}
-
-@Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-    )
 }
 
 @Composable

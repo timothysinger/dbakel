@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.departures.search
 
+import kotlinx.coroutines.flow.combine
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -53,9 +54,13 @@ class StopSearchViewModel @Inject constructor(
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
+    /** Zählt hoch bei „Erneut versuchen“, damit dieselbe Suche noch einmal läuft. */
+    private val retry = MutableStateFlow(0)
+
     val search: StateFlow<SearchState> = _query
         .map { it.trim() }
         .debounce(SEARCH_DEBOUNCE_MS)
+        .combine(retry) { text, _ -> text }
         .flatMapLatest<String, SearchState> { text ->
             if (text.length < MIN_QUERY_LENGTH) {
                 flowOf(SearchState.Idle)
@@ -85,6 +90,10 @@ class StopSearchViewModel @Inject constructor(
 
     fun onQueryChange(text: String) {
         _query.value = text
+    }
+
+    fun retrySearch() {
+        retry.value++
     }
 
     /** Nach erteilter Standortberechtigung oder zum Aktualisieren aufrufen. */

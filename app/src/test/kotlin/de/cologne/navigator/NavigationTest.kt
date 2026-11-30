@@ -1,6 +1,8 @@
 package de.cologne.navigator
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,6 +20,14 @@ import de.cologne.navigator.core.ui.theme.CologneNavigatorTheme
 import de.cologne.navigator.navigation.CologneNavigatorAppUi
 import de.cologne.navigator.navigation.TopLevelDestination
 import de.cologne.navigator.core.data.SavedSearchRepository
+import de.cologne.navigator.core.data.FavoriteStopsRepository
+import de.cologne.navigator.core.data.NetworkMonitor
+import de.cologne.navigator.core.data.SettingsRepository
+import de.cologne.navigator.core.model.Stop
+import de.cologne.navigator.core.model.ThemeMode
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
+import kotlinx.coroutines.flow.first
 import de.cologne.navigator.core.model.Route
 import de.cologne.navigator.core.model.toPlace
 import kotlinx.coroutines.runBlocking
@@ -28,6 +38,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
@@ -50,6 +61,15 @@ class NavigationTest {
     @Inject
     lateinit var savedSearches: SavedSearchRepository
 
+    @Inject
+    lateinit var favorites: FavoriteStopsRepository
+
+    @Inject
+    lateinit var settings: SettingsRepository
+
+    @Inject
+    lateinit var network: NetworkMonitor
+
     @Before
     fun setUp() = hiltRule.inject()
 
@@ -64,14 +84,14 @@ class NavigationTest {
      * Wartet auf [condition] und lässt dabei die Uhr des Main-Loopers weiterlaufen.
      * Robolectric hält den Looper an; ohne das würde z. B. das Debounce der Suche nie ablaufen.
      */
-    private fun waitFor(condition: () -> Boolean) {
+    private fun waitFor(what: String = "Bedingung", condition: () -> Boolean) {
         repeat(50) {
             composeRule.waitForIdle()
             if (condition()) return
             ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
         }
         composeRule.waitForIdle()
-        check(condition()) { "Bedingung nach 5 s (Looper-Zeit) nicht erfüllt" }
+        check(condition()) { "$what nach 5 s (Looper-Zeit) nicht erfüllt" }
     }
 
     private fun openTab(destination: TopLevelDestination) =
@@ -80,7 +100,7 @@ class NavigationTest {
     @Test
     fun `alle fuenf Bereiche sind ueber die untere Leiste erreichbar`() {
         setContent()
-        composeRule.onNodeWithText("Cologne Navigator").assertIsDisplayed()
+        composeRule.onNodeWithText("KVBesser").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("screenshots/01_start.png")
 
         openTab(TopLevelDestination.JOURNEY)
@@ -114,6 +134,7 @@ class NavigationTest {
         composeRule.onNodeWithText("+14").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("screenshots/04_abfahrtstafel.png")
 
+        composeRule.onNodeWithContentDescription("Verbindung hierher").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Als Favorit speichern").performClick()
         composeRule.onNodeWithContentDescription("Favorit entfernen").assertIsDisplayed()
 
@@ -159,6 +180,20 @@ class NavigationTest {
     }
 
     @Test
+    fun `Suche anpassen fuehrt zur vorausgefuellten Suchmaske`() {
+        runBlocking { savedSearches.save(SAVED_NAME, Route(TEST_NEUMARKT.toPlace(), TEST_EHRENFELD)) }
+        setContent()
+        openTab(TopLevelDestination.JOURNEY)
+        waitFor("gespeicherte Suche") { composeRule.onAllNodesWithTagExists("saved:$SAVED_NAME") }
+        composeRule.onNodeWithTag("saved:$SAVED_NAME").performClick()
+        waitFor("Verbindungen") { composeRule.onAllNodesWithTagExists("journeyList") }
+        composeRule.onNodeWithTag("editSearch").performClick()
+        waitFor("Suchmaske") { composeRule.onAllNodesWithTagExists("journeyForm") }
+        composeRule.onNodeWithTag("fromField").assertTextContains(TEST_NEUMARKT.name, substring = true)
+        composeRule.onNodeWithTag("toField").assertTextContains(TEST_EHRENFELD.name, substring = true)
+    }
+
+    @Test
     fun `gespeicherte Suche mit einem Tippen ausfuehren`() {
         runBlocking { savedSearches.save(SAVED_NAME, Route(TEST_NEUMARKT.toPlace(), TEST_EHRENFELD)) }
         setContent()
@@ -193,6 +228,31 @@ class NavigationTest {
     }
 
     @Test
+    fun `Linienkarte mit Schnelleinstellungen und Auswahl einzelner Linien`() {
+        setContent()
+        openTab(TopLevelDestination.LINES)
+        waitFor("Linienliste") { composeRule.onAllNodesWithTagExists("lineList") }
+        composeRule.onNodeWithTag("linesViewMap").performClick()
+        waitFor("Linienkarte") { composeRule.onAllNodesWithTagExists("linesMap") && composeRule.onAllNodesWithTagExists("pickLines") }
+        composeRule.onRoot().captureRoboImage("screenshots/24_linienkarte.png")
+
+        // Auswahl öffnen: „Keine“, dann einzelne Linie, dann alle Stadtbahnen per Kästchen
+        composeRule.onNodeWithTag("pickLines").performClick()
+        waitFor("Linienauswahl") { composeRule.onAllNodesWithTagExists("linePicker") }
+        composeRule.onNodeWithTag("hideAllLines").performClick()
+        waitFor("alle ausgeblendet") { runBlocking { settings.settings.first().mapLines } == emptySet<String>() }
+        composeRule.onNodeWithTag("pickLine:TRAM:18").performClick()
+        waitFor("Linie 18 eingeblendet") { runBlocking { settings.settings.first().mapLines } == setOf("TRAM:18") }
+        composeRule.onRoot().captureRoboImage("screenshots/25_linienkarte_auswahl.png")
+        composeRule.onNodeWithTag("mapMode:TRAM").performClick()
+        waitFor("alle Stadtbahnen") { runBlocking { settings.settings.first().mapLines } == setOf("TRAM:1", "TRAM:18") }
+
+        // Zurück zur Liste
+        composeRule.onNodeWithTag("linesViewList").performClick()
+        waitFor("Linienliste") { composeRule.onAllNodesWithTagExists("lineList") }
+    }
+
+    @Test
     fun `Abfahrt antippen zeigt den Fahrtverlauf`() {
         setContent()
         openTab(TopLevelDestination.DEPARTURES)
@@ -205,6 +265,14 @@ class NavigationTest {
         waitFor { composeRule.onAllNodesWithTagExists("tripDetail") }
         composeRule.onNodeWithText("Köln Moltkestr.").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("screenshots/15_fahrtverlauf.png")
+
+        // Halt antippen: Abfahrten dort zu der Zeit, zu der die Fahrt dort ist
+        composeRule.onNodeWithTag("tripStop:Köln Moltkestr.").performClick()
+        waitFor("Abfahrtstafel mit Zeit") { composeRule.onAllNodesWithTagExists("atTimeHint") }
+        composeRule.onNodeWithText("Köln Moltkestr.").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/15b_abfahrten_zur_fahrtzeit.png")
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor("zurück im Fahrtverlauf") { composeRule.onAllNodesWithTagExists("tripDetail") }
 
         // Von dort zur Linie
         composeRule.onNodeWithContentDescription("Linie ansehen").performClick()
@@ -272,12 +340,156 @@ class NavigationTest {
     }
 
     @Test
-    fun `Einstellungen oeffnen und zurueck`() {
+    fun `Einstellungen oeffnen, Design waehlen, Favoriten sortieren und zurueck`() {
+        runBlocking {
+            favorites.add(TEST_NEUMARKT)
+            favorites.add(Stop("hbf", "Köln Hbf", 50.943, 6.9587))
+            savedSearches.save(SAVED_NAME, Route(TEST_NEUMARKT.toPlace(), TEST_EHRENFELD))
+        }
         setContent()
         composeRule.onNodeWithContentDescription("Einstellungen").performClick()
-        composeRule.onNodeWithTag("placeholder:Einstellungen").assertIsDisplayed()
+        waitFor { composeRule.onAllNodesWithTagExists("settings") }
+        composeRule.onNodeWithTag("theme:DARK").performClick()
+        waitFor { runBlocking { settings.settings.first().themeMode } == ThemeMode.DARK }
+        composeRule.onRoot().captureRoboImage("screenshots/18_einstellungen.png")
+
+        composeRule.onNodeWithTag("settings").performScrollToNode(hasTestTag("settingsFavorite:Köln Hbf"))
+        composeRule.onNodeWithContentDescription("Köln Hbf nach oben").performClick()
+        waitFor { runBlocking { favorites.observeFavorites().first().first().name } == "Köln Hbf" }
+        composeRule.onRoot().captureRoboImage("screenshots/19_einstellungen_favoriten.png")
+
         composeRule.onNodeWithContentDescription("Zurück").performClick()
-        composeRule.onNodeWithText("Cologne Navigator").assertIsDisplayed()
+        composeRule.onNodeWithText("KVBesser").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Startscreen zeigt gespeicherte Suche und Favorit, beides mit einem Tippen`() {
+        runBlocking {
+            savedSearches.save(SAVED_NAME, Route(TEST_NEUMARKT.toPlace(), TEST_EHRENFELD))
+            favorites.add(TEST_NEUMARKT)
+        }
+        setContent()
+        waitFor("Karte der gespeicherten Suche") { composeRule.onAllNodesWithTagExists("homeSaved:$SAVED_NAME") }
+        // Nächste Verbindung und Abfahrten am Favoriten sind geladen
+        waitFor("Abfahrten am Favoriten") {
+            runCatching { composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeFavorite:Köln Neumarkt")) }.isSuccess &&
+                composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark")
+        }
+        composeRule.onRoot().captureRoboImage("screenshots/17_start_mit_daten.png")
+
+        // Favorit öffnet die Abfahrtstafel
+        composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeFavorite:Köln Neumarkt"))
+        composeRule.onNodeWithTag("homeFavorite:Köln Neumarkt").performClick()
+        waitFor("Abfahrtstafel nach Tippen auf den Favoriten") { composeRule.onAllNodesWithTagExists("departureList") }
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+
+        // Gespeicherte Suche startet die Verbindungssuche
+        waitFor("Startscreen nach Zurück") { composeRule.onAllNodesWithTagExists("homeSaved:$SAVED_NAME") }
+        composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeSaved:$SAVED_NAME"))
+        composeRule.onNodeWithTag("homeSaved:$SAVED_NAME").performClick()
+        waitFor("Verbindungen nach Tippen auf die gespeicherte Suche") { composeRule.onAllNodesWithTagExists("journeyList") }
+        composeRule.onNodeWithContentDescription("Gespeicherte Suche entfernen").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Ziel auf der Karte waehlen oeffnet die Kartenseite, Zurueck und Start fuehren zurueck`() {
+        setContent()
+        composeRule.onNodeWithTag("pickOnMap").performClick()
+        waitFor("Kartenseite") { composeRule.onAllNodesWithTagExists("stopPicker") }
+        composeRule.onNodeWithText("Tippe auf eine Haltestelle").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/26_ziel_auf_karte.png")
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor("Startscreen") { composeRule.onAllNodesWithTagExists("whereTo") }
+
+        // Auch der Tab „Start“ führt von der Kartenseite zurück
+        composeRule.onNodeWithTag("pickOnMap").performClick()
+        waitFor("Kartenseite") { composeRule.onAllNodesWithTagExists("stopPicker") }
+        openTab(TopLevelDestination.HOME)
+        waitFor("Startscreen") { composeRule.onAllNodesWithTagExists("whereTo") }
+    }
+
+    @Test
+    fun `Tab erneut antippen fuehrt zur Standardansicht des Tabs`() {
+        setContent()
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onNodeWithTag("stopSearchField").performTextInput("Neumarkt")
+        waitFor("Suchtreffer") { composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt") }
+        composeRule.onNodeWithTag("stop:Köln Neumarkt").performClick()
+        waitFor("Abfahrtstafel") { composeRule.onAllNodesWithTagExists("departureList") }
+        composeRule.onAllNodes(hasTestTag("lineBadge:TRAM:18"))[0].performClick()
+        waitFor("Linie aus der Abfahrtstafel") { composeRule.onAllNodesWithTagExists("lineDetail") }
+
+        // Markierter Tab „Linien“: Linienübersicht statt der weitergeleiteten Linie
+        openTab(TopLevelDestination.LINES)
+        waitFor("Linienübersicht") { composeRule.onAllNodesWithTagExists("lineList") }
+
+        // „Abfahrten“ einmal: zuletzt gesehene Ansicht (die Linie), noch einmal: Haltestellensuche
+        openTab(TopLevelDestination.DEPARTURES)
+        waitFor("zuletzt gesehene Linie") { composeRule.onAllNodesWithTagExists("lineDetail") }
+        openTab(TopLevelDestination.DEPARTURES)
+        waitFor("Haltestellensuche") { composeRule.onAllNodesWithTagExists("stopSearchField") }
+        assertTrue(!composeRule.onAllNodesWithTagExists("lineDetail"))
+
+        // Vom Startscreen geöffnete Abfahrtstafel: „Start“ führt zurück
+        runBlocking { favorites.add(TEST_NEUMARKT) }
+        openTab(TopLevelDestination.HOME)
+        waitFor("Favorit auf dem Startscreen") { composeRule.onAllNodesWithTagExists("homeFavorite:Köln Neumarkt") }
+        composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeFavorite:Köln Neumarkt"))
+        composeRule.onNodeWithTag("homeFavorite:Köln Neumarkt").performClick()
+        waitFor("Abfahrtstafel vom Startscreen") { composeRule.onAllNodesWithTagExists("departureList") }
+        openTab(TopLevelDestination.HOME)
+        waitFor("Startscreen") { composeRule.onAllNodesWithTagExists("whereTo") }
+    }
+
+    @Test
+    fun `Wohin auf dem Startscreen waehlt nur das Ziel, ohne Suchmaske von Route`() {
+        setContent()
+        composeRule.onNodeWithTag("homeIntro").assertIsDisplayed()
+        composeRule.onNodeWithTag("quickSearchButton").assertIsNotEnabled()
+        composeRule.onNodeWithTag("whereTo").performTextInput("Ehrenfeld")
+        waitFor("Vorschlag auf dem Startscreen") { composeRule.onAllNodesWithTagExists("quickPlace:Köln Ehrenfeld Bf") }
+        // Keine Standort- oder Nähe-Vorschläge in der Schnellsuche
+        assertTrue(!composeRule.onAllNodesWithTagExists("currentLocation"))
+        composeRule.onRoot().captureRoboImage("screenshots/23_start_schnellsuche.png")
+        composeRule.onNodeWithTag("quickPlace:Köln Ehrenfeld Bf").performClick()
+        composeRule.onNodeWithTag("home").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("quickSearchButton").performClick()
+        // Die Suchmaske von „Route“ erscheint nie; ohne Standort im Test bleibt der Startscreen stehen
+        composeRule.waitForIdle()
+        assertTrue(!composeRule.onAllNodesWithTagExists("journeyForm"))
+        composeRule.onNodeWithTag("whereTo").assertIsDisplayed()
+    }
+
+    @Test
+    fun `ohne Internet erscheint ein Hinweis`() {
+        val net = network as TestNetworkMonitor
+        net.online.value = false
+        setContent()
+        waitFor { composeRule.onAllNodesWithTagExists("offlineBanner") }
+        composeRule.onRoot().captureRoboImage("screenshots/20_offline.png")
+        net.online.value = true
+        waitFor { !composeRule.onAllNodesWithTagExists("offlineBanner") }
+    }
+
+    @Test
+    fun `Abfahrtstafel und Startscreen mit doppelter Schriftgroesse`() {
+        RuntimeEnvironment.setFontScale(2f)
+        runBlocking {
+            savedSearches.save(SAVED_NAME, Route(TEST_NEUMARKT.toPlace(), TEST_EHRENFELD))
+            favorites.add(TEST_NEUMARKT)
+        }
+        setContent()
+        composeRule.onRoot().captureRoboImage("screenshots/21_start_grosse_schrift.png")
+        // Bei großer Schrift liegt der Favorit unterhalb des sichtbaren Bereichs
+        waitFor("Favorit nach Scrollen") {
+            runCatching { composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeFavorite:Köln Neumarkt")) }.isSuccess &&
+                composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark")
+        }
+        composeRule.onRoot().captureRoboImage("screenshots/21b_start_grosse_schrift_favorit.png")
+        composeRule.onNodeWithTag("homeFavorite:Köln Neumarkt").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("departureList") }
+        composeRule.onRoot().captureRoboImage("screenshots/22_abfahrtstafel_grosse_schrift.png")
     }
 
     @Test

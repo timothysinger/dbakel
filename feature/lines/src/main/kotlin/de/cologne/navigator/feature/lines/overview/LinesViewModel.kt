@@ -1,5 +1,8 @@
 package de.cologne.navigator.feature.lines.overview
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
+import de.cologne.navigator.core.data.SettingsRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,30 +27,49 @@ data class LinesUiState(
     val isLoading: Boolean = true,
     /** Linien mit aktueller Meldung (IDs wie `TRAM:18`). */
     val linesWithAlerts: Set<String> = emptySet(),
-)
+    /** Karte statt Liste. */
+    val showMap: Boolean = false,
+    /** Alle Linien (ungefiltert) für Karte und Auswahl, sortiert wie die Liste. */
+    val allGroups: List<LineGroup> = emptyList(),
+    /** Auf der Karte eingeblendete Linien. */
+    val visibleOnMap: Set<String> = emptySet(),
+) {
+    fun allVisible(mode: TransportMode): Boolean {
+        val ids = allGroups.firstOrNull { it.mode == mode }?.lines?.map { it.id } ?: return false
+        return ids.isNotEmpty() && visibleOnMap.containsAll(ids)
+    }
+}
 
 @HiltViewModel
 class LinesViewModel @Inject constructor(
     repository: LineRepository,
     alerts: AlertRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val all = MutableStateFlow<List<TransitLine>?>(null)
     private val query = MutableStateFlow("")
     private val alertIds = MutableStateFlow<Set<String>>(emptySet())
+    private val showMap = MutableStateFlow(false)
+    private val mapLines = settings.settings.map { it.mapLines }
 
-    val state: StateFlow<LinesUiState> = combine(all, query, alertIds) { lines, q, withAlerts ->
-        if (lines == null) return@combine LinesUiState(query = q, isLoading = true)
+    val state: StateFlow<LinesUiState> = combine(all, query, alertIds, showMap, mapLines) { lines, q, withAlerts, map, chosen ->
+        if (lines == null) return@combine LinesUiState(query = q, isLoading = true, showMap = map)
         val filtered = lines.filter { it.matches(q) }
         LinesUiState(
             query = q,
             isLoading = false,
             linesWithAlerts = withAlerts,
-            groups = MODE_ORDER.mapNotNull { mode ->
-                filtered.filter { it.line.mode == mode }.takeIf { it.isNotEmpty() }?.let { LineGroup(mode, it) }
-            },
+            groups = lines.grouped(filtered),
+            showMap = map,
+            allGroups = lines.grouped(lines),
+            visibleOnMap = chosen ?: defaultMapLines(lines),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LinesUiState())
+
+    private fun List<TransitLine>.grouped(subset: List<TransitLine>) = MODE_ORDER.mapNotNull { mode ->
+        subset.filter { it.line.mode == mode }.takeIf { it.isNotEmpty() }?.let { LineGroup(mode, it) }
+    }
 
     init {
         viewModelScope.launch { all.value = runCatching { repository.lines() }.getOrDefault(emptyList()) }
@@ -62,8 +84,38 @@ class LinesViewModel @Inject constructor(
         query.value = text
     }
 
+    // --- Karte ---
+
+    fun setShowMap(map: Boolean) {
+        showMap.value = map
+    }
+
+    /** Eine Linie auf der Karte ein- oder ausblenden. */
+    fun toggleLine(id: String) = updateVisible { if (id in it) it - id else it + id }
+
+    /** Schnelleinstellung: alle Linien eines Verkehrsmittels einblenden bzw. (wenn schon alle da sind) ausblenden. */
+    fun toggleMode(mode: TransportMode) = updateVisible { visible ->
+        val ids = linesOf(mode)
+        if (visible.containsAll(ids)) visible - ids else visible + ids
+    }
+
+    fun showAllLines() = updateVisible { all.value.orEmpty().map { it.id }.toSet() }
+
+    fun hideAllLines() = updateVisible { emptySet() }
+
+    private fun linesOf(mode: TransportMode) = all.value.orEmpty().filter { it.line.mode == mode }.map { it.id }.toSet()
+
+    private fun updateVisible(change: (Set<String>) -> Set<String>) = viewModelScope.launch {
+        val lines = all.value ?: return@launch
+        val current = settings.settings.first().mapLines ?: defaultMapLines(lines)
+        settings.setMapLines(change(current))
+    }
+
     private companion object {
         val MODE_ORDER = listOf(TransportMode.TRAM, TransportMode.SUBURBAN, TransportMode.BUS)
+
+        /** Ohne eigene Auswahl: alle Stadtbahnen. */
+        fun defaultMapLines(lines: List<TransitLine>) = lines.filter { it.line.mode == TransportMode.TRAM }.map { it.id }.toSet()
     }
 }
 

@@ -36,20 +36,20 @@ class JourneySearchViewModelTest {
     private fun viewModel() = JourneySearchViewModel(places, location, stops, saved, FakeFavoriteStopsRepository())
 
     @Test
-    fun `Ortsauswahl zeigt Haltestellen in der Naehe, naechste zuerst`() = runTest(main.dispatcher) {
-        location.location = GeoPoint(50.93577, 6.947732) // am Neumarkt
+    fun `Suche anpassen fuellt Start, Ziel, Zeit und Optionen`() = runTest(main.dispatcher) {
         val vm = viewModel()
-        vm.openPicker(PlaceField.FROM)
-        assertEquals(NearbyPlaces.Loading, vm.form.value.picker?.nearby)
-        runCurrent()
+        val at = kotlinx.datetime.Instant.parse("2026-12-01T07:30:00Z")
+        val options = JourneyOptions(modes = setOf(TransportMode.TRAM), maxWalkMinutes = 5)
+        vm.fillFrom(de.cologne.navigator.core.model.JourneyQuery(NEUMARKT, EHRENFELD, time = at, arriveBy = true, options = options))
+        val f = vm.form.value
+        assertEquals(NEUMARKT, f.from)
+        assertEquals(EHRENFELD, f.to)
+        assertEquals(TimeChoice.Arrival(at), f.time)
+        assertEquals(options, f.options)
 
-        val loaded = vm.form.value.picker?.nearby as NearbyPlaces.Loaded
-        assertEquals(listOf("Köln Neumarkt", "Köln Poststr."), loaded.places.map { it.place.name })
-        assertEquals(Place.Kind.STOP, loaded.places.first().place.kind)
-        assertTrue(loaded.places.first().distanceMeters < 1.0)
-
-        vm.selectPlace(loaded.places.first().place)
-        assertEquals("de-DELFI_de:05315:11111:1:11", vm.form.value.from?.stopId)
+        vm.fillFrom(de.cologne.navigator.core.model.JourneyQuery(EHRENFELD, NEUMARKT))
+        assertEquals(TimeChoice.Now, vm.form.value.time)
+        assertEquals(vm.buildQuery()?.to, NEUMARKT)
     }
 
     @Test

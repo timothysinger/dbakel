@@ -1,5 +1,7 @@
 package de.cologne.navigator.feature.journey.search
 
+import de.cologne.navigator.core.ui.component.StatusMessage
+import de.cologne.navigator.core.ui.component.ErrorMessage
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,13 +23,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Accessible
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.TripOrigin
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -70,6 +73,7 @@ import de.cologne.navigator.core.model.JourneyQuery
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Route
 import de.cologne.navigator.core.model.SavedSearch
+import de.cologne.navigator.core.ui.component.SectionHeader
 import de.cologne.navigator.core.ui.component.icon
 import de.cologne.navigator.core.ui.component.label
 import de.cologne.navigator.core.ui.format.formatDayAndTime
@@ -83,8 +87,11 @@ private val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCAT
 @Composable
 fun JourneySearchScreen(
     onSearch: (JourneyQuery) -> Unit,
+    /** Aus „Suche anpassen“ in den Ergebnissen: Formular damit füllen. */
+    prefill: JourneyQuery? = null,
     viewModel: JourneySearchViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(prefill) { prefill?.let(viewModel::fillFrom) }
     val form by viewModel.form.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
@@ -369,23 +376,21 @@ private fun LazyListScope.recentSection(recent: List<Route>, onRun: (Route) -> U
     }
 }
 
+/** Start und Ziel untereinander, damit auch lange Namen lesbar bleiben. */
 @Composable
 private fun RouteText(route: Route) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(route.from.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "nach", modifier = Modifier.size(16.dp).padding(horizontal = 2.dp))
-        Text(route.to.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        RouteLine(Icons.Default.TripOrigin, "von", route.from.name)
+        RouteLine(Icons.Default.LocationOn, "nach", route.to.name)
     }
 }
 
 @Composable
-internal fun SectionHeader(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-    )
+private fun RouteLine(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, name: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = description, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(name, Modifier.padding(start = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
@@ -458,10 +463,10 @@ private fun PlacePicker(
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(32.dp)) }
                 }
                 Suggestions.Error -> item {
-                    Text("Die Suche ist gerade nicht erreichbar.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ErrorMessage("Die Ortssuche hat nicht geantwortet.", onRetry = { onQueryChange(state.query) })
                 }
                 is Suggestions.Results -> {
-                    if (s.places.isEmpty()) item { Text("Nichts gefunden.", Modifier.padding(16.dp)) }
+                    if (s.places.isEmpty()) item { StatusMessage("Nichts gefunden", detail = "Haltestelle, Adresse oder Ort anders schreiben.") }
                     items(s.places, key = { "${it.kind}-${it.apiValue}-${it.name}" }) { PlaceItem(it, onSelect) }
                 }
             }

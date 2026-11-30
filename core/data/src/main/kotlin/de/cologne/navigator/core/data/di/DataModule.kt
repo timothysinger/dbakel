@@ -24,6 +24,17 @@ import de.cologne.navigator.core.data.RoomFavoriteStopsRepository
 import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.data.TransitousDepartureRepository
 import de.cologne.navigator.core.data.TransitousStopRepository
+import de.cologne.navigator.core.data.ConnectivityNetworkMonitor
+import de.cologne.navigator.core.data.DataStoreSettingsRepository
+import de.cologne.navigator.core.data.NetworkMonitor
+import de.cologne.navigator.core.data.SettingsRepository
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStoreFile
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -38,6 +49,17 @@ abstract class DataModule {
     @Binds internal abstract fun lines(impl: DefaultLineRepository): LineRepository
     @Binds internal abstract fun alerts(impl: DefaultAlertRepository): AlertRepository
     @Binds internal abstract fun linesSource(impl: AssetLinesSource): LinesSource
+    @Binds internal abstract fun settings(impl: DataStoreSettingsRepository): SettingsRepository
+    @Binds internal abstract fun network(impl: ConnectivityNetworkMonitor): NetworkMonitor
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal object SettingsStoreModule {
+    @dagger.Provides
+    @Singleton
+    fun settingsStore(@ApplicationContext context: Context): DataStore<Preferences> =
+        PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
 }
 
 @Module

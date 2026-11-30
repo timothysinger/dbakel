@@ -13,6 +13,12 @@ interface FavoriteStopDao {
     @Upsert
     suspend fun upsert(stop: FavoriteStopEntity)
 
+    @Query("UPDATE favorite_stops SET name = :name WHERE stopId = :stopId")
+    suspend fun rename(stopId: String, name: String)
+
+    @Query("UPDATE favorite_stops SET position = :position WHERE stopId = :stopId")
+    suspend fun setPosition(stopId: String, position: Int)
+
     @Query("DELETE FROM favorite_stops WHERE stopId = :stopId")
     suspend fun delete(stopId: String)
 }

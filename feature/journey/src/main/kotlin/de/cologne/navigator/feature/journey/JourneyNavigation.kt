@@ -1,5 +1,7 @@
 package de.cologne.navigator.feature.journey
 
+import androidx.navigation.NavBackStackEntry
+import androidx.compose.runtime.remember
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -31,12 +33,32 @@ internal fun SavedStateHandle.journeyQuery(): JourneyQuery =
 
 internal fun SavedStateHandle.journeyId(): String = checkNotNull(get<String>("journeyId"))
 
-fun NavGraphBuilder.journeyScreen(onSearch: (JourneyQuery) -> Unit) {
-    composable<JourneyRoute> { JourneySearchScreen(onSearch = onSearch) }
+/** Schlüssel im `savedStateHandle` von [JourneyRoute]: Suche, mit der das Formular gefüllt wird (JSON). */
+private const val PREFILL_QUERY = "prefillQuery"
+
+/** Auf dem gerade geöffneten Eintrag [JourneyRoute] aufrufen: Das Formular übernimmt Start, Ziel, Zeit und Optionen. */
+fun NavBackStackEntry.setJourneyPrefill(query: JourneyQuery) {
+    savedStateHandle[PREFILL_QUERY] = RouteJson.encodeToString(JourneyQuery.serializer(), query)
 }
 
-fun NavGraphBuilder.journeyResultsScreen(onBack: () -> Unit, onOpenJourney: (String) -> Unit) {
-    composable<JourneyResultsRoute> { JourneyResultsScreen(onBack = onBack, onOpenJourney = onOpenJourney) }
+fun NavGraphBuilder.journeyScreen(onSearch: (JourneyQuery) -> Unit) {
+    composable<JourneyRoute> { entry ->
+        val prefill = remember {
+            entry.savedStateHandle.remove<String>(PREFILL_QUERY)
+                ?.let { runCatching { RouteJson.decodeFromString(JourneyQuery.serializer(), it) }.getOrNull() }
+        }
+        JourneySearchScreen(onSearch = onSearch, prefill = prefill)
+    }
+}
+
+fun NavGraphBuilder.journeyResultsScreen(
+    onBack: () -> Unit,
+    onOpenJourney: (String) -> Unit,
+    onEditSearch: (JourneyQuery) -> Unit,
+) {
+    composable<JourneyResultsRoute> {
+        JourneyResultsScreen(onBack = onBack, onOpenJourney = onOpenJourney, onEditSearch = onEditSearch)
+    }
 }
 
 fun NavGraphBuilder.journeyDetailScreen(onBack: () -> Unit) {

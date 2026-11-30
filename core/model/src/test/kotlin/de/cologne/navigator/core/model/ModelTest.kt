@@ -35,4 +35,22 @@ class ModelTest {
         val d = neumarkt.distanceTo(GeoPoint.COLOGNE_CENTER)
         assert(d in 900.0..1100.0) { "war $d" }
     }
+
+    @Test
+    fun `Verbindung beginnt mit dem Fussweg, Verspaetung der ersten Fahrt verschiebt ihn`() {
+        val t = Instant.parse("2026-11-29T08:00:00Z")
+        fun stop(name: String) = LegStop(name, null, 50.9, 6.9, null, null, null)
+        val walk = Leg.Walk(stop("Zuhause"), stop("Neumarkt"), t, t + 6.minutes, emptyList(), 450.0)
+        // Bahn planmäßig 08:07, 2 Minuten später; Fußweg danach planmäßig 08:17 bis 08:21, tatsächlich 08:19 bis 08:23
+        val tram = Leg.Transit(
+            stop("Neumarkt"), stop("Ehrenfeld"), t + 9.minutes, t + 19.minutes, emptyList(), t + 7.minutes, t + 17.minutes,
+            Line("3", TransportMode.TRAM), "Bocklemünd", "trip", emptyList(), isRealtime = true, isCancelled = false,
+        )
+        val walkEnd = Leg.Walk(stop("Ehrenfeld"), stop("Arbeit"), t + 19.minutes, t + 23.minutes, emptyList(), 300.0)
+        val journey = Journey("j", listOf(walk, tram, walkEnd))
+        assertEquals(t, journey.departure)
+        assertEquals(t - 2.minutes, journey.scheduledDeparture)
+        assertEquals(t + 23.minutes, journey.arrival)
+        assertEquals(t + 21.minutes, journey.scheduledArrival)
+    }
 }

@@ -1,12 +1,16 @@
 package de.cologne.navigator.feature.lines.trip
 
+import kotlinx.datetime.Instant
+import de.cologne.navigator.core.model.Stop
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.getValue
+import de.cologne.navigator.core.ui.component.ErrorMessage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -23,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,15 +55,22 @@ import kotlinx.datetime.Clock
 fun TripScreen(
     onBack: () -> Unit,
     onOpenLine: (String) -> Unit,
+    onOpenStop: (stop: Stop, time: Instant?, tripId: String) -> Unit = { _, _, _ -> },
     viewModel: TripViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    TripContent(state, onBack, onOpenLine) { viewModel.refresh(userInitiated = true) }
+    TripContent(state, onBack, onOpenLine, onOpenStop = onOpenStop) { viewModel.refresh(userInitiated = true) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TripContent(state: TripUiState, onBack: () -> Unit, onOpenLine: (String) -> Unit, onRefresh: () -> Unit) {
+internal fun TripContent(
+    state: TripUiState,
+    onBack: () -> Unit,
+    onOpenLine: (String) -> Unit,
+    onOpenStop: (stop: Stop, time: Instant?, tripId: String) -> Unit = { _, _, _ -> },
+    onRefresh: () -> Unit,
+) {
     val trip = state.trip
     Scaffold(
         topBar = {
@@ -89,16 +99,16 @@ internal fun TripContent(state: TripUiState, onBack: () -> Unit, onOpenLine: (St
             when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 trip == null -> LazyColumn(Modifier.fillMaxSize()) {
-                    item { Text("Fahrt konnte nicht geladen werden.", Modifier.padding(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item { ErrorMessage("Der Fahrtverlauf konnte nicht geladen werden.", onRetry = onRefresh) }
                 }
-                else -> TripBody(trip)
+                else -> TripBody(trip, onOpenStop)
             }
         }
     }
 }
 
 @Composable
-private fun TripBody(trip: Leg.Transit) {
+private fun TripBody(trip: Leg.Transit, onOpenStop: (stop: Stop, time: Instant?, tripId: String) -> Unit) {
     val color = trip.line.color?.let { Color(it) } ?: trip.line.mode.fallbackColor()
     val argb = color.toArgb().toLong() and 0xFFFFFFFFL
     val stops = remember(trip) { listOf(trip.from) + trip.intermediateStops + trip.to }
@@ -127,16 +137,37 @@ private fun TripBody(trip: Leg.Transit) {
                 bottom = index < stops.lastIndex,
                 smallDot = index in 1 until stops.lastIndex,
             ) {
-                TripStopRow(stop, trip.isRealtime, passed, emphasized = index == 0 || index == stops.lastIndex)
+                TripStopRow(
+                    stop,
+                    trip.isRealtime,
+                    passed,
+                    emphasized = index == 0 || index == stops.lastIndex,
+                    // Abfahrten an diesem Halt zu der Zeit, zu der diese Fahrt dort ist
+                    onClick = stop.stopId?.let { id ->
+                        { onOpenStop(Stop(id, stop.name, stop.lat, stop.lon), stop.time ?: stop.scheduledTime, trip.tripId) }
+                    },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun TripStopRow(stop: LegStop, realtime: Boolean, passed: Boolean, emphasized: Boolean) {
+private fun TripStopRow(stop: LegStop, realtime: Boolean, passed: Boolean, emphasized: Boolean, onClick: (() -> Unit)?) {
     val alpha = if (passed) 0.5f else 1f
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(onClickLabel = "Abfahrten an ${stop.name} zu dieser Zeit", onClick = onClick).testTag("tripStop:${stop.name}")
+                } else {
+                    Modifier
+                },
+            )
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(
                 stop.name,

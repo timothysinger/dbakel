@@ -19,6 +19,9 @@ interface SavedSearchRepository {
     suspend fun rename(id: Long, name: String)
     suspend fun delete(id: Long)
 
+    /** Neue Reihenfolge, z. B. nach Verschieben in den Einstellungen. */
+    suspend fun reorder(ids: List<Long>)
+
     /** Zuletzt gesuchte Verbindungen, neueste zuerst. */
     fun observeRecent(limit: Int = 8): Flow<List<Route>>
     suspend fun addRecent(route: Route)
@@ -48,6 +51,8 @@ internal class RoomSavedSearchRepository @Inject constructor(
     override suspend fun rename(id: Long, name: String) = saved.rename(id, name.trim())
 
     override suspend fun delete(id: Long) = saved.delete(id)
+
+    override suspend fun reorder(ids: List<Long>) = ids.forEachIndexed { index, id -> saved.setPosition(id, index) }
 
     override fun observeRecent(limit: Int) = recent.observeLatest(limit).map { list -> list.mapNotNull { decode(it.routeJson) } }
 

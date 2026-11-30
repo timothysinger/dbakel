@@ -1,6 +1,28 @@
 package de.cologne.navigator.navigation
 
+import de.cologne.navigator.feature.journey.setJourneyPrefill
+import de.cologne.navigator.feature.home.setPickedDestination
+import de.cologne.navigator.feature.home.stopPickerScreen
+import de.cologne.navigator.feature.home.StopPickerRoute
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import de.cologne.navigator.core.ui.component.LocalIsOnline
+import de.cologne.navigator.feature.journey.JourneyRoute
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -20,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -48,8 +71,10 @@ import de.cologne.navigator.feature.settings.settingsScreen
 fun CologneNavigatorAppUi(
     navController: NavHostController = rememberNavController(),
     knownLines: KnownLinesViewModel = hiltViewModel(),
+    appStatus: AppStatusViewModel = hiltViewModel(),
 ) {
     val lineIds by knownLines.ids.collectAsStateWithLifecycle()
+    val isOnline by appStatus.isOnline.collectAsStateWithLifecycle()
     // Jede Linienbox öffnet die Seite ihrer Linie; „Zurück“ führt auf die Seite davor
     val lineNavigator = remember(lineIds, navController) {
         LineNavigator(
@@ -57,29 +82,32 @@ fun CologneNavigatorAppUi(
             open = { navController.navigate(LineDetailRoute(it.overviewId)) },
         )
     }
-    CompositionLocalProvider(LocalLineNavigator provides lineNavigator) {
-        AppScaffold(navController)
+    CompositionLocalProvider(LocalLineNavigator provides lineNavigator, LocalIsOnline provides isOnline) {
+        AppScaffold(navController, isOnline)
     }
 }
 
 @Composable
-private fun AppScaffold(navController: NavHostController) {
+private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val showBottomBar = currentDestination?.hasRoute(SettingsRoute::class) != true
 
     Scaffold(
         bottomBar = {
-            if (showBottomBar) {
-                NavigationBar {
-                    TopLevelDestination.entries.forEach { destination ->
-                        NavigationBarItem(
-                            selected = currentDestination.isOn(destination),
-                            onClick = { navController.navigateToTopLevel(destination) },
-                            icon = { Icon(destination.icon, contentDescription = null) },
-                            // Immer einzeilig, auch auf schmalen Displays
-                            label = { Text(destination.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },
-                        )
+            Column {
+                if (!isOnline) OfflineBanner(withInsets = !showBottomBar)
+                if (showBottomBar) {
+                    NavigationBar {
+                        TopLevelDestination.entries.forEach { destination ->
+                            NavigationBarItem(
+                                selected = currentDestination.isOn(destination),
+                                onClick = { navController.onTabSelected(destination) },
+                                icon = { Icon(destination.icon, contentDescription = null) },
+                                // Immer einzeilig, auch auf schmalen Displays
+                                label = { Text(destination.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },
+                            )
+                        }
                     }
                 }
             }
@@ -88,19 +116,44 @@ private fun AppScaffold(navController: NavHostController) {
         NavHost(
             navController = navController,
             startDestination = HomeRoute,
-            modifier = Modifier.padding(padding),
+            // Abstände für Status- und Navigationsleiste sind hier schon berücksichtigt; ohne consumeWindowInsets
+            // rechnen Titelleisten (TopAppBar) die Statusleiste ein zweites Mal ein und die Seite beginnt zu tief
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
-            homeScreen(onOpenSettings = { navController.navigate(SettingsRoute) })
+            homeScreen(
+                onOpenSettings = { navController.navigate(SettingsRoute) },
+                onRunSearch = { query -> navController.navigate(JourneyResultsRoute(query)) },
+                onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) },
+                onOpenAlerts = { navController.onTabSelected(TopLevelDestination.ALERTS) },
+                onPickOnMap = { navController.navigate(StopPickerRoute) },
+            )
+            stopPickerScreen(
+                onBack = navController::popBackStack,
+                onPicked = { place ->
+                    // Zurück zum Startscreen; der übernimmt das Ziel und sucht (wie die Schnellsuche)
+                    navController.previousBackStackEntry?.setPickedDestination(place)
+                    navController.popBackStack()
+                },
+            )
             journeyScreen(onSearch = { query -> navController.navigate(JourneyResultsRoute(query)) })
             journeyResultsScreen(
                 onBack = navController::popBackStack,
                 onOpenJourney = { id -> navController.navigate(JourneyDetailRoute(id)) },
+                onEditSearch = { query ->
+                    // Frische Suchmaske im Tab „Route“, gefüllt mit dieser Suche
+                    navController.navigate(JourneyRoute) {
+                        popUpTo(navController.graph.findStartDestination().id)
+                        launchSingleTop = true
+                    }
+                    navController.currentBackStackEntry?.setJourneyPrefill(query)
+                },
             )
             journeyDetailScreen(onBack = navController::popBackStack)
             departuresScreen(onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) })
             departureBoardScreen(
                 onBack = navController::popBackStack,
                 onOpenTrip = { tripId -> navController.navigate(TripRoute(tripId)) },
+                onRouteHere = { query -> navController.navigate(JourneyResultsRoute(query)) },
             )
             linesScreen(onOpenLine = { id -> navController.navigate(LineDetailRoute(id)) })
             lineDetailScreen(
@@ -110,6 +163,7 @@ private fun AppScaffold(navController: NavHostController) {
             tripScreen(
                 onBack = navController::popBackStack,
                 onOpenLine = { id -> navController.navigate(LineDetailRoute(id)) },
+                onOpenStop = { stop, time, tripId -> navController.navigate(DepartureBoardRoute(stop, time, tripId)) },
             )
             alertsScreen()
             settingsScreen(onBack = navController::popBackStack)
@@ -117,8 +171,55 @@ private fun AppScaffold(navController: NavHostController) {
     }
 }
 
+/** Schmale Leiste über der Navigation, solange das Gerät kein Internet hat. */
+@Composable
+private fun OfflineBanner(withInsets: Boolean) {
+    Surface(color = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(if (withInsets) Modifier.navigationBarsPadding() else Modifier)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .testTag("offlineBanner")
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Default.WifiOff, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(
+                "Keine Internetverbindung – Daten sind evtl. nicht aktuell",
+                Modifier.padding(start = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+    }
+}
+
 private fun NavDestination?.isOn(destination: TopLevelDestination): Boolean =
     this?.hierarchy?.any { dest -> destination.routeClasses.any { dest.hasRoute(it) } } == true
+
+/**
+ * Tippen auf einen Tab: Normalerweise öffnet sich die zuletzt gesehene Ansicht dieses Tabs, auch wenn die zu
+ * einem anderen Bereich gehört (z. B. eine Linie, die aus der Abfahrtstafel geöffnet wurde).
+ * War man schon dort – der Tab ist markiert oder die aktuelle Ansicht wurde von ihm aus geöffnet –,
+ * führt das Tippen zur Standardansicht des Tabs zurück.
+ */
+private fun NavHostController.onTabSelected(destination: TopLevelDestination) {
+    val stack = currentBackStack.value.filter { it.destination !is NavGraph }
+    val current = stack.lastOrNull()?.destination
+    // Bereich, von dem aus die aktuellen Ansichten geöffnet wurden: erste Ansicht über „Start“, sonst „Start“
+    val rootTab = stack.getOrNull(1)?.destination
+        ?.let { first -> TopLevelDestination.entries.firstOrNull { first.hasRoute(it.route::class) } }
+        ?: TopLevelDestination.HOME
+    when {
+        destination == rootTab -> popBackStack(destination.route, inclusive = false)
+        current.isOn(destination) -> navigate(destination.route) {
+            // Aktuellen Stapel für seinen Tab merken, den angetippten Tab aber frisch öffnen
+            popUpTo(graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+        }
+        else -> navigateToTopLevel(destination)
+    }
+}
 
 private fun NavHostController.navigateToTopLevel(destination: TopLevelDestination) {
     navigate(destination.route) {

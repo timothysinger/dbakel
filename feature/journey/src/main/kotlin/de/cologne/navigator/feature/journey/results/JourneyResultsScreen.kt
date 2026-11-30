@@ -1,5 +1,16 @@
 package de.cologne.navigator.feature.journey.results
 
+import de.cologne.navigator.core.model.JourneyQuery
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material.icons.filled.SearchOff
+import de.cologne.navigator.core.ui.component.LocalIsOnline
+import de.cologne.navigator.core.ui.component.StatusMessage
+import de.cologne.navigator.core.ui.component.ErrorMessage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,14 +37,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -46,6 +54,8 @@ import kotlinx.datetime.Clock
 fun JourneyResultsScreen(
     onBack: () -> Unit,
     onOpenJourney: (String) -> Unit,
+    /** „Suche anpassen“: Suchmaske im Tab „Route“ mit dieser Suche vorausgefüllt. */
+    onEditSearch: (JourneyQuery) -> Unit = {},
     viewModel: JourneyResultsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -58,6 +68,7 @@ fun JourneyResultsScreen(
         onLater = viewModel::loadLater,
         onSave = viewModel::save,
         onUnsave = viewModel::unsave,
+        onEditSearch = { onEditSearch(state.query) },
     )
 }
 
@@ -72,6 +83,7 @@ internal fun JourneyResultsContent(
     onLater: () -> Unit,
     onSave: (String) -> Unit,
     onUnsave: () -> Unit,
+    onEditSearch: () -> Unit = {},
 ) {
     var showSaveDialog by remember { mutableStateOf(false) }
     val query = state.query
@@ -96,6 +108,9 @@ internal fun JourneyResultsContent(
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") } },
                 actions = {
+                    IconButton(onClick = onEditSearch, modifier = Modifier.testTag("editSearch")) {
+                        Icon(Icons.Default.Tune, contentDescription = "Suche anpassen")
+                    }
                     if (state.savedSearchId != null) {
                         IconButton(onClick = onUnsave) {
                             Icon(Icons.Default.Star, contentDescription = "Gespeicherte Suche entfernen", tint = MaterialTheme.colorScheme.primary)
@@ -117,13 +132,15 @@ internal fun JourneyResultsContent(
                 state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 state.journeys.isEmpty() -> LazyColumn(Modifier.fillMaxSize()) {
                     item {
-                        Text(
-                            if (state.hasError) "Verbindungen konnten nicht geladen werden. Zum Aktualisieren nach unten ziehen."
-                            else "Keine Verbindung gefunden. Vielleicht helfen andere Optionen, z. B. mehr Fußweg oder weitere Verkehrsmittel.",
-                            modifier = Modifier.fillMaxWidth().padding(32.dp),
-                            textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (state.hasError) {
+                            ErrorMessage("Die Verbindungen konnten nicht geladen werden.", onRetry = onRefresh)
+                        } else {
+                            StatusMessage(
+                                "Keine Verbindung gefunden",
+                                detail = "Vielleicht helfen andere Optionen, z. B. mehr Fußweg oder weitere Verkehrsmittel.",
+                                icon = Icons.Default.SearchOff,
+                            )
+                        }
                     }
                 }
                 else -> LazyColumn(
@@ -138,7 +155,15 @@ internal fun JourneyResultsContent(
                         JourneyCard(journey, onClick = { onOpenJourney(journey.id) })
                     }
                     if (state.pagingError) {
-                        item { Text("Weitere Verbindungen konnten nicht geladen werden.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                        item {
+                            Text(
+                                if (LocalIsOnline.current) "Weitere Verbindungen konnten nicht geladen werden. Bitte noch einmal tippen."
+                                else "Keine Internetverbindung. Weitere Verbindungen können nicht geladen werden.",
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
                     }
                     if (state.laterCursor != null) {
                         item { PagingButton("Später", state.loadingLater, onLater) }

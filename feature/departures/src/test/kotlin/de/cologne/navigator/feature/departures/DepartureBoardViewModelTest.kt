@@ -25,9 +25,9 @@ class DepartureBoardViewModelTest {
     private val favorites = FakeFavoriteStopsRepository()
     private val clock = FixedClock()
 
-    private fun viewModel() = DepartureBoardViewModel(
+    private fun viewModel(extra: Map<String, Any?> = emptyMap()) = DepartureBoardViewModel(
         SavedStateHandle(
-            mapOf("stopId" to NEUMARKT.id, "name" to NEUMARKT.name, "lat" to NEUMARKT.lat, "lon" to NEUMARKT.lon),
+            mapOf("stopId" to NEUMARKT.id, "name" to NEUMARKT.name, "lat" to NEUMARKT.lat, "lon" to NEUMARKT.lon) + extra,
         ),
         departures,
         favorites,
@@ -37,10 +37,51 @@ class DepartureBoardViewModelTest {
             override suspend fun alerts(forceRefresh: Boolean) = AlertsSnapshot(list, NOW)
             override suspend fun alertsFor(lineId: String) = list
         },
+        location,
     )
+
+    private val location = FakeLocationProvider()
+
+    @Test
+    fun `Verbindung hierher vom aktuellen Standort, ohne Standort Hinweis`() = runTest {
+        val vm = viewModel()
+        assertEquals(null, vm.routeHere())
+        assertTrue(vm.state.value.locationError)
+
+        location.permission = true
+        location.location = de.cologne.navigator.core.model.GeoPoint(50.94, 6.95)
+        val query = vm.routeHere()!!
+        assertEquals(de.cologne.navigator.core.model.Place.Kind.CURRENT_LOCATION, query.from.kind)
+        assertEquals(NEUMARKT.id, query.to.stopId)
+        assertEquals(null, query.time)
+        assertFalse(vm.state.value.locationError)
+    }
 
     private val tram = departure("18", TransportMode.TRAM, inMinutes = 2, delay = 3)
     private val bus = departure("136", TransportMode.BUS, inMinutes = 5)
+
+    @Test
+    fun `aus dem Fahrtverlauf Abfahrten ab der Zeit der Fahrt, Fahrt hervorgehoben, Jetzt wechselt zurueck`() = runTest {
+        // Fahrt kommt um +40 an; eine andere Abfahrt kurz davor darf nicht erscheinen, eine danach schon
+        val own = departure("4", TransportMode.TRAM, inMinutes = 40)
+        val before = departure("13", TransportMode.TRAM, inMinutes = 38, delay = 1)
+        val after = departure("18", TransportMode.TRAM, inMinutes = 42)
+        departures.departures = listOf(before, own, after)
+        val at = NOW + 40.minutes
+        val vm = viewModel(mapOf("timeIso" to at.toString(), "highlightTripId" to own.tripId))
+        vm.refresh()
+        assertEquals(listOf(own, after), vm.state.value.departures)
+        assertEquals(at, vm.state.value.atTime)
+        assertEquals(own.tripId, vm.state.value.highlightTripId)
+        assertEquals(at - 2.minutes, departures.lastTime)
+
+        departures.departures = listOf(tram, bus)
+        vm.showNow()
+        assertEquals(null, vm.state.value.atTime)
+        assertEquals(null, vm.state.value.highlightTripId)
+        assertEquals(null, departures.lastTime)
+        assertEquals(listOf(tram, bus), vm.state.value.departures)
+    }
 
     @Test
     fun `laedt Abfahrten und merkt sich den Zeitpunkt`() = runTest {

@@ -1,5 +1,6 @@
 package de.cologne.navigator.core.data
 
+import de.cologne.navigator.core.model.decodePolyline
 import de.cologne.navigator.core.model.Line
 import de.cologne.navigator.core.model.LineDirection
 import de.cologne.navigator.core.model.LineStop
@@ -26,7 +27,12 @@ internal data class LineDto(
 )
 
 @Serializable
-internal data class DirectionDto(val headsign: String, val stops: List<StopDto>)
+internal data class DirectionDto(
+    val headsign: String,
+    val stops: List<StopDto>,
+    /** Google-Polyline mit Genauigkeit 5, erzeugt von `tools/gtfs-import/fetch_shapes.py`. */
+    val shape: String? = null,
+)
 
 @Serializable
 internal data class StopDto(val name: String, val lat: Double, val lon: Double)
@@ -38,7 +44,13 @@ internal fun parseLines(text: String): List<TransitLine> =
         val mode = runCatching { TransportMode.valueOf(dto.mode) }.getOrNull() ?: return@mapNotNull null
         TransitLine(
             line = Line(dto.name, mode, color = dto.color.toArgb(), textColor = dto.textColor.toArgb()),
-            directions = dto.directions.map { d -> LineDirection(d.headsign, d.stops.map { LineStop(it.name, it.lat, it.lon) }) },
+            directions = dto.directions.map { d ->
+                LineDirection(
+                    headsign = d.headsign,
+                    stops = d.stops.map { LineStop(it.name, it.lat, it.lon) },
+                    geometry = d.shape?.let { runCatching { decodePolyline(it, precision = 5) }.getOrNull() }.orEmpty(),
+                )
+            },
         )
     }
 

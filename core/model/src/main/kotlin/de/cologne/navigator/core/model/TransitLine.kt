@@ -12,6 +12,8 @@ data class LineStop(
 data class LineDirection(
     val headsign: String,
     val stops: List<LineStop>,
+    /** Streckenverlauf aus der App-Datei (einmalig von einer echten Fahrt übernommen); leer, wenn keiner bekannt ist. */
+    val geometry: List<GeoPoint> = emptyList(),
 )
 
 /** Eine Linie mit ihren Richtungen, z. B. Stadtbahn 18 Buchheim ↔ Bonn Hbf. */

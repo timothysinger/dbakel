@@ -1,5 +1,6 @@
 package de.cologne.navigator.navigation
 
+import de.cologne.navigator.feature.home.StopPickerRoute
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DepartureBoard
 import androidx.compose.material.icons.filled.Home
@@ -27,7 +28,7 @@ enum class TopLevelDestination(
     /** Alle Ziele, bei denen dieser Bereich in der Leiste markiert ist. */
     val routeClasses: List<KClass<*>>,
 ) {
-    HOME("Start", Icons.Default.Home, HomeRoute, listOf(HomeRoute::class)),
+    HOME("Start", Icons.Default.Home, HomeRoute, listOf(HomeRoute::class, StopPickerRoute::class)),
     JOURNEY(
         "Route",
         Icons.Default.Route,

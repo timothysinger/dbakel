@@ -1,4 +1,4 @@
-# Cologne Navigator
+# KVBesser (Projekt „Cologne Navigator“)
 
 Persönliche Android-App für den ÖPNV in Köln: Verbindungen mit KVB, S-Bahn und Fußwegen,
 Live-Abfahrten, Linieninfo, Meldungen und gespeicherte Suchen.
@@ -12,7 +12,11 @@ Der Plan steht in [`docs/PROJEKTPLAN.md`](docs/PROJEKTPLAN.md).
 - Phase 2 (Routing): Verbindungssuche mit Optionen, Ergebnisse mit früher/später, Details mit Karte, gespeicherte Suchen und Verlauf
 - Phase 3 (Linieninfo): Linienübersicht, Liniendetail mit Karte und Umsteigelinien, Fahrtverlauf aus der Abfahrtstafel
 - Phase 4 (Meldungen): KVB-Meldungen von der Seite „Betriebslage“, Hinweise an Linien und Abfahrten; DB-Meldungen als Link auf zuginfo.nrw
-- Übrige Bereiche: noch Platzhalter
+- Phase 5 (Feinschliff): Startscreen mit gespeicherten Suchen, Favoriten und „In der Nähe“, Einstellungen
+  (Design, Verwalten, Verlauf, Lizenzen), Fehlerzustände mit „Erneut versuchen“, Offline-Hinweis,
+  Kontraste und TalkBack-Beschriftungen
+- Danach: Linienkarte mit Ein-/Ausblenden (einzeln, nach Verkehrsmittel, alle), Abfahrten an einem Halt zur Zeit
+  einer Fahrt (aus dem Fahrtverlauf)
 
 ## Aufbau
 
@@ -62,6 +66,7 @@ Sie wird aus den Fahrplandaten von gtfs.de erzeugt; die Linienfarben kommen von 
 ```bash
 pip install duckdb
 python3 tools/gtfs-import/import_lines.py
+python3 tools/gtfs-import/fetch_shapes.py   # Streckenverläufe von Transitous (einige Minuten)
 ```
 
 Ohne `--gtfs-dir` lädt das Skript die Fahrplandaten (~350 MB) selbst herunter.

@@ -1,5 +1,6 @@
 # Cologne Navigator – Hinweise für die Arbeit am Projekt
 
+App-Name „KVBesser“ (Projekt, Paket und User-Agent heißen weiter „Cologne Navigator“).
 Persönliche Android-App (Kotlin, Jetpack Compose) für den ÖPNV in Köln. Nur für den Eigengebrauch.
 Plan und Stand: `docs/PROJEKTPLAN.md`. Aufbau, Bauen, Datenquellen: `README.md`.
 Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
@@ -11,9 +12,9 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - Alles lokal Mögliche:
   ```bash
   ./gradlew assembleDebug assembleRelease :core:model:test :core:network:testDebugUnitTest \
-    :core:ui:testDebugUnitTest :core:data:testDebugUnitTest :feature:departures:testDebugUnitTest \
+    :core:ui:testDebugUnitTest :core:data:testDebugUnitTest :core:map:testDebugUnitTest :feature:departures:testDebugUnitTest \
     :feature:journey:testDebugUnitTest :feature:lines:testDebugUnitTest :feature:alerts:testDebugUnitTest \
-    :app:compileDebugUnitTestKotlin -x :app:hiltAggregateDepsDebugUnitTest
+    :feature:home:testDebugUnitTest :feature:settings:testDebugUnitTest :app:compileDebugUnitTestKotlin -x :app:hiltAggregateDepsDebugUnitTest
   ```
 - **Die UI-Tests der App (`app/src/test/.../NavigationTest.kt`, Robolectric + Hilt) laufen nur auf
   GitHub Actions.** Lokal liefert Maven Central `nativeruntime-dist-compat` (158 MB) über den Proxy
@@ -31,11 +32,37 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   sie; die Logik dahinter wird in ViewModel-Tests geprüft.
 - **Navigationsargumente:** ViewModels lesen sie direkt aus `SavedStateHandle` (z. B. `boardStop()`,
   `journeyQuery()`, `lineId()`), nicht mit `toRoute()` – das braucht Android-Klassen und bricht JVM-Tests.
-- **Karte (MapLibre)** läuft nicht unter Robolectric: Tests setzen `LocalMapsEnabled provides false`.
+- **Karte (MapLibre)** im TextureView-Modus (`textureMode(true)`), damit sie bei Seitenwechseln mit ausblendet
+  (SurfaceView blieb kurz stehen). Läuft nicht unter Robolectric: Tests setzen `LocalMapsEnabled provides false`.
   Kartenverhalten (Gesten, Zoom, Etiketten) kann nur der Nutzer auf dem Handy prüfen – so auch sagen.
 - **Signatur:** `app/debug.keystore` ist bewusst eingecheckt (fester Debug-Schlüssel), damit lokale und
   GitHub-APKs sich gegenseitig updaten lassen. `versionCode` = Minuten seit 1.1.2026. Debug-APK nur `arm64-v8a`.
 - **Gradle-Skripte:** `java.time` ist dort von der `java`-Erweiterung verdeckt – oben importieren.
+- **Fehler und Leerzustände** über `ErrorMessage`/`StatusMessage` aus `core:ui`; `LocalIsOnline` (aus dem
+  `NetworkMonitor`) entscheidet zwischen „Keine Internetverbindung“ und „… nicht erreichbar“.
+- **Farben für Verspätungen** (`DelayColors`) hängen vom Design ab und sind daher nur in Composables lesbar.
+- **„Wohin?“** auf dem Startscreen ist eine Schnellsuche nur fürs Ziel (Vorschläge, kein Standort/keine Nähe).
+  Die Suchmaske von „Route“ erscheint dabei nie: Der Startscreen bleibt stehen, bis der Standort da ist
+  (`HomeViewModel.quickQuery`, Standort schon beim Antippen des Felds per `prefetchLocation`), dann öffnet sich
+  direkt die Ergebnisliste (wie bei gespeicherten Suchen). Feldtext über `TextFieldValue` (Cursor am Ende).
+- **Ziel auf der Karte** (Kartensymbol im Feld „Wohin?“, `StopPickerRoute` in `feature:home`): Halte aus
+  `lines.json` (Stadtbahn/S-Bahn immer klein sichtbar, Bus erst beim Zoomen, Namen ab Zoom 13), Stadtbahnnetz blass.
+  `RouteMap(onMarkerClick = …)` wählt den nächsten Halt in Fingerbreite. „Verbindung suchen“ sucht die
+  Transitous-Haltestelle zur Lage (sonst Koordinaten), gibt das Ziel per `setPickedDestination` an den Startscreen
+  zurück und startet dort die Schnellsuche.
+- **Verbindung hierher** (Abfahrtstafel, Knopf oben): Standort ermitteln, dann direkt `JourneyResultsRoute`.
+- **Suche anpassen** (Ergebnisliste): frische `JourneyRoute`, Formular per `setJourneyPrefill` mit der Suche gefüllt.
+- **Karte zentrieren:** Knopf oben rechts in jeder `RouteMap` (Linienkarte: „Linien“-Knopf daher oben links);
+  nutzt `currentObscuredBottom` (aktuelle Listenhöhe). Tippen auf die verkleinerte Karte: Liste in die Ausgangsstellung
+  und neu zentrieren (`recenterKey`). Bei der Zielauswahl sind auch Namen antippbar.
+- **Stationsnamen auf Karten** gekürzt (`mapStopName`: ohne „Köln“, ohne Stadtteil außer bei „Bf“, „West“, „Markt“ …).
+- **Zeiten einer Verbindung** (Karte, Startscreen): `Journey.departure/arrival` inklusive Fußwege, Planzeit über
+  `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.
+- **Linienkarte** (Tab „Linien“, Umschalter Liste/Karte): Verläufe aus `lines.json` (`LineDirection.geometry`),
+  ohne Verlauf geradlinig durch die Halte. Endhalte dort klein (`MapMarker.compact`), aber immer sichtbar. Auswahl in `AppSettings.mapLines` (`null` = alle Stadtbahnen).
+  `RouteMap(fitKey = …, avoidLines = false)`: einmal einpassen, keine Ausweich-Hindernisse (Leistung).
+- **Abfahrtstafel zu einer Zeit:** `DepartureBoardRoute(stop, time, highlightTripId)`; aus dem Fahrtverlauf per
+  Antippen eines Halts (Zeit der Fahrt dort, 2 min früher angefragt, Fahrt hervorgehoben, „Jetzt“ wechselt zurück).
 - **Feature-Module** hängen nicht voneinander ab. Gemeinsames gehört nach `core:*`; Navigation zwischen
   Features verdrahtet `app` (`CologneNavigatorAppUi`). Linienboxen öffnen die Linie über `LocalLineNavigator`.
 
@@ -45,7 +72,8 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   ohne Garantie – für den Eigengebrauch vom Nutzer akzeptiert, nicht erneut thematisieren.
   Zeiten kommen in UTC, Anzeige immer in `Europe/Berlin`. User-Agent: `CologneNavigator/0.1 (private Android app)`.
 - **Linien:** `app/src/main/assets/lines.json`, erzeugt mit `tools/gtfs-import/import_lines.py`
-  (gtfs.de-Fahrplandaten + Farben von Transitous). gtfs.de hat nur gekürzte Haltestellen-IDs; die
+  (gtfs.de-Fahrplandaten + Farben von Transitous), danach `tools/gtfs-import/fetch_shapes.py`: Streckenverläufe
+  je Richtung (Feld `shape`, Polyline Genauigkeit 5) von einer echten Transitous-Fahrt, weil gtfs.de keine shapes hat. gtfs.de hat nur gekürzte Haltestellen-IDs; die
   Transitous-Haltestelle wird bei Bedarf über die Lage ermittelt (`LineRepository.resolveStop`).
 - **Meldungen:** KVB von der Webseite „Betriebslage“ (windows-1252, Jsoup). DB nur als Link auf zuginfo.nrw:
   verkehrslage.db.info und zuginfo.nrw laden ihre Daten über interne, geschützte Schnittstellen – nicht anzapfen.
@@ -56,10 +84,17 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - Untere Leiste: Start, Route, Abfahrten, Linien, Infos (einzeilig).
 - Karten in Verbindung, Linie und Fahrtverlauf: Liste als Sheet mit drei Stellungen (120 dp Karte /
   260 dp Karte / 120 dp Liste), Tippen auf die Karte setzt nur zurück, wenn die Karte kleiner als in der
-  Ausgangsstellung ist; Griff 40 × 5 dp; keine Start-/Zielmarker; Zwischenhalte dezent; Stationsname mit Pfeil beim Antippen.
+  Ausgangsstellung ist; Griff 40 × 5 dp. Kein Tooltip beim Antippen einer Station (vom Nutzer entfernt).
+- Karten-Beschriftung (`RouteMap`): Namen der Ein-/Ausstiege bzw. Linienenden immer als Text mit weißem Halo
+  (kein Hintergrund); Zwischenhalte erst ab Zoom 11,5, ihre Namen ab Zoom 13. Ziel mit eigenem Namen (Vorrang, neben/unter dem Pin). Gleiche Namen am Umstieg nur einmal. Unsichtbare Hindernis-Ebenen auf
+  Linien und Punkten liegen ganz oben, damit Namen nie Linien verdecken. Erstes Einpassen lässt Rand für die Namen.
+  Verbindungen: Startpunkt als blauer Punkt, Ziel als roter Pin (`MapMarker.Kind`). Schrift „Noto Sans“ (OpenFreeMap).
+- App-Icon: vom Nutzer geliefertes Bild (Flamme + Schriftzug „KVBesser“), Quellen in `docs/icon/`, als
+  adaptives Icon in `mipmap-*/ic_launcher_foreground.png` (Hintergrund #C8010F).
 - Linienboxen mit U-Symbol (Stadtbahn) bzw. S-Symbol (S-Bahn, ohne doppeltes „S“) in der Box.
 - Hinweis ohne Echtzeit: gelb, Text „Keine Live-Daten“.
-- Nicht gewünscht: Aufzugsdaten, KVB-Rad.
+- Startscreen und Einstellungen beginnen auf derselben Höhe wie die anderen Seiten (`consumeWindowInsets` am `NavHost`).
+- Nicht gewünscht: Aufzugsdaten, KVB-Rad, Standard-Optionen der Suche in den Einstellungen (Optionen nur in der Suche).
 
 ## Arbeitsweise
 

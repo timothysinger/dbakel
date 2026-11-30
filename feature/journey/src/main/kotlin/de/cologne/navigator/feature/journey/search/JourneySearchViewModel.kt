@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.journey.search
 
+import de.cologne.navigator.core.model.GeoPoint
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -235,6 +236,23 @@ class JourneySearchViewModel @Inject constructor(
         point ?: return null
         fun Place.resolved() = if (kind == Place.Kind.CURRENT_LOCATION) Place.currentLocation(point) else this
         return route.copy(from = route.from.resolved(), to = route.to.resolved()).toQuery()
+    }
+
+    /** Übernimmt eine Suche vollständig ins Formular (Start, Ziel, Zeit, Optionen), z. B. aus „Suche anpassen“. */
+    fun fillFrom(query: JourneyQuery) = _form.update {
+        val time = query.time
+        it.copy(
+            from = query.from,
+            to = query.to,
+            options = query.options,
+            time = when {
+                time == null -> TimeChoice.Now
+                query.arriveBy -> TimeChoice.Arrival(time)
+                else -> TimeChoice.Departure(time)
+            },
+            picker = null,
+            locationError = false,
+        )
     }
 
     /** Übernimmt eine Verbindung ins Formular, z. B. zum Anpassen von Zeit oder Optionen. */

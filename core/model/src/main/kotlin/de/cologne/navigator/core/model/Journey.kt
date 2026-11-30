@@ -58,8 +58,18 @@ data class Journey(
     val id: String,
     val legs: List<Leg>,
 ) {
+    /** Beginn der Verbindung, mit einem Fußweg zur ersten Haltestelle also der Beginn des Fußwegs. */
     val departure: Instant get() = legs.first().start
+    /** Ende der Verbindung, mit einem Fußweg am Schluss also dessen Ende. */
     val arrival: Instant get() = legs.last().end
+
+    /** [departure] laut Fahrplan: um die Verspätung der ersten Fahrt verschoben, Fußwege eingerechnet. */
+    val scheduledDeparture: Instant
+        get() = departure - (transitLegs.firstOrNull()?.let { it.start - it.scheduledStart } ?: Duration.ZERO)
+
+    /** [arrival] laut Fahrplan: um die Verspätung der letzten Fahrt verschoben, Fußwege eingerechnet. */
+    val scheduledArrival: Instant
+        get() = arrival - (transitLegs.lastOrNull()?.let { it.end - it.scheduledEnd } ?: Duration.ZERO)
     val duration: Duration get() = arrival - departure
     val transitLegs: List<Leg.Transit> get() = legs.filterIsInstance<Leg.Transit>()
     val transfers: Int get() = (transitLegs.size - 1).coerceAtLeast(0)

@@ -4,6 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import de.cologne.navigator.core.data.AlertRepository
 import de.cologne.navigator.core.data.AlertsSnapshot
 import de.cologne.navigator.core.data.LineRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import de.cologne.navigator.core.model.ThemeMode
+import de.cologne.navigator.core.model.AppSettings
+import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.model.AlertSource
 import de.cologne.navigator.core.model.ServiceAlert
 import de.cologne.navigator.core.model.GeoPoint
@@ -86,13 +90,50 @@ class LinesViewModelTests {
 
     private val repo = FakeLineRepository()
     private val alertRepo = FakeAlertRepository()
+    private val settings = object : SettingsRepository {
+        val state = MutableStateFlow(AppSettings())
+        override val settings = state
+        override suspend fun setThemeMode(mode: ThemeMode) { state.value = state.value.copy(themeMode = mode) }
+        override suspend fun setMapLines(lineIds: Set<String>) { state.value = state.value.copy(mapLines = lineIds) }
+    }
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @Test
+    fun `Linienkarte zeigt anfangs alle Stadtbahnen, Auswahl wird gespeichert`() = runTest {
+        val vm = LinesViewModel(repo, alertRepo, settings)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        assertEquals(setOf("TRAM:1", "TRAM:18"), vm.state.value.visibleOnMap)
+        assertTrue(vm.state.value.allVisible(TransportMode.TRAM))
+
+        vm.toggleLine("TRAM:18")
+        assertEquals(setOf("TRAM:1"), vm.state.value.visibleOnMap)
+        assertEquals(setOf("TRAM:1"), settings.state.value.mapLines)
+
+        // Schnelleinstellung Busse: einblenden, beim zweiten Tippen wieder aus
+        vm.toggleMode(TransportMode.BUS)
+        assertEquals(setOf("TRAM:1", "BUS:136"), vm.state.value.visibleOnMap)
+        assertTrue(vm.state.value.allVisible(TransportMode.BUS))
+        vm.toggleMode(TransportMode.BUS)
+        assertEquals(setOf("TRAM:1"), vm.state.value.visibleOnMap)
+
+        // Stadtbahnen nicht alle sichtbar: Tippen blendet alle ein
+        vm.toggleMode(TransportMode.TRAM)
+        assertEquals(setOf("TRAM:1", "TRAM:18"), vm.state.value.visibleOnMap)
+
+        vm.showAllLines()
+        assertEquals(setOf("TRAM:1", "TRAM:18", "SUBURBAN:S12", "BUS:136"), vm.state.value.visibleOnMap)
+        vm.hideAllLines()
+        assertTrue(vm.state.value.visibleOnMap.isEmpty())
+
+        vm.setShowMap(true)
+        assertTrue(vm.state.value.showMap)
+    }
     @After fun tearDown() = Dispatchers.resetMain()
 
     @Test
     fun `Uebersicht gruppiert nach Stadtbahn, S-Bahn, Bus`() = runTest {
-        val vm = LinesViewModel(repo, alertRepo)
+        val vm = LinesViewModel(repo, alertRepo, settings)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         val s = vm.state.value
         assertEquals(listOf(TransportMode.TRAM, TransportMode.SUBURBAN, TransportMode.BUS), s.groups.map { it.mode })
@@ -101,7 +142,7 @@ class LinesViewModelTests {
 
     @Test
     fun `Uebersicht markiert Linien mit Meldung, Detail zeigt sie`() = runTest {
-        val vm = LinesViewModel(repo, alertRepo)
+        val vm = LinesViewModel(repo, alertRepo, settings)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         assertEquals(setOf("TRAM:18"), vm.state.value.linesWithAlerts)
         assertEquals(listOf("Störung Linie 18"), detail().state.value.alerts.map { it.title })
@@ -110,7 +151,7 @@ class LinesViewModelTests {
 
     @Test
     fun `Suche nach Nummer und nach Halt`() = runTest {
-        val vm = LinesViewModel(repo, alertRepo)
+        val vm = LinesViewModel(repo, alertRepo, settings)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         vm.onQueryChange("s12")
         assertEquals(listOf("S12"), vm.state.value.groups.flatMap { it.lines }.map { it.line.name })

@@ -1,5 +1,22 @@
 package de.cologne.navigator.feature.departures.board
 
+import de.cologne.navigator.core.model.JourneyQuery
+import androidx.compose.material.icons.filled.Directions
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.Manifest
+import de.cologne.navigator.core.ui.format.formatDayAndTime
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.DepartureBoard
+import de.cologne.navigator.core.ui.component.StatusMessage
+import de.cologne.navigator.core.ui.component.ErrorMessage
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Warning
@@ -32,13 +48,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -73,9 +86,23 @@ private val CLOCK_TICK = 15.seconds
 fun DepartureBoardScreen(
     onBack: () -> Unit,
     onOpenTrip: (String) -> Unit,
+    /** „Verbindung hierher“: Suche vom aktuellen Standort zu dieser Haltestelle. */
+    onRouteHere: (JourneyQuery) -> Unit = {},
     viewModel: DepartureBoardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val routePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        scope.launch { viewModel.routeHere()?.let(onRouteHere) }
+    }
+    val routeHere = {
+        if (viewModel.hasLocationPermission()) {
+            scope.launch { viewModel.routeHere()?.let(onRouteHere) }
+        } else {
+            routePermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+        Unit
+    }
 
     // Aktualisieren, solange der Screen sichtbar ist
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -103,6 +130,8 @@ fun DepartureBoardScreen(
         onToggleMode = viewModel::toggleMode,
         onToggleFavorite = viewModel::toggleFavorite,
         onOpenTrip = onOpenTrip,
+        onShowNow = viewModel::showNow,
+        onRouteHere = routeHere,
     )
 }
 
@@ -116,6 +145,8 @@ internal fun DepartureBoardContent(
     onToggleMode: (TransportMode) -> Unit,
     onToggleFavorite: () -> Unit,
     onOpenTrip: (String) -> Unit = {},
+    onShowNow: () -> Unit = {},
+    onRouteHere: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -138,6 +169,13 @@ internal fun DepartureBoardContent(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onRouteHere, enabled = !state.locating, modifier = Modifier.testTag("routeHere")) {
+                        if (state.locating) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.Directions, contentDescription = "Verbindung hierher")
+                        }
+                    }
                     IconButton(onClick = onToggleFavorite) {
                         if (state.isFavorite) {
                             Icon(Icons.Default.Star, contentDescription = "Favorit entfernen", tint = MaterialTheme.colorScheme.primary)
@@ -160,12 +198,19 @@ internal fun DepartureBoardContent(
                 state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                state.departures.isEmpty() -> EmptyState(
-                    if (state.hasError) "Abfahrten konnten nicht geladen werden. Zum Aktualisieren nach unten ziehen."
-                    else "Keine Abfahrten in nächster Zeit.",
-                    showOffline = state.hasError,
-                )
+                state.departures.isEmpty() -> EmptyState(hasError = state.hasError, onRetry = onRefresh)
                 else -> LazyColumn(Modifier.fillMaxSize().testTag("departureList")) {
+                    if (state.locationError) {
+                        item {
+                            Text(
+                                "Standort nicht verfügbar. Ist die Standortfreigabe aktiv?",
+                                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                    state.atTime?.let { at -> item { AtTimeHint(at, onShowNow) } }
                     if (state.availableModes.size > 1) {
                         item { ModeFilter(state.availableModes, state.selectedModes, onToggleMode) }
                     }
@@ -175,12 +220,30 @@ internal fun DepartureBoardContent(
                             now,
                             hasAlert = "${departure.line.mode}:${departure.line.name}" in state.linesWithAlerts,
                             onClick = { onOpenTrip(departure.tripId) },
+                            highlighted = departure.tripId == state.highlightTripId,
                         )
                         HorizontalDivider(Modifier.padding(start = 96.dp))
                     }
                 }
             }
         }
+    }
+}
+
+/** Hinweis, dass die Tafel nicht ab jetzt zeigt, mit Knopf zurück zu „jetzt“. */
+@Composable
+private fun AtTimeHint(at: Instant, onShowNow: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp).testTag("atTimeHint"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.Schedule, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(
+            "Abfahrten ab ${formatDayAndTime(at, Clock.System.now())}",
+            Modifier.weight(1f).padding(start = 8.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        TextButton(onClick = onShowNow) { Text("Jetzt") }
     }
 }
 
@@ -206,7 +269,14 @@ private fun ModeFilter(
 }
 
 @Composable
-internal fun DepartureRow(departure: Departure, now: Instant, hasAlert: Boolean = false, onClick: () -> Unit = {}) {
+internal fun DepartureRow(
+    departure: Departure,
+    now: Instant,
+    hasAlert: Boolean = false,
+    onClick: () -> Unit = {},
+    /** Die Fahrt, von der aus die Tafel geöffnet wurde. */
+    highlighted: Boolean = false,
+) {
     val delay = departure.delayMinutes
     val timeColor = when {
         departure.isCancelled -> DelayColors.Major
@@ -225,13 +295,14 @@ internal fun DepartureRow(departure: Departure, now: Instant, hasAlert: Boolean 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (highlighted) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
             .clickable(onClick = onClick)
             .testTag("departure:${departure.line.name}:${departure.headsign}")
             .semantics(mergeDescendants = true) { contentDescription = description }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LineBadge(departure.line, Modifier.width(80.dp))
+        LineBadge(departure.line, Modifier.widthIn(min = 80.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(
                 departure.headsign,
@@ -281,19 +352,18 @@ internal fun DepartureRow(departure: Departure, now: Instant, hasAlert: Boolean 
 }
 
 @Composable
-private fun EmptyState(text: String, showOffline: Boolean) {
+private fun EmptyState(hasError: Boolean, onRetry: () -> Unit) {
     // Scrollbar, damit Pull to refresh auch im leeren Zustand funktioniert
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            Column(
-                Modifier.fillMaxWidth().padding(32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (showOffline) {
-                    Icon(Icons.Default.CloudOff, contentDescription = null, modifier = Modifier.size(40.dp), tint = Color.Gray)
-                }
-                Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (hasError) {
+                ErrorMessage("Die Abfahrten konnten nicht geladen werden.", onRetry = onRetry)
+            } else {
+                StatusMessage(
+                    "Keine Abfahrten in nächster Zeit",
+                    detail = "Vielleicht fährt hier gerade nichts, z. B. nachts.",
+                    icon = Icons.Default.DepartureBoard,
+                )
             }
         }
     }

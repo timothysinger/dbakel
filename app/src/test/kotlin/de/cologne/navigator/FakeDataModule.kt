@@ -14,6 +14,10 @@ import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.StopRepository
+import de.cologne.navigator.core.data.NetworkMonitor
+import de.cologne.navigator.core.data.SettingsRepository
+import de.cologne.navigator.core.model.AppSettings
+import de.cologne.navigator.core.model.ThemeMode
 import de.cologne.navigator.core.data.di.DataModule
 import de.cologne.navigator.core.model.AlertSource
 import de.cologne.navigator.core.model.Departure
@@ -40,6 +44,12 @@ import kotlinx.datetime.Clock
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.minutes
 
+/** Netzstatus zum Umschalten im Test. */
+class TestNetworkMonitor : NetworkMonitor {
+    val online = MutableStateFlow(true)
+    override val isOnline = online
+}
+
 val TEST_EHRENFELD = Place("Köln Ehrenfeld Bf", 50.9516, 6.9177, stopId = "de-DELFI_de:05315:14201", area = "Ehrenfeld, Köln")
 val TEST_NEUMARKT = Stop("de-DELFI_de:05315:11111:1:11", "Köln Neumarkt", 50.93577, 6.947732, setOf(TransportMode.TRAM, TransportMode.BUS))
 
@@ -59,7 +69,7 @@ object FakeDataModule {
     @Provides
     @Singleton
     fun departures(clock: Clock): DepartureRepository = object : DepartureRepository {
-        override suspend fun departures(stopId: String): List<Departure> {
+        override suspend fun departures(stopId: String, time: kotlinx.datetime.Instant?): List<Departure> {
             val now = clock.now()
             fun dep(line: Line, headsign: String, inMin: Int, delay: Int, track: String?, realtime: Boolean = true, cancelled: Boolean = false) =
                 Departure("$headsign-$inMin", line, headsign, now + inMin.minutes, now + (inMin + delay).minutes, realtime, cancelled, track)
@@ -88,6 +98,8 @@ object FakeDataModule {
         override fun observeIsFavorite(stopId: String) = favorites.map { list -> list.any { it.id == stopId } }
         override suspend fun add(stop: Stop) { favorites.value = favorites.value + stop }
         override suspend fun remove(stopId: String) { favorites.value = favorites.value.filterNot { it.id == stopId } }
+        override suspend fun rename(stopId: String, name: String) { favorites.value = favorites.value.map { if (it.id == stopId) it.copy(name = name) else it } }
+        override suspend fun reorder(stopIds: List<String>) { favorites.value = stopIds.mapNotNull { id -> favorites.value.firstOrNull { it.id == id } } }
     }
 
     @Provides
@@ -162,6 +174,7 @@ object FakeDataModule {
         }
         override suspend fun rename(id: Long, name: String) { saved.value = saved.value.map { if (it.id == id) it.copy(name = name) else it } }
         override suspend fun delete(id: Long) { saved.value = saved.value.filterNot { it.id == id } }
+        override suspend fun reorder(ids: List<Long>) { saved.value = ids.mapNotNull { id -> saved.value.firstOrNull { it.id == id } } }
         override fun observeRecent(limit: Int) = recent
         override suspend fun addRecent(route: Route) { recent.value = listOf(route) + recent.value.filterNot { it == route } }
         override suspend fun clearRecent() { recent.value = emptyList() }
@@ -189,7 +202,7 @@ object FakeDataModule {
         override suspend fun resolveStop(stop: LineStop): Stop? = TEST_NEUMARKT.takeIf { stop.name == TEST_NEUMARKT.name }
         override suspend fun trip(tripId: String): Leg.Transit {
             val now = clock.now()
-            fun s(name: String, min: Int, track: String?) = LegStop(name, null, 50.93, 6.94, now + min.minutes, now + (min + 2).minutes, track)
+            fun s(name: String, min: Int, track: String?) = LegStop(name, "id-$name", 50.93, 6.94, now + min.minutes, now + (min + 2).minutes, track)
             return Leg.Transit(
                 s("Köln Neumarkt", 0, "4"), s("Köln Weiden West", 20, "1"), now + 2.minutes, now + 22.minutes, emptyList(),
                 now, now + 20.minutes, Line("1", TransportMode.TRAM, 0xFFE1081C, 0xFFFFFFFF), "Köln Weiden West", tripId,
@@ -209,6 +222,19 @@ object FakeDataModule {
         override suspend fun alerts(forceRefresh: Boolean) = AlertsSnapshot(list, clock.now())
         override suspend fun alertsFor(lineId: String) = list.filter { a -> a.lines.any { "${it.mode}:${it.name}" == lineId } }
     }
+
+    @Provides
+    @Singleton
+    fun settings(): SettingsRepository = object : SettingsRepository {
+        val state = MutableStateFlow(AppSettings())
+        override val settings = state
+        override suspend fun setThemeMode(mode: ThemeMode) { state.value = state.value.copy(themeMode = mode) }
+        override suspend fun setMapLines(lineIds: Set<String>) { state.value = state.value.copy(mapLines = lineIds) }
+    }
+
+    @Provides
+    @Singleton
+    fun network(): NetworkMonitor = TestNetworkMonitor()
 
     @Provides
     fun location(): LocationProvider = object : LocationProvider {
