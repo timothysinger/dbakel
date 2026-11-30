@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,17 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -70,8 +65,8 @@ enum class SheetPosition {
 /**
  * Karte mit einer Liste, die sich über die Karte schieben lässt.
  * - Beim Öffnen ist die Karte [MapInitialHeight] hoch und zeigt den ganzen Weg.
- * - Hochziehen: Liste über die Karte, bis nur noch [SheetMinVisible] Karte übrig ist; erst dann scrollt die Liste.
- * - Herunterziehen (Liste am Anfang): Karte wird größer, bis nur noch [SheetMinVisible] Liste übrig ist.
+ * - Nur der Griff verschiebt die Liste über die Karte (hoch bis [SheetMinVisible] Karte, herunter bis
+ *   [SheetMinVisible] Liste); Wischen in der Liste scrollt nur die Liste.
  * - Tippen auf die Karte bringt die Liste in die Ausgangsstellung, wenn die Karte gerade kleiner ist.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -132,7 +127,6 @@ fun MapWithSheetLayout(
                 },
             )
         }
-        val nestedScroll = remember(state) { sheetNestedScroll(state) }
 
         // Karte füllt den Bereich hinter der Liste; der Weg wird in den oberen [initialTop] eingepasst
         var recenterRequests by remember { mutableIntStateOf(0) }
@@ -159,13 +153,19 @@ fun MapWithSheetLayout(
             },
         )
 
+        val totalPx = with(density) { total.toPx() }
+        val sheetTop = { (state.offset.takeUnless { it.isNaN() } ?: px.second).roundToInt() }
         Surface(
             modifier = Modifier
-                .offset { IntOffset(0, (state.offset.takeUnless { it.isNaN() } ?: px.second).roundToInt()) }
+                .offset { IntOffset(0, sheetTop()) }
                 .fillMaxWidth()
-                .height(total - expandedTop)
-                .nestedScroll(nestedScroll)
-                .anchoredDraggable(state, Orientation.Vertical),
+                // Liste nur so hoch wie ihr sichtbarer Teil, damit sie bis zum letzten Eintrag scrollt.
+                // Lage und Höhe erst beim Layout lesen: Ziehen am Griff löst keine Neukomposition aus.
+                .layout { measurable, constraints ->
+                    val height = (totalPx.roundToInt() - sheetTop()).coerceAtLeast(0)
+                    val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                    layout(placeable.width, height) { placeable.place(0, 0) }
+                },
             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
             // Gleiche Farbe wie die Listeneinträge (ohne Tönung), damit Griff und Inhalt einheitlich sind
             color = MaterialTheme.colorScheme.surface,
@@ -173,6 +173,7 @@ fun MapWithSheetLayout(
         ) {
             Column {
                 DragHandle(
+                    state = state,
                     onClick = {
                         scope.launch {
                             state.animateTo(
@@ -187,12 +188,17 @@ fun MapWithSheetLayout(
     }
 }
 
-/** Griff: Strich 40 × 5 dp mit mäßigem Abstand. Antippen wechselt zwischen Ausgangsstellung und oben. */
+/**
+ * Griff: Strich 40 × 5 dp mit mäßigem Abstand, über die ganze Breite greifbar. Ziehen verschiebt die Liste,
+ * Antippen wechselt zwischen Ausgangsstellung und oben.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DragHandle(onClick: () -> Unit) {
+private fun DragHandle(state: AnchoredDraggableState<SheetPosition>, onClick: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
+            .anchoredDraggable(state, Orientation.Vertical)
             .clickable(onClick = onClick)
             .semantics { contentDescription = "Liste verschieben" }
             .padding(top = 12.dp, bottom = 10.dp),
@@ -203,36 +209,5 @@ private fun DragHandle(onClick: () -> Unit) {
                 .size(width = 40.dp, height = 5.dp)
                 .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.5.dp)),
         )
-    }
-}
-
-/**
- * Verteilt Wischgesten zwischen Liste und Sheet:
- * nach oben zuerst das Sheet, dann die Liste; nach unten zuerst die Liste (bis zum Anfang), dann das Sheet.
- */
-@OptIn(ExperimentalFoundationApi::class)
-private fun sheetNestedScroll(state: AnchoredDraggableState<SheetPosition>) = object : NestedScrollConnection {
-    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        val delta = available.y
-        return if (delta < 0 && source == NestedScrollSource.UserInput) Offset(0f, state.dispatchRawDelta(delta)) else Offset.Zero
-    }
-
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
-        if (source == NestedScrollSource.UserInput) Offset(0f, state.dispatchRawDelta(available.y)) else Offset.Zero
-
-    override suspend fun onPreFling(available: Velocity): Velocity {
-        val v = available.y
-        val offset = state.offset
-        return if (v < 0 && !offset.isNaN() && offset > state.anchors.minAnchor()) {
-            state.settle(v)
-            available
-        } else {
-            Velocity.Zero
-        }
-    }
-
-    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-        state.settle(available.y)
-        return available
     }
 }

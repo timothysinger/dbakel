@@ -88,7 +88,8 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - Untere Leiste: Start, Route, Abfahrten, Linien, Infos (einzeilig).
 - Karten in Verbindung, Linie und Fahrtverlauf: Liste als Sheet mit drei Stellungen (120 dp Karte /
   260 dp Karte / 120 dp Liste), Tippen auf die Karte setzt nur zurück, wenn die Karte kleiner als in der
-  Ausgangsstellung ist; Griff 40 × 5 dp. Kein Tooltip beim Antippen einer Station (vom Nutzer entfernt).
+  Ausgangsstellung ist; Griff 40 × 5 dp. Nur der Griff verschiebt die Liste, Wischen in der Liste scrollt nur
+  (Liste so hoch wie ihr sichtbarer Teil). Kein Tooltip beim Antippen einer Station (vom Nutzer entfernt).
 - Karten-Beschriftung (`RouteMap`): Namen der Ein-/Ausstiege bzw. Linienenden immer als Text mit weißem Halo
   (kein Hintergrund); Zwischenhalte erst ab Zoom 11,5, ihre Namen ab Zoom 13. Ziel mit eigenem Namen (Vorrang, neben/unter dem Pin). Gleiche Namen am Umstieg nur einmal. Unsichtbare Hindernis-Ebenen auf
   Linien und Punkten liegen ganz oben, damit Namen nie Linien verdecken. Erstes Einpassen lässt Rand für die Namen.
