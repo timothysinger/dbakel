@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.runtime.CompositionLocalProvider
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -171,7 +173,13 @@ class NavigationTest {
         composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("journeyCard"))[1].performClick()
         waitFor { composeRule.onAllNodesWithTagExists("journeyDetail") }
         composeRule.onNodeWithText("Köln Dom/Hbf").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Verbindung 2 von 2").assertExists()
         composeRule.onRoot().captureRoboImage("screenshots/11_verbindung_details.png")
+
+        // Nach rechts wischen: vorige Verbindung (direkt), Punkte wandern mit
+        composeRule.onNodeWithTag("journeyPager").performTouchInput { swipeRight() }
+        waitFor("vorige Verbindung") { composeRule.onAllNodesWithContentDescriptionExists("Verbindung 1 von 2") }
+        composeRule.onNodeWithTag("journeyPage:direct").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Zurück").performClick()
 
         // Der Speichern-Dialog hängt unter Robolectric (AppNotIdleException, Ursache noch offen);
@@ -509,3 +517,6 @@ private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNo
 
 private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTextExists(text: String) =
     onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().isNotEmpty()
+
+private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithContentDescriptionExists(description: String) =
+    onAllNodes(androidx.compose.ui.test.hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty()

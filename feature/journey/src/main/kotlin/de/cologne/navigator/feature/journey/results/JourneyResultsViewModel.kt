@@ -10,6 +10,7 @@ import de.cologne.navigator.core.model.Journey
 import de.cologne.navigator.core.model.JourneyQuery
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Route
+import de.cologne.navigator.feature.journey.SHOWN_JOURNEY
 import de.cologne.navigator.feature.journey.journeyQuery
 import de.cologne.navigator.feature.journey.shortName
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,13 +44,20 @@ data class JourneyResultsUiState(
 
 @HiltViewModel
 class JourneyResultsViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val journeys: JourneyRepository,
     private val savedSearches: SavedSearchRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(JourneyResultsUiState(savedStateHandle.journeyQuery()))
     val state: StateFlow<JourneyResultsUiState> = _state.asStateFlow()
+
+    /** Zuletzt in den Details gezeigte Verbindung (nach Wischen dort); die Liste scrollt dorthin. */
+    val shownJourneyId: StateFlow<String?> = savedStateHandle.getStateFlow(SHOWN_JOURNEY, null)
+
+    fun consumeShownJourney() {
+        savedStateHandle[SHOWN_JOURNEY] = null
+    }
 
     init {
         load()

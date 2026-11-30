@@ -21,7 +21,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Star
@@ -53,14 +58,18 @@ import kotlinx.datetime.Clock
 @Composable
 fun JourneyResultsScreen(
     onBack: () -> Unit,
-    onOpenJourney: (String) -> Unit,
+    /** Alle Verbindungen der Liste (IDs) und die Stelle der angetippten. */
+    onOpenJourney: (List<String>, Int) -> Unit,
     /** „Suche anpassen“: Suchmaske im Tab „Route“ mit dieser Suche vorausgefüllt. */
     onEditSearch: (JourneyQuery) -> Unit = {},
     viewModel: JourneyResultsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val shownJourneyId by viewModel.shownJourneyId.collectAsStateWithLifecycle()
     JourneyResultsContent(
         state = state,
+        shownJourneyId = shownJourneyId,
+        onShownJourneyHandled = viewModel::consumeShownJourney,
         onBack = onBack,
         onOpenJourney = onOpenJourney,
         onRefresh = { viewModel.load(userInitiated = true) },
@@ -77,16 +86,20 @@ fun JourneyResultsScreen(
 internal fun JourneyResultsContent(
     state: JourneyResultsUiState,
     onBack: () -> Unit,
-    onOpenJourney: (String) -> Unit,
+    onOpenJourney: (List<String>, Int) -> Unit,
     onRefresh: () -> Unit,
     onEarlier: () -> Unit,
     onLater: () -> Unit,
     onSave: (String) -> Unit,
     onUnsave: () -> Unit,
     onEditSearch: () -> Unit = {},
+    /** Zuletzt in den Details gezeigte Verbindung: Die Liste scrollt dorthin, falls sie nicht zu sehen ist. */
+    shownJourneyId: String? = null,
+    onShownJourneyHandled: () -> Unit = {},
 ) {
     var showSaveDialog by remember { mutableStateOf(false) }
     val query = state.query
+    val listState = rememberLazyListState()
 
     Scaffold(
         topBar = {
@@ -143,31 +156,19 @@ internal fun JourneyResultsContent(
                         }
                     }
                 }
-                else -> LazyColumn(
-                    Modifier.fillMaxSize().testTag("journeyList"),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (state.earlierCursor != null) {
-                        item { PagingButton("Früher", state.loadingEarlier, onEarlier) }
-                    }
-                    items(state.journeys, key = { it.id }) { journey ->
-                        JourneyCard(journey, onClick = { onOpenJourney(journey.id) })
-                    }
-                    if (state.pagingError) {
-                        item {
-                            Text(
-                                if (LocalIsOnline.current) "Weitere Verbindungen konnten nicht geladen werden. Bitte noch einmal tippen."
-                                else "Keine Internetverbindung. Weitere Verbindungen können nicht geladen werden.",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            )
+                else -> {
+                    LaunchedEffect(shownJourneyId) {
+                        val id = shownJourneyId ?: return@LaunchedEffect
+                        val index = state.journeys.indexOfFirst { it.id == id }
+                        if (index >= 0) {
+                            val item = index + if (state.earlierCursor != null) 1 else 0
+                            // Erst nach dem ersten Layout lässt sich prüfen, ob die Karte schon ganz zu sehen ist
+                            snapshotFlow { listState.layoutInfo }.first { it.totalItemsCount > 0 }
+                            if (!listState.isFullyVisible(item)) listState.scrollToItem(item)
                         }
+                        onShownJourneyHandled()
                     }
-                    if (state.laterCursor != null) {
-                        item { PagingButton("Später", state.loadingLater, onLater) }
-                    }
+                    JourneyList(state, listState, onOpenJourney, onEarlier, onLater)
                 }
             }
         }
@@ -180,6 +181,49 @@ internal fun JourneyResultsContent(
             onConfirm = { onSave(it); showSaveDialog = false },
             onDismiss = { showSaveDialog = false },
         )
+    }
+}
+
+private fun LazyListState.isFullyVisible(index: Int): Boolean {
+    val info = layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
+    return item.offset >= info.viewportStartOffset && item.offset + item.size <= info.viewportEndOffset
+}
+
+@Composable
+private fun JourneyList(
+    state: JourneyResultsUiState,
+    listState: LazyListState,
+    onOpenJourney: (List<String>, Int) -> Unit,
+    onEarlier: () -> Unit,
+    onLater: () -> Unit,
+) {
+    LazyColumn(
+        Modifier.fillMaxSize().testTag("journeyList"),
+        state = listState,
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (state.earlierCursor != null) {
+            item { PagingButton("Früher", state.loadingEarlier, onEarlier) }
+        }
+        itemsIndexed(state.journeys, key = { _, it -> it.id }) { index, journey ->
+            JourneyCard(journey, onClick = { onOpenJourney(state.journeys.map { it.id }, index) })
+        }
+        if (state.pagingError) {
+            item {
+                Text(
+                    if (LocalIsOnline.current) "Weitere Verbindungen konnten nicht geladen werden. Bitte noch einmal tippen."
+                    else "Keine Internetverbindung. Weitere Verbindungen können nicht geladen werden.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+        }
+        if (state.laterCursor != null) {
+            item { PagingButton("Später", state.loadingLater, onLater) }
+        }
     }
 }
 

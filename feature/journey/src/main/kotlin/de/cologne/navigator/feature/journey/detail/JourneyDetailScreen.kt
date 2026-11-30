@@ -35,6 +35,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,7 +54,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import de.cologne.navigator.core.map.MapWithSheet
+import de.cologne.navigator.core.map.MapWithSheetLayout
 import de.cologne.navigator.core.model.Journey
 import de.cologne.navigator.core.model.Leg
 import de.cologne.navigator.core.model.LegStop
@@ -68,14 +74,32 @@ import de.cologne.navigator.feature.journey.results.journeyNotices
 @Composable
 fun JourneyDetailScreen(
     onBack: () -> Unit,
+    /** Nach Wischen zeigt die Seite diese Verbindung (ID); die Ergebnisliste scrollt beim Zurückgehen dorthin. */
+    onShowJourney: (String) -> Unit = {},
     viewModel: JourneyDetailViewModel = hiltViewModel(),
 ) {
-    JourneyDetailContent(viewModel.journey, onBack)
+    JourneyDetailContent(viewModel.journeys, viewModel.initialPage, onBack, onShowJourney)
 }
 
+/**
+ * Details einer Verbindung; Wischen nach links/rechts auf der Liste wechselt zur nächsten bzw. vorigen Verbindung
+ * der Ergebnisliste. Die Karte bleibt stehen (eine Karte für alle Seiten) und zeigt die Verbindung, sobald die
+ * Seite eingerastet ist. Unten zeigen Punkte, wo man in der Liste ist.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun JourneyDetailContent(journey: Journey?, onBack: () -> Unit) {
+internal fun JourneyDetailContent(
+    journeys: List<Journey>,
+    initialPage: Int,
+    onBack: () -> Unit,
+    onShowJourney: (String) -> Unit = {},
+) {
+    val pagerState = rememberPagerState(initialPage = initialPage) { journeys.size }
+    val journey = journeys.getOrNull(pagerState.currentPage)
+    val currentOnShowJourney by rememberUpdatedState(onShowJourney)
+    LaunchedEffect(pagerState, journeys) {
+        snapshotFlow { pagerState.currentPage }.collect { page -> journeys.getOrNull(page)?.let { currentOnShowJourney(it.id) } }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -99,7 +123,7 @@ internal fun JourneyDetailContent(journey: Journey?, onBack: () -> Unit) {
         },
         contentWindowInsets = WindowInsets(0),
     ) { padding ->
-        if (journey == null) {
+        if (journeys.isEmpty()) {
             Text(
                 "Diese Verbindung ist nicht mehr verfügbar. Bitte erneut suchen.",
                 Modifier.padding(padding).padding(32.dp),
@@ -107,25 +131,50 @@ internal fun JourneyDetailContent(journey: Journey?, onBack: () -> Unit) {
             )
             return@Scaffold
         }
-        MapWithSheet(
-            segments = remember(journey) { journey.mapSegments() },
-            markers = remember(journey) { journey.mapMarkers() },
-            modifier = Modifier.padding(padding).testTag("journeyDetail"),
-        ) {
-            journeyNotices(journey).forEach { notice ->
-                item { NoticeRow(notice, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
+        // Karte erst nach dem Einrasten umstellen (nicht bei jedem halben Wischen neu zeichnen)
+        val mapJourney = journeys[pagerState.settledPage.coerceIn(journeys.indices)]
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            MapWithSheetLayout(
+                segments = remember(mapJourney) { mapJourney.mapSegments() },
+                markers = remember(mapJourney) { mapJourney.mapMarkers() },
+                modifier = Modifier.weight(1f).testTag("journeyDetail"),
+            ) {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth().weight(1f).testTag("journeyPager"),
+                    key = { journeys[it].id },
+                    verticalAlignment = Alignment.Top,
+                ) { page ->
+                    JourneyLegList(journeys[page])
+                }
             }
-            itemsIndexed(journey.legs) { index, leg ->
-                val previousTransit = journey.legs.take(index).lastOrNull { it is Leg.Transit } as Leg.Transit?
-                when (leg) {
-                    is Leg.Walk -> WalkRow(leg)
-                    is Leg.Transit -> {
-                        if (previousTransit != null) TransferRow(leg.start - previousTransit.end)
-                        TransitSection(leg)
+            if (journeys.size > 1) {
+                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                        PageDots(count = journeys.size, current = pagerState.currentPage)
                     }
                 }
-                HorizontalDivider()
             }
+        }
+    }
+}
+
+@Composable
+private fun JourneyLegList(journey: Journey) {
+    LazyColumn(Modifier.fillMaxSize().testTag("journeyPage:${journey.id}")) {
+        journeyNotices(journey).forEach { notice ->
+            item { NoticeRow(notice, Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
+        }
+        itemsIndexed(journey.legs) { index, leg ->
+            val previousTransit = journey.legs.take(index).lastOrNull { it is Leg.Transit } as Leg.Transit?
+            when (leg) {
+                is Leg.Walk -> WalkRow(leg)
+                is Leg.Transit -> {
+                    if (previousTransit != null) TransferRow(leg.start - previousTransit.end)
+                    TransitSection(leg)
+                }
+            }
+            HorizontalDivider()
         }
     }
 }

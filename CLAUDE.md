@@ -51,6 +51,10 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   Transitous-Haltestelle zur Lage (sonst Koordinaten), gibt das Ziel per `setPickedDestination` an den Startscreen
   zurück und startet dort die Schnellsuche.
 - **Verbindung hierher** (Abfahrtstafel, Knopf oben): Standort ermitteln, dann direkt `JourneyResultsRoute`.
+- **Verbindungen durchwischen** (Detailseite): `JourneyDetailRoute(journeyIds, index)` trägt alle IDs der Ergebnisliste;
+  `HorizontalPager` nur im Sheet (`MapWithSheetLayout`), eine Karte für alle Seiten (wechselt nach dem Einrasten).
+  Unten wandernde Punkte (`PageDots`, max. 7). Zurück scrollt die Liste zur gezeigten Verbindung (`setShownJourney`).
+  Kein Nachladen beim Wischen über das Listenende (vom Nutzer auf später verschoben).
 - **Suche anpassen** (Ergebnisliste): frische `JourneyRoute`, Formular per `setJourneyPrefill` mit der Suche gefüllt.
 - **Karte zentrieren:** Knopf oben rechts in jeder `RouteMap` (Linienkarte: „Linien“-Knopf daher oben links);
   nutzt `currentObscuredBottom` (aktuelle Listenhöhe). Tippen auf die verkleinerte Karte: Liste in die Ausgangsstellung

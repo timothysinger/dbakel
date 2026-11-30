@@ -1,6 +1,7 @@
 package de.cologne.navigator.navigation
 
 import de.cologne.navigator.feature.journey.setJourneyPrefill
+import de.cologne.navigator.feature.journey.setShownJourney
 import de.cologne.navigator.feature.home.setPickedDestination
 import de.cologne.navigator.feature.home.stopPickerScreen
 import de.cologne.navigator.feature.home.StopPickerRoute
@@ -138,7 +139,7 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
             journeyScreen(onSearch = { query -> navController.navigate(JourneyResultsRoute(query)) })
             journeyResultsScreen(
                 onBack = navController::popBackStack,
-                onOpenJourney = { id -> navController.navigate(JourneyDetailRoute(id)) },
+                onOpenJourney = { ids, index -> navController.navigate(JourneyDetailRoute(ids, index)) },
                 onEditSearch = { query ->
                     // Frische Suchmaske im Tab „Route“, gefüllt mit dieser Suche
                     navController.navigate(JourneyRoute) {
@@ -148,7 +149,11 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                     navController.currentBackStackEntry?.setJourneyPrefill(query)
                 },
             )
-            journeyDetailScreen(onBack = navController::popBackStack)
+            journeyDetailScreen(
+                onBack = navController::popBackStack,
+                // Zurück in der Ergebnisliste zur zuletzt gezeigten Verbindung scrollen
+                onShowJourney = { id -> navController.previousBackStackEntry?.setShownJourney(id) },
+            )
             departuresScreen(onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) })
             departureBoardScreen(
                 onBack = navController::popBackStack,

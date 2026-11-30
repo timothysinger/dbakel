@@ -11,7 +11,8 @@ import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Journey
 import de.cologne.navigator.core.model.Leg
 import de.cologne.navigator.core.ui.component.fallbackColor
-import de.cologne.navigator.feature.journey.journeyId
+import de.cologne.navigator.feature.journey.journeyIds
+import de.cologne.navigator.feature.journey.journeyIndex
 import javax.inject.Inject
 
 internal const val WALK_COLOR = 0xFF757575
@@ -21,8 +22,18 @@ class JourneyDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     journeys: JourneyRepository,
 ) : ViewModel() {
-    /** `null`, wenn die Verbindung nicht mehr im Speicher ist (z. B. nach Neustart der App). */
-    val journey: Journey? = journeys.cached(savedStateHandle.journeyId())
+    private val ids = savedStateHandle.journeyIds()
+
+    /**
+     * Die Verbindungen der Ergebnisliste in deren Reihenfolge, zum Durchwischen. Fehlt eine im Speicher
+     * (z. B. nach Neustart der App), wird sie ausgelassen; leer, wenn keine mehr da ist.
+     */
+    val journeys: List<Journey> = ids.mapNotNull { journeys.cached(it) }
+
+    /** Seite der angetippten Verbindung in [journeys] (0, wenn sie fehlt). */
+    val initialPage: Int = ids.getOrNull(savedStateHandle.journeyIndex())
+        ?.let { id -> this.journeys.indexOfFirst { it.id == id } }
+        ?.takeIf { it >= 0 } ?: 0
 }
 
 internal fun Journey.mapSegments(): List<MapSegment> = legs.map { leg ->

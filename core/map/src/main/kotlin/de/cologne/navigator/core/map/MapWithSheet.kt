@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -83,6 +84,25 @@ fun MapWithSheet(
     minVisible: Dp = SheetMinVisible,
     listTestTag: String = "sheetList",
     content: LazyListScope.() -> Unit,
+) {
+    MapWithSheetLayout(segments, markers, modifier, mapHeight, minVisible) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag(listTestTag), content = content)
+    }
+}
+
+/**
+ * Wie [MapWithSheet], aber mit beliebigem Inhalt unter dem Griff (z. B. ein Pager mit einer Liste je Seite).
+ * Senkrechte Listen im Inhalt arbeiten mit dem Sheet zusammen wie bei [MapWithSheet].
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun MapWithSheetLayout(
+    segments: List<MapSegment>,
+    markers: List<MapMarker>,
+    modifier: Modifier = Modifier,
+    mapHeight: Dp = MapInitialHeight,
+    minVisible: Dp = SheetMinVisible,
+    sheetContent: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -161,7 +181,7 @@ fun MapWithSheet(
                         }
                     },
                 )
-                LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag(listTestTag), content = content)
+                sheetContent()
             }
         }
     }
