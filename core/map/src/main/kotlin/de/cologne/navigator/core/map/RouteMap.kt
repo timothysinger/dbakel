@@ -243,11 +243,19 @@ fun RouteMap(
         s.getLayer(LINE_OBSTACLE_LAYER)?.setProperties(PropertyFactory.visibility(if (avoidLines) Property.VISIBLE else Property.NONE))
     }
 
+    var fitted by remember { mutableStateOf(false) }
     LaunchedEffect(style, fitKey ?: (segments to markers), obscuredPx) {
         style ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
         // Erst einpassen, wenn die Karte ihre endgültige Größe hat, sonst stimmt der Zoom nicht
         while (mapView.width == 0 || mapView.height == 0) delay(16)
+        if (fitted) {
+            // Neuer Inhalt (z. B. andere Verbindung nach Wischen): in den gerade sichtbaren Teil einpassen,
+            // also mit der aktuellen Höhe der Liste darüber, und sanft hinübergleiten
+            currentRecenter()
+            return@LaunchedEffect
+        }
+        fitted = true
         // Platz für die Namen am Rand lassen, damit sie beim ersten Anzeigen nicht abgeschnitten sind
         val padding = labelPadding(markers.labelNames(), paddingPx, density.density * density.fontScale, mapView.width, mapView.height - obscuredPx)
         m.fitTo(fitPoints ?: (segments.flatMap { it.points } + markers.map { it.point }), padding, obscuredPx)
