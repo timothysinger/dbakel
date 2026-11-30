@@ -50,6 +50,12 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   `RouteMap(onMarkerClick = …)` wählt den nächsten Halt in Fingerbreite. „Verbindung suchen“ sucht die
   Transitous-Haltestelle zur Lage (sonst Koordinaten), gibt das Ziel per `setPickedDestination` an den Startscreen
   zurück und startet dort die Schnellsuche.
+- **Verbindung hierher** (Abfahrtstafel, Knopf oben): Standort ermitteln, dann direkt `JourneyResultsRoute`.
+- **Suche anpassen** (Ergebnisliste): frische `JourneyRoute`, Formular per `setJourneyPrefill` mit der Suche gefüllt.
+- **Karte zentrieren:** Knopf oben rechts in jeder `RouteMap` (Linienkarte: „Linien“-Knopf daher oben links);
+  nutzt `currentObscuredBottom` (aktuelle Listenhöhe). Tippen auf die verkleinerte Karte: Liste in die Ausgangsstellung
+  und neu zentrieren (`recenterKey`). Bei der Zielauswahl sind auch Namen antippbar.
+- **Stationsnamen auf Karten** gekürzt (`mapStopName`: ohne „Köln“, ohne Stadtteil außer bei „Bf“, „West“, „Markt“ …).
 - **Zeiten einer Verbindung** (Karte, Startscreen): `Journey.departure/arrival` inklusive Fußwege, Planzeit über
   `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.
 - **Linienkarte** (Tab „Linien“, Umschalter Liste/Karte): Verläufe aus `lines.json` (`LineDirection.geometry`),

@@ -36,6 +36,23 @@ class JourneySearchViewModelTest {
     private fun viewModel() = JourneySearchViewModel(places, location, stops, saved, FakeFavoriteStopsRepository())
 
     @Test
+    fun `Suche anpassen fuellt Start, Ziel, Zeit und Optionen`() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        val at = kotlinx.datetime.Instant.parse("2026-12-01T07:30:00Z")
+        val options = JourneyOptions(modes = setOf(TransportMode.TRAM), maxWalkMinutes = 5)
+        vm.fillFrom(de.cologne.navigator.core.model.JourneyQuery(NEUMARKT, EHRENFELD, time = at, arriveBy = true, options = options))
+        val f = vm.form.value
+        assertEquals(NEUMARKT, f.from)
+        assertEquals(EHRENFELD, f.to)
+        assertEquals(TimeChoice.Arrival(at), f.time)
+        assertEquals(options, f.options)
+
+        vm.fillFrom(de.cologne.navigator.core.model.JourneyQuery(EHRENFELD, NEUMARKT))
+        assertEquals(TimeChoice.Now, vm.form.value.time)
+        assertEquals(vm.buildQuery()?.to, NEUMARKT)
+    }
+
+    @Test
     fun `ohne Berechtigung keine Haltestellen in der Naehe`() = runTest(main.dispatcher) {
         location.permission = false
         val vm = viewModel()

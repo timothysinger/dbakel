@@ -1,5 +1,7 @@
 package de.cologne.navigator.feature.journey.results
 
+import de.cologne.navigator.core.model.JourneyQuery
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -52,6 +54,8 @@ import kotlinx.datetime.Clock
 fun JourneyResultsScreen(
     onBack: () -> Unit,
     onOpenJourney: (String) -> Unit,
+    /** „Suche anpassen“: Suchmaske im Tab „Route“ mit dieser Suche vorausgefüllt. */
+    onEditSearch: (JourneyQuery) -> Unit = {},
     viewModel: JourneyResultsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -64,6 +68,7 @@ fun JourneyResultsScreen(
         onLater = viewModel::loadLater,
         onSave = viewModel::save,
         onUnsave = viewModel::unsave,
+        onEditSearch = { onEditSearch(state.query) },
     )
 }
 
@@ -78,6 +83,7 @@ internal fun JourneyResultsContent(
     onLater: () -> Unit,
     onSave: (String) -> Unit,
     onUnsave: () -> Unit,
+    onEditSearch: () -> Unit = {},
 ) {
     var showSaveDialog by remember { mutableStateOf(false) }
     val query = state.query
@@ -102,6 +108,9 @@ internal fun JourneyResultsContent(
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") } },
                 actions = {
+                    IconButton(onClick = onEditSearch, modifier = Modifier.testTag("editSearch")) {
+                        Icon(Icons.Default.Tune, contentDescription = "Suche anpassen")
+                    }
                     if (state.savedSearchId != null) {
                         IconButton(onClick = onUnsave) {
                             Icon(Icons.Default.Star, contentDescription = "Gespeicherte Suche entfernen", tint = MaterialTheme.colorScheme.primary)

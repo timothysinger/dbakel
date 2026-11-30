@@ -87,8 +87,11 @@ private val LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCAT
 @Composable
 fun JourneySearchScreen(
     onSearch: (JourneyQuery) -> Unit,
+    /** Aus „Suche anpassen“ in den Ergebnissen: Formular damit füllen. */
+    prefill: JourneyQuery? = null,
     viewModel: JourneySearchViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(prefill) { prefill?.let(viewModel::fillFrom) }
     val form by viewModel.form.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()

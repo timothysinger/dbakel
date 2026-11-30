@@ -1,5 +1,8 @@
 package de.cologne.navigator.core.map
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -112,15 +115,27 @@ fun MapWithSheet(
         val nestedScroll = remember(state) { sheetNestedScroll(state) }
 
         // Karte füllt den Bereich hinter der Liste; der Weg wird in den oberen [initialTop] eingepasst
+        var recenterRequests by remember { mutableIntStateOf(0) }
         RouteMap(
             segments = segments,
             markers = markers,
             modifier = Modifier.fillMaxSize(),
             obscuredBottom = total - initialTop,
+            // „Karte zentrieren“ passt in den gerade sichtbaren Teil über der Liste ein
+            currentObscuredBottom = {
+                val offset = state.offset.takeUnless { it.isNaN() } ?: px.second
+                with(density) { total - offset.toDp() }
+            },
+            recenterKey = recenterRequests.takeIf { it > 0 },
             onMapClick = {
-                // Nur zurück in die Ausgangsstellung, wenn die Karte gerade kleiner ist als dort
+                // Ist die Karte kleiner als in der Ausgangsstellung: Liste zurück und Karte neu zentrieren
                 val offset = state.offset
-                if (!offset.isNaN() && offset < px.second - 1f) scope.launch { state.animateTo(SheetPosition.Initial) }
+                if (!offset.isNaN() && offset < px.second - 1f) {
+                    scope.launch {
+                        state.animateTo(SheetPosition.Initial)
+                        recenterRequests++
+                    }
+                }
             },
         )
 

@@ -1,5 +1,10 @@
 package de.cologne.navigator.core.map
 
+import de.cologne.navigator.core.model.mapStopName
+import androidx.compose.material.icons.filled.CenterFocusStrong
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.SmallFloatingActionButton
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -98,6 +103,7 @@ data class MapMarker(
 private const val MARKER_LAYER = "cn-markers"
 private const val SUBTLE_MARKER_LAYER = "cn-markers-subtle"
 private const val LINE_OBSTACLE_LAYER = "cn-obstacle-lines"
+private val LABEL_LAYERS = arrayOf("cn-label", "cn-label-subtle")
 
 /** Ab dieser Zoomstufe erscheinen die Zwischenhalte, ab der zweiten auch ihre Namen. */
 private const val SUBTLE_MIN_ZOOM = 11.5f
@@ -146,6 +152,15 @@ fun RouteMap(
      * gilt das Tippen als [onMapClick]. `null`: Halte sind nicht antippbar.
      */
     onMarkerClick: ((Int) -> Unit)? = null,
+    /**
+     * Gerade verdeckter Bereich unten (z. B. aktuelle Höhe der Liste darüber), für „Karte zentrieren“.
+     * Ohne Angabe gilt [obscuredBottom].
+     */
+    currentObscuredBottom: (() -> Dp)? = null,
+    /** Ändert sich dieser Wert, wird die Karte neu zentriert (wie mit dem Knopf). */
+    recenterKey: Any? = null,
+    /** Lage des Knopfs „Karte zentrieren“. */
+    recenterAlignment: Alignment = Alignment.TopEnd,
 ) {
     if (!LocalMapsEnabled.current) {
         Box(
@@ -168,8 +183,31 @@ fun RouteMap(
     val currentOnMarkerClick by rememberUpdatedState(onMarkerClick)
     val tapTolerancePx = with(density) { 24.dp.toPx() }
 
+    val currentObscured by rememberUpdatedState(currentObscuredBottom)
+    // Gleiche Punkte wie beim ersten Einpassen, aber mit dem gerade sichtbaren Bereich der Karte
+    val recenter: () -> Unit = {
+        val m = map
+        if (m != null && style != null && mapView.width > 0) {
+            val obscured = with(density) { (currentObscured?.invoke() ?: obscuredBottom).roundToPx() }.coerceIn(0, mapView.height / 2 + mapView.height / 4)
+            val padding = labelPadding(markers.labelNames(), paddingPx, density.density * density.fontScale, mapView.width, mapView.height - obscured)
+            m.fitTo(fitPoints ?: (segments.flatMap { it.points } + markers.map { it.point }), padding, obscured, animate = true)
+        }
+    }
+    val currentRecenter by rememberUpdatedState(recenter)
+
     Box(modifier) {
         AndroidView(factory = { mapView }, modifier = Modifier.matchParentSize().consumeAllPointerInput())
+        SmallFloatingActionButton(
+            onClick = { currentRecenter() },
+            modifier = Modifier.align(recenterAlignment).padding(12.dp).testTag("mapRecenter"),
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Icon(Icons.Default.CenterFocusStrong, contentDescription = "Karte zentrieren")
+        }
+    }
+    LaunchedEffect(recenterKey) {
+        if (recenterKey != null) currentRecenter()
     }
 
     LaunchedEffect(mapView) {
@@ -211,15 +249,25 @@ fun RouteMap(
         // Erst einpassen, wenn die Karte ihre endgültige Größe hat, sonst stimmt der Zoom nicht
         while (mapView.width == 0 || mapView.height == 0) delay(16)
         // Platz für die Namen am Rand lassen, damit sie beim ersten Anzeigen nicht abgeschnitten sind
-        val labels = markers.filter { it.kind != MapMarker.Kind.ORIGIN && !it.subtle && it.name != null }.mapNotNull { it.name }
-        val padding = labelPadding(labels, paddingPx, density.density * density.fontScale, mapView.width, mapView.height - obscuredPx)
+        val padding = labelPadding(markers.labelNames(), paddingPx, density.density * density.fontScale, mapView.width, mapView.height - obscuredPx)
         m.fitTo(fitPoints ?: (segments.flatMap { it.points } + markers.map { it.point }), padding, obscuredPx)
     }
 }
 
-/** Index (in der Markerliste) des Halts, der dem Tippen am nächsten liegt, innerhalb von [tolerancePx]. */
+/** Namen, die immer neben ihrem Punkt stehen (für den Rand beim Einpassen), so wie die Karte sie zeigt. */
+private fun List<MapMarker>.labelNames(): List<String> =
+    filter { it.kind != MapMarker.Kind.ORIGIN && !it.subtle && !it.lateLabel && it.name != null }.mapNotNull { it.name?.let(::mapStopName) }
+
+/**
+ * Index (in der Markerliste) des angetippten Halts: zuerst ein Name genau unter dem Finger,
+ * sonst der nächste Punkt innerhalb von [tolerancePx].
+ */
 private fun MapLibreMap.markerIndexAt(latLng: LatLng, tolerancePx: Float): Int? {
     val p = projection.toScreenLocation(latLng)
+    val labelBox = android.graphics.RectF(p.x - 4f, p.y - 4f, p.x + 4f, p.y + 4f)
+    queryRenderedFeatures(labelBox, *LABEL_LAYERS)
+        .firstOrNull { it.hasNonNullValueForProperty("idx") }
+        ?.let { return it.getNumberProperty("idx").toInt() }
     val box = android.graphics.RectF(p.x - tolerancePx, p.y - tolerancePx, p.x + tolerancePx, p.y + tolerancePx)
     return queryRenderedFeatures(box, MARKER_LAYER, SUBTLE_MARKER_LAYER)
         .filter { it.hasNonNullValueForProperty("idx") }
@@ -533,7 +581,8 @@ private fun List<MapMarker>.toFeatureCollection(): FeatureCollection = FeatureCo
             addBooleanProperty("subtle", marker.subtle && !marker.emphasized)
             addStringProperty("kind", marker.kind.name)
             addBooleanProperty("compact", marker.compact)
-            marker.name?.let { addStringProperty("name", it) }
+            // Auf der Karte kürzer: ohne „Köln“ und ohne Stadtteil, wo der Rest für sich steht
+            marker.name?.let { addStringProperty("name", mapStopName(it)) }
         }
     }.sortedBy { if (it.getBooleanProperty("emphasized")) 2 else if (it.getBooleanProperty("subtle")) 0 else 1 },
 )
@@ -560,19 +609,20 @@ internal fun List<MapMarker>.withoutDuplicateNames(): List<MapMarker> {
 
 private const val DUPLICATE_NAME_METERS = 300.0
 
-private fun MapLibreMap.fitTo(points: List<GeoPoint>, padding: Padding, obscuredBottomPx: Int) {
+private fun MapLibreMap.fitTo(points: List<GeoPoint>, padding: Padding, obscuredBottomPx: Int, animate: Boolean = false) {
+    fun move(update: org.maplibre.android.camera.CameraUpdate) = if (animate) animateCamera(update, 400) else moveCamera(update)
     when {
-        points.isEmpty() -> moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(GeoPoint.COLOGNE_CENTER.lat, GeoPoint.COLOGNE_CENTER.lon), 11.0))
+        points.isEmpty() -> move(CameraUpdateFactory.newLatLngZoom(LatLng(GeoPoint.COLOGNE_CENTER.lat, GeoPoint.COLOGNE_CENTER.lon), 11.0))
         points.distinct().size == 1 -> {
             val cam = org.maplibre.android.camera.CameraPosition.Builder()
                 .target(LatLng(points[0].lat, points[0].lon)).zoom(15.0)
                 .padding(0.0, 0.0, 0.0, obscuredBottomPx.toDouble()).build()
-            moveCamera(CameraUpdateFactory.newCameraPosition(cam))
+            move(CameraUpdateFactory.newCameraPosition(cam))
         }
         else -> {
             val bounds = LatLngBounds.Builder().includes(points.map { LatLng(it.lat, it.lon) }).build()
             // Alle Punkte in den sichtbaren Bereich über dem verdeckten Teil einpassen
-            moveCamera(
+            move(
                 CameraUpdateFactory.newLatLngBounds(
                     bounds, padding.horizontal, padding.vertical, padding.horizontal, padding.vertical + obscuredBottomPx,
                 ),

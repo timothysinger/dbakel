@@ -1,5 +1,12 @@
 package de.cologne.navigator.feature.departures.board
 
+import de.cologne.navigator.core.model.JourneyQuery
+import androidx.compose.material.icons.filled.Directions
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.Manifest
 import de.cologne.navigator.core.ui.format.formatDayAndTime
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.Schedule
@@ -79,9 +86,23 @@ private val CLOCK_TICK = 15.seconds
 fun DepartureBoardScreen(
     onBack: () -> Unit,
     onOpenTrip: (String) -> Unit,
+    /** „Verbindung hierher“: Suche vom aktuellen Standort zu dieser Haltestelle. */
+    onRouteHere: (JourneyQuery) -> Unit = {},
     viewModel: DepartureBoardViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val routePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        scope.launch { viewModel.routeHere()?.let(onRouteHere) }
+    }
+    val routeHere = {
+        if (viewModel.hasLocationPermission()) {
+            scope.launch { viewModel.routeHere()?.let(onRouteHere) }
+        } else {
+            routePermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+        Unit
+    }
 
     // Aktualisieren, solange der Screen sichtbar ist
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -110,6 +131,7 @@ fun DepartureBoardScreen(
         onToggleFavorite = viewModel::toggleFavorite,
         onOpenTrip = onOpenTrip,
         onShowNow = viewModel::showNow,
+        onRouteHere = routeHere,
     )
 }
 
@@ -124,6 +146,7 @@ internal fun DepartureBoardContent(
     onToggleFavorite: () -> Unit,
     onOpenTrip: (String) -> Unit = {},
     onShowNow: () -> Unit = {},
+    onRouteHere: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -146,6 +169,13 @@ internal fun DepartureBoardContent(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onRouteHere, enabled = !state.locating, modifier = Modifier.testTag("routeHere")) {
+                        if (state.locating) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Default.Directions, contentDescription = "Verbindung hierher")
+                        }
+                    }
                     IconButton(onClick = onToggleFavorite) {
                         if (state.isFavorite) {
                             Icon(Icons.Default.Star, contentDescription = "Favorit entfernen", tint = MaterialTheme.colorScheme.primary)
@@ -170,6 +200,16 @@ internal fun DepartureBoardContent(
                 }
                 state.departures.isEmpty() -> EmptyState(hasError = state.hasError, onRetry = onRefresh)
                 else -> LazyColumn(Modifier.fillMaxSize().testTag("departureList")) {
+                    if (state.locationError) {
+                        item {
+                            Text(
+                                "Standort nicht verfügbar. Ist die Standortfreigabe aktiv?",
+                                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
                     state.atTime?.let { at -> item { AtTimeHint(at, onShowNow) } }
                     if (state.availableModes.size > 1) {
                         item { ModeFilter(state.availableModes, state.selectedModes, onToggleMode) }

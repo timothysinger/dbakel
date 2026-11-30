@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.departures
 
+import de.cologne.navigator.core.model.JourneyQuery
 import kotlinx.datetime.Instant
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavGraphBuilder
@@ -55,8 +56,12 @@ fun NavGraphBuilder.departuresScreen(onOpenStop: (Stop) -> Unit) {
     }
 }
 
-fun NavGraphBuilder.departureBoardScreen(onBack: () -> Unit, onOpenTrip: (String) -> Unit) {
+fun NavGraphBuilder.departureBoardScreen(
+    onBack: () -> Unit,
+    onOpenTrip: (String) -> Unit,
+    onRouteHere: (JourneyQuery) -> Unit,
+) {
     composable<DepartureBoardRoute> {
-        DepartureBoardScreen(onBack = onBack, onOpenTrip = onOpenTrip)
+        DepartureBoardScreen(onBack = onBack, onOpenTrip = onOpenTrip, onRouteHere = onRouteHere)
     }
 }

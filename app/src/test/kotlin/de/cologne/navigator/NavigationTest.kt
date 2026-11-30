@@ -1,6 +1,7 @@
 package de.cologne.navigator
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -133,6 +134,7 @@ class NavigationTest {
         composeRule.onNodeWithText("+14").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("screenshots/04_abfahrtstafel.png")
 
+        composeRule.onNodeWithContentDescription("Verbindung hierher").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Als Favorit speichern").performClick()
         composeRule.onNodeWithContentDescription("Favorit entfernen").assertIsDisplayed()
 
@@ -175,6 +177,20 @@ class NavigationTest {
         // Der Speichern-Dialog hängt unter Robolectric (AppNotIdleException, Ursache noch offen);
         // Speichern selbst prüft JourneyResultsViewModelTest.
         composeRule.onNodeWithContentDescription("Suche speichern").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Suche anpassen fuehrt zur vorausgefuellten Suchmaske`() {
+        runBlocking { savedSearches.save(SAVED_NAME, Route(TEST_NEUMARKT.toPlace(), TEST_EHRENFELD)) }
+        setContent()
+        openTab(TopLevelDestination.JOURNEY)
+        waitFor("gespeicherte Suche") { composeRule.onAllNodesWithTagExists("saved:$SAVED_NAME") }
+        composeRule.onNodeWithTag("saved:$SAVED_NAME").performClick()
+        waitFor("Verbindungen") { composeRule.onAllNodesWithTagExists("journeyList") }
+        composeRule.onNodeWithTag("editSearch").performClick()
+        waitFor("Suchmaske") { composeRule.onAllNodesWithTagExists("journeyForm") }
+        composeRule.onNodeWithTag("fromField").assertTextContains(TEST_NEUMARKT.name, substring = true)
+        composeRule.onNodeWithTag("toField").assertTextContains(TEST_EHRENFELD.name, substring = true)
     }
 
     @Test

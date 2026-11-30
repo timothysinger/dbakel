@@ -37,7 +37,25 @@ class DepartureBoardViewModelTest {
             override suspend fun alerts(forceRefresh: Boolean) = AlertsSnapshot(list, NOW)
             override suspend fun alertsFor(lineId: String) = list
         },
+        location,
     )
+
+    private val location = FakeLocationProvider()
+
+    @Test
+    fun `Verbindung hierher vom aktuellen Standort, ohne Standort Hinweis`() = runTest {
+        val vm = viewModel()
+        assertEquals(null, vm.routeHere())
+        assertTrue(vm.state.value.locationError)
+
+        location.permission = true
+        location.location = de.cologne.navigator.core.model.GeoPoint(50.94, 6.95)
+        val query = vm.routeHere()!!
+        assertEquals(de.cologne.navigator.core.model.Place.Kind.CURRENT_LOCATION, query.from.kind)
+        assertEquals(NEUMARKT.id, query.to.stopId)
+        assertEquals(null, query.time)
+        assertFalse(vm.state.value.locationError)
+    }
 
     private val tram = departure("18", TransportMode.TRAM, inMinutes = 2, delay = 3)
     private val bus = departure("136", TransportMode.BUS, inMinutes = 5)

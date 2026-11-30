@@ -1,5 +1,9 @@
 package de.cologne.navigator.feature.departures.board
 
+import de.cologne.navigator.core.model.toPlace
+import de.cologne.navigator.core.model.Place
+import de.cologne.navigator.core.model.JourneyQuery
+import de.cologne.navigator.core.data.LocationProvider
 import kotlin.time.Duration.Companion.minutes
 import de.cologne.navigator.feature.departures.boardHighlightTrip
 import de.cologne.navigator.feature.departures.boardTime
@@ -41,6 +45,9 @@ data class DepartureBoardUiState(
     val atTime: Instant? = null,
     /** Fahrt, von der aus die Tafel geöffnet wurde; wird hervorgehoben. */
     val highlightTripId: String? = null,
+    /** Standort wird für „Verbindung hierher“ ermittelt. */
+    val locating: Boolean = false,
+    val locationError: Boolean = false,
 ) {
     /** Verkehrsmittel, die an dieser Haltestelle vorkommen, für die Filter-Chips. */
     val availableModes: List<TransportMode>
@@ -57,6 +64,7 @@ class DepartureBoardViewModel @Inject constructor(
     private val favorites: FavoriteStopsRepository,
     private val clock: Clock,
     private val alerts: AlertRepository,
+    private val location: LocationProvider,
 ) : ViewModel() {
 
     private val stop = savedStateHandle.boardStop()
@@ -112,6 +120,16 @@ class DepartureBoardViewModel @Inject constructor(
             }
             refreshInFlight = false
         }
+    }
+
+    fun hasLocationPermission() = location.hasPermission()
+
+    /** „Verbindung hierher“: vom aktuellen Standort zu dieser Haltestelle, ab jetzt. `null` ohne Standort. */
+    suspend fun routeHere(): JourneyQuery? {
+        _state.update { it.copy(locating = true, locationError = false) }
+        val point = if (location.hasPermission()) location.currentLocation() else null
+        _state.update { it.copy(locating = false, locationError = point == null) }
+        return point?.let { JourneyQuery(from = Place.currentLocation(it), to = stop.toPlace()) }
     }
 
     /** Zurück zu den Abfahrten ab jetzt. */

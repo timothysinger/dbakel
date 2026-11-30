@@ -80,7 +80,8 @@ internal fun LinesMap(state: LinesUiState, actions: LinesMapActions) {
         // Ein kleiner Knopf statt einer Leiste: die Karte bleibt frei
         SmallFloatingActionButton(
             onClick = { picking = !picking },
-            modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).testTag("pickLines"),
+            // Links oben: rechts oben sitzt „Karte zentrieren“
+            modifier = Modifier.align(Alignment.TopStart).padding(12.dp).testTag("pickLines"),
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
         ) {

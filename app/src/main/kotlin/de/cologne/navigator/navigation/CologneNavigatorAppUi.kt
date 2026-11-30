@@ -1,5 +1,6 @@
 package de.cologne.navigator.navigation
 
+import de.cologne.navigator.feature.journey.setJourneyPrefill
 import de.cologne.navigator.feature.home.setPickedDestination
 import de.cologne.navigator.feature.home.stopPickerScreen
 import de.cologne.navigator.feature.home.StopPickerRoute
@@ -138,12 +139,21 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
             journeyResultsScreen(
                 onBack = navController::popBackStack,
                 onOpenJourney = { id -> navController.navigate(JourneyDetailRoute(id)) },
+                onEditSearch = { query ->
+                    // Frische Suchmaske im Tab „Route“, gefüllt mit dieser Suche
+                    navController.navigate(JourneyRoute) {
+                        popUpTo(navController.graph.findStartDestination().id)
+                        launchSingleTop = true
+                    }
+                    navController.currentBackStackEntry?.setJourneyPrefill(query)
+                },
             )
             journeyDetailScreen(onBack = navController::popBackStack)
             departuresScreen(onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) })
             departureBoardScreen(
                 onBack = navController::popBackStack,
                 onOpenTrip = { tripId -> navController.navigate(TripRoute(tripId)) },
+                onRouteHere = { query -> navController.navigate(JourneyResultsRoute(query)) },
             )
             linesScreen(onOpenLine = { id -> navController.navigate(LineDetailRoute(id)) })
             lineDetailScreen(
