@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.home
 
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -108,6 +109,11 @@ fun HomeScreen(
     onRunSearch: (JourneyQuery) -> Unit,
     onOpenStop: (Stop) -> Unit,
     onOpenAlerts: () -> Unit,
+    /** Ziel auf der Karte wählen. */
+    onPickOnMap: () -> Unit = {},
+    /** Auf der Karte gewähltes Ziel; wird übernommen und die Suche startet sofort. */
+    pickedDestination: Place? = null,
+    onPickedConsumed: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -155,6 +161,28 @@ fun HomeScreen(
         viewModel.loadNearby()
     }
 
+    // Auf dem Startscreen bleiben, bis der Standort da ist; dann direkt die Verbindungen zeigen
+    fun startQuickSearch() {
+        if (viewModel.hasLocationPermission()) {
+            scope.launch {
+                viewModel.quickQuery()?.let { query ->
+                    onRunSearch(query)
+                    viewModel.clearQuickSearch()
+                }
+            }
+        } else {
+            quickSearchPermission.launch(LOCATION_PERMISSIONS)
+        }
+    }
+
+    // Ziel von der Karte: ins Feld übernehmen und gleich suchen
+    LaunchedEffect(pickedDestination) {
+        val place = pickedDestination ?: return@LaunchedEffect
+        onPickedConsumed()
+        viewModel.selectQuickDestination(place)
+        startQuickSearch()
+    }
+
     HomeContent(
         state = state,
         now = now,
@@ -173,18 +201,11 @@ fun HomeScreen(
                     }
                 }
             },
-            onSearch = {
-                // Auf dem Startscreen bleiben, bis der Standort da ist; dann direkt die Verbindungen zeigen
-                if (viewModel.hasLocationPermission()) {
-                    scope.launch {
-                        viewModel.quickQuery()?.let { query ->
-                            onRunSearch(query)
-                            viewModel.clearQuickSearch()
-                        }
-                    }
-                } else {
-                    quickSearchPermission.launch(LOCATION_PERMISSIONS)
-                }
+            onSearch = ::startQuickSearch,
+            onPickOnMap = {
+                // Standort schon jetzt ermitteln, für die Karte und die Suche danach
+                if (viewModel.hasLocationPermission()) viewModel.prefetchLocation()
+                onPickOnMap()
             },
         ),
         onRefresh = { viewModel.refresh(userInitiated = true) },
@@ -261,6 +282,7 @@ internal class QuickSearchActions(
     val onRetry: () -> Unit = {},
     val onFocus: () -> Unit = {},
     val onSearch: () -> Unit = {},
+    val onPickOnMap: () -> Unit = {},
 )
 
 /**
@@ -286,8 +308,13 @@ private fun LazyListScope.quickSearchSection(state: QuickSearchState, actions: Q
             placeholder = { Text("Wohin?") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
-                if (state.query.isNotEmpty()) {
-                    IconButton(onClick = actions.onClear) { Icon(Icons.Default.Clear, contentDescription = "Ziel löschen") }
+                Row {
+                    if (state.query.isNotEmpty()) {
+                        IconButton(onClick = actions.onClear) { Icon(Icons.Default.Clear, contentDescription = "Ziel löschen") }
+                    }
+                    IconButton(onClick = actions.onPickOnMap, modifier = Modifier.testTag("pickOnMap")) {
+                        Icon(Icons.Default.Map, contentDescription = "Auf der Karte wählen")
+                    }
                 }
             },
             singleLine = true,

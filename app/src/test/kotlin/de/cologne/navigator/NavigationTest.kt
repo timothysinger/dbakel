@@ -376,6 +376,23 @@ class NavigationTest {
     }
 
     @Test
+    fun `Ziel auf der Karte waehlen oeffnet die Kartenseite, Zurueck und Start fuehren zurueck`() {
+        setContent()
+        composeRule.onNodeWithTag("pickOnMap").performClick()
+        waitFor("Kartenseite") { composeRule.onAllNodesWithTagExists("stopPicker") }
+        composeRule.onNodeWithText("Tippe auf eine Haltestelle").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/26_ziel_auf_karte.png")
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor("Startscreen") { composeRule.onAllNodesWithTagExists("whereTo") }
+
+        // Auch der Tab „Start“ führt von der Kartenseite zurück
+        composeRule.onNodeWithTag("pickOnMap").performClick()
+        waitFor("Kartenseite") { composeRule.onAllNodesWithTagExists("stopPicker") }
+        openTab(TopLevelDestination.HOME)
+        waitFor("Startscreen") { composeRule.onAllNodesWithTagExists("whereTo") }
+    }
+
+    @Test
     fun `Tab erneut antippen fuehrt zur Standardansicht des Tabs`() {
         setContent()
         openTab(TopLevelDestination.DEPARTURES)

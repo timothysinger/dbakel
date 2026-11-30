@@ -1,5 +1,8 @@
 package de.cologne.navigator.navigation
 
+import de.cologne.navigator.feature.home.setPickedDestination
+import de.cologne.navigator.feature.home.stopPickerScreen
+import de.cologne.navigator.feature.home.StopPickerRoute
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Row
@@ -121,6 +124,15 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                 onRunSearch = { query -> navController.navigate(JourneyResultsRoute(query)) },
                 onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) },
                 onOpenAlerts = { navController.onTabSelected(TopLevelDestination.ALERTS) },
+                onPickOnMap = { navController.navigate(StopPickerRoute) },
+            )
+            stopPickerScreen(
+                onBack = navController::popBackStack,
+                onPicked = { place ->
+                    // Zurück zum Startscreen; der übernimmt das Ziel und sucht (wie die Schnellsuche)
+                    navController.previousBackStackEntry?.setPickedDestination(place)
+                    navController.popBackStack()
+                },
             )
             journeyScreen(onSearch = { query -> navController.navigate(JourneyResultsRoute(query)) })
             journeyResultsScreen(

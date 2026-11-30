@@ -65,6 +65,8 @@ data class MapSegment(
     val color: Long,
     /** Gestrichelt und dünner, für Fußwege. */
     val dashed: Boolean = false,
+    /** Blass, nur zur Orientierung (z. B. Stadtbahnnetz bei der Zielauswahl). */
+    val faint: Boolean = false,
 )
 
 /** Punkt auf der Karte, z. B. Haltestelle, Start oder Ziel. */
@@ -81,6 +83,8 @@ data class MapMarker(
     val kind: Kind = Kind.STOP,
     /** Immer sichtbar und beschriftet, aber klein wie ein Zwischenhalt (z. B. Endhalte auf der Linienkarte). */
     val compact: Boolean = false,
+    /** Name erst beim Hineinzoomen (wie bei Zwischenhalten), auch wenn der Punkt immer sichtbar ist. */
+    val lateLabel: Boolean = false,
 ) {
     enum class Kind {
         STOP,
@@ -135,6 +139,13 @@ fun RouteMap(
     fitKey: Any? = null,
     /** Namen weichen Linien aus; bei sehr vielen Linien (Linienkarte) aus, sonst wird die Karte träge. */
     avoidLines: Boolean = true,
+    /** Statt auf alle Linien und Punkte nur auf diese Punkte einpassen (ein Punkt: Zoom 15, keiner: ganz Köln). */
+    fitPoints: List<GeoPoint>? = null,
+    /**
+     * Antippen eines Halts (Index in [markers]); der nächste Halt in Fingerbreite zählt. Ohne Halt in der Nähe
+     * gilt das Tippen als [onMapClick]. `null`: Halte sind nicht antippbar.
+     */
+    onMarkerClick: ((Int) -> Unit)? = null,
 ) {
     if (!LocalMapsEnabled.current) {
         Box(
@@ -154,6 +165,8 @@ fun RouteMap(
     val paddingPx = with(density) { 48.dp.roundToPx() }
     val obscuredPx = with(density) { obscuredBottom.roundToPx() }
     val currentOnClick by rememberUpdatedState(onMapClick)
+    val currentOnMarkerClick by rememberUpdatedState(onMarkerClick)
+    val tapTolerancePx = with(density) { 24.dp.toPx() }
 
     Box(modifier) {
         AndroidView(factory = { mapView }, modifier = Modifier.matchParentSize().consumeAllPointerInput())
@@ -170,8 +183,10 @@ fun RouteMap(
                 isRotateGesturesEnabled = false
                 isTiltGesturesEnabled = false
             }
-            m.addOnMapClickListener {
-                currentOnClick()
+            m.addOnMapClickListener { latLng ->
+                val markerClick = currentOnMarkerClick
+                val index = if (markerClick != null) m.markerIndexAt(latLng, tapTolerancePx) else null
+                if (index != null) markerClick?.invoke(index) else currentOnClick()
                 true
             }
             m.setStyle(Style.Builder().fromUri(STYLE_URL)) { s ->
@@ -198,8 +213,22 @@ fun RouteMap(
         // Platz für die Namen am Rand lassen, damit sie beim ersten Anzeigen nicht abgeschnitten sind
         val labels = markers.filter { it.kind != MapMarker.Kind.ORIGIN && !it.subtle && it.name != null }.mapNotNull { it.name }
         val padding = labelPadding(labels, paddingPx, density.density * density.fontScale, mapView.width, mapView.height - obscuredPx)
-        m.fitTo(segments.flatMap { it.points } + markers.map { it.point }, padding, obscuredPx)
+        m.fitTo(fitPoints ?: (segments.flatMap { it.points } + markers.map { it.point }), padding, obscuredPx)
     }
+}
+
+/** Index (in der Markerliste) des Halts, der dem Tippen am nächsten liegt, innerhalb von [tolerancePx]. */
+private fun MapLibreMap.markerIndexAt(latLng: LatLng, tolerancePx: Float): Int? {
+    val p = projection.toScreenLocation(latLng)
+    val box = android.graphics.RectF(p.x - tolerancePx, p.y - tolerancePx, p.x + tolerancePx, p.y + tolerancePx)
+    return queryRenderedFeatures(box, MARKER_LAYER, SUBTLE_MARKER_LAYER)
+        .filter { it.hasNonNullValueForProperty("idx") }
+        .minByOrNull { f ->
+            val pt = f.geometry() as? Point ?: return@minByOrNull Float.MAX_VALUE
+            val s = projection.toScreenLocation(LatLng(pt.latitude(), pt.longitude()))
+            (s.x - p.x) * (s.x - p.x) + (s.y - p.y) * (s.y - p.y)
+        }
+        ?.getNumberProperty("idx")?.toInt()
 }
 
 @SuppressLint("ClickableViewAccessibility")
@@ -270,6 +299,7 @@ private fun Style.addLayers() {
         LineLayer("cn-transit-casing", SOURCE_LINES).withFilter(Expression.eq(Expression.get("dashed"), false)).withProperties(
             PropertyFactory.lineColor("#FFFFFF"),
             PropertyFactory.lineWidth(8f),
+            PropertyFactory.lineOpacity(Expression.switchCase(Expression.get("faint"), Expression.literal(0f), Expression.literal(1f))),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ),
@@ -277,7 +307,8 @@ private fun Style.addLayers() {
     addLayer(
         LineLayer("cn-transit", SOURCE_LINES).withFilter(Expression.eq(Expression.get("dashed"), false)).withProperties(
             PropertyFactory.lineColor(Expression.get("color")),
-            PropertyFactory.lineWidth(5f),
+            PropertyFactory.lineWidth(Expression.switchCase(Expression.get("faint"), Expression.literal(3f), Expression.literal(5f))),
+            PropertyFactory.lineOpacity(Expression.switchCase(Expression.get("faint"), Expression.literal(0.35f), Expression.literal(1f))),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ),
@@ -326,8 +357,13 @@ private fun Style.addLayers() {
         ),
     )
     // Namen nur als Text mit weißem Rand (Halo); sie weichen aus, statt Linien, Punkte oder andere Namen zu verdecken
-    addLayer(labelLayer("cn-label-subtle", Expression.all(isStop, subtle, Expression.has("name")), bold = false).apply { minZoom = SUBTLE_LABEL_MIN_ZOOM })
-    addLayer(labelLayer("cn-label", Expression.all(isStop, notSubtle, Expression.has("name")), bold = true))
+    val lateLabel = Expression.eq(Expression.get("lateLabel"), true)
+    val notLateLabel = Expression.eq(Expression.get("lateLabel"), false)
+    addLayer(
+        labelLayer("cn-label-subtle", Expression.all(isStop, Expression.any(subtle, lateLabel), Expression.has("name")), bold = false)
+            .apply { minZoom = SUBTLE_LABEL_MIN_ZOOM },
+    )
+    addLayer(labelLayer("cn-label", Expression.all(isStop, notSubtle, notLateLabel, Expression.has("name")), bold = true))
     // Name des Ziels: über den anderen Namen, damit er zuerst Platz bekommt; neben oder unter dem Pin, nie darüber
     addLayer(
         labelLayer(
@@ -481,14 +517,17 @@ private fun List<MapSegment>.toFeatureCollection(): FeatureCollection = FeatureC
         Feature.fromGeometry(LineString.fromLngLats(seg.points.map { Point.fromLngLat(it.lon, it.lat) })).apply {
             addStringProperty("color", seg.color.toCssColor())
             addBooleanProperty("dashed", seg.dashed)
+            addBooleanProperty("faint", seg.faint)
         }
     },
 )
 
 @JvmName("markersToFeatureCollection")
 private fun List<MapMarker>.toFeatureCollection(): FeatureCollection = FeatureCollection.fromFeatures(
-    withoutDuplicateNames().map { marker ->
+    withoutDuplicateNames().mapIndexed { index, marker ->
         Feature.fromGeometry(Point.fromLngLat(marker.point.lon, marker.point.lat)).apply {
+            addNumberProperty("idx", index)
+            addBooleanProperty("lateLabel", marker.lateLabel && !marker.emphasized)
             addStringProperty("color", marker.color.toCssColor())
             addBooleanProperty("emphasized", marker.emphasized)
             addBooleanProperty("subtle", marker.subtle && !marker.emphasized)

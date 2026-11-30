@@ -45,6 +45,11 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   Die Suchmaske von „Route“ erscheint dabei nie: Der Startscreen bleibt stehen, bis der Standort da ist
   (`HomeViewModel.quickQuery`, Standort schon beim Antippen des Felds per `prefetchLocation`), dann öffnet sich
   direkt die Ergebnisliste (wie bei gespeicherten Suchen). Feldtext über `TextFieldValue` (Cursor am Ende).
+- **Ziel auf der Karte** (Kartensymbol im Feld „Wohin?“, `StopPickerRoute` in `feature:home`): Halte aus
+  `lines.json` (Stadtbahn/S-Bahn immer klein sichtbar, Bus erst beim Zoomen, Namen ab Zoom 13), Stadtbahnnetz blass.
+  `RouteMap(onMarkerClick = …)` wählt den nächsten Halt in Fingerbreite. „Verbindung suchen“ sucht die
+  Transitous-Haltestelle zur Lage (sonst Koordinaten), gibt das Ziel per `setPickedDestination` an den Startscreen
+  zurück und startet dort die Schnellsuche.
 - **Zeiten einer Verbindung** (Karte, Startscreen): `Journey.departure/arrival` inklusive Fußwege, Planzeit über
   `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.
 - **Linienkarte** (Tab „Linien“, Umschalter Liste/Karte): Verläufe aus `lines.json` (`LineDirection.geometry`),
