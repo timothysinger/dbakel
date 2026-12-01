@@ -34,6 +34,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.datetime.Clock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberUpdatedState
@@ -78,7 +92,38 @@ fun JourneyDetailScreen(
     onShowJourney: (String) -> Unit = {},
     viewModel: JourneyDetailViewModel = hiltViewModel(),
 ) {
-    JourneyDetailContent(viewModel.journeys, viewModel.initialPage, onBack, onShowJourney)
+    val journeys by viewModel.journeys.collectAsStateWithLifecycle()
+    val trackedIds by viewModel.trackedIds.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    // Ab Android 13 vor dem ersten Verfolgen nach Benachrichtigungen fragen
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val list = journeys
+    if (list == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
+    val initialPage = remember { viewModel.initialPage(list) }
+    JourneyDetailContent(
+        journeys = list,
+        initialPage = initialPage,
+        onBack = onBack,
+        onShowJourney = onShowJourney,
+        trackedIds = trackedIds,
+        onToggleTracked = { journey ->
+            val adding = journey.id !in trackedIds
+            if (adding && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            viewModel.toggleTracked(journey)
+            Toast.makeText(
+                context,
+                if (adding) "In „Meine Fahrten“ – du bekommst Erinnerungen" else "Aus „Meine Fahrten“ entfernt",
+                Toast.LENGTH_SHORT,
+            ).show()
+        },
+    )
 }
 
 /**
@@ -93,6 +138,9 @@ internal fun JourneyDetailContent(
     initialPage: Int,
     onBack: () -> Unit,
     onShowJourney: (String) -> Unit = {},
+    /** Verbindungen in „Meine Fahrten“. */
+    trackedIds: Set<String> = emptySet(),
+    onToggleTracked: (Journey) -> Unit = {},
 ) {
     val pagerState = rememberPagerState(initialPage = initialPage) { journeys.size }
     val journey = journeys.getOrNull(pagerState.currentPage)
@@ -119,6 +167,19 @@ internal fun JourneyDetailContent(
                     }
                 },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") } },
+                actions = {
+                    // Vergangene Fahrten lassen sich nicht mehr verfolgen
+                    if (journey != null && journey.arrival > Clock.System.now()) {
+                        val isTracked = journey.id in trackedIds
+                        IconButton(onClick = { onToggleTracked(journey) }, modifier = Modifier.testTag("trackJourney")) {
+                            Icon(
+                                if (isTracked) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
+                                contentDescription = if (isTracked) "Aus „Meine Fahrten“ entfernen" else "Zu „Meine Fahrten“ hinzufügen",
+                                tint = if (isTracked) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                            )
+                        }
+                    }
+                },
             )
         },
         contentWindowInsets = WindowInsets(0),

@@ -38,6 +38,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
+import de.cologne.navigator.core.model.REMINDER_LEAD_CHOICES
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +81,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
         onBack = onBack,
         actions = SettingsActions(
             setTheme = viewModel::setThemeMode,
+            setReminderLead = viewModel::setReminderLead,
             moveSaved = viewModel::moveSavedSearch,
             renameSaved = viewModel::renameSavedSearch,
             deleteSaved = viewModel::deleteSavedSearch,
@@ -89,6 +95,7 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
 
 internal class SettingsActions(
     val setTheme: (ThemeMode) -> Unit = {},
+    val setReminderLead: (Int) -> Unit = {},
     val moveSaved: (Long, Int) -> Unit = { _, _ -> },
     val renameSaved: (Long, String) -> Unit = { _, _ -> },
     val deleteSaved: (Long) -> Unit = {},
@@ -118,6 +125,7 @@ internal fun SettingsContent(state: SettingsUiState, onBack: () -> Unit, actions
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
             themeSection(state.settings.themeMode, actions.setTheme)
+            item { MyTripsSection(state.settings.reminderLeadMinutes, actions.setReminderLead) }
             reorderableSection(
                 title = "Gespeicherte Suchen",
                 empty = "Noch keine. Über den Stern in den Verbindungen speicherst du eine Suche.",
@@ -176,6 +184,35 @@ private val ThemeMode.label: String
         ThemeMode.LIGHT -> "Hell"
         ThemeMode.DARK -> "Dunkel"
     }
+
+// --- Meine Fahrten ---
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MyTripsSection(leadMinutes: Int, onSelect: (Int) -> Unit) {
+    Column {
+        SectionHeader("Meine Fahrten")
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Erinnerung vor Fahrtbeginn", style = MaterialTheme.typography.bodyLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                REMINDER_LEAD_CHOICES.forEach { minutes ->
+                    FilterChip(
+                        selected = minutes == leadMinutes,
+                        onClick = { onSelect(minutes) },
+                        label = { Text(if (minutes == 0) "Zur Abfahrt" else "$minutes min") },
+                        modifier = Modifier.testTag("reminderLead:$minutes"),
+                    )
+                }
+            }
+            Text(
+                "Gilt ab dem ersten Schritt einer Fahrt, auch wenn das ein Fußweg ist. Einen Halt vor jedem Umstieg " +
+                    "und vor dem Ziel kommt außerdem ein Hinweis, nach Live-Daten.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
 
 // --- Gespeicherte Suchen und Favoriten ---
 

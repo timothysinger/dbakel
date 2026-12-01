@@ -4,7 +4,14 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.compose.ui.graphics.toArgb
+import androidx.lifecycle.viewModelScope
 import de.cologne.navigator.core.data.JourneyRepository
+import de.cologne.navigator.core.data.tracking.TrackedJourneyRepository
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import de.cologne.navigator.core.map.MapMarker
 import de.cologne.navigator.core.map.MapSegment
 import de.cologne.navigator.core.model.GeoPoint
@@ -21,19 +28,46 @@ internal const val WALK_COLOR = 0xFF757575
 class JourneyDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     journeys: JourneyRepository,
+    private val tracked: TrackedJourneyRepository,
 ) : ViewModel() {
     private val ids = savedStateHandle.journeyIds()
+    private val startIndex = savedStateHandle.journeyIndex()
+
+    /** Letzter bekannter Stand je Verbindung: aus der Suche, bei verfolgten Fahrten mit Live-Daten. */
+    private val known = ids.mapNotNull { id -> journeys.cached(id)?.let { id to it } }.toMap().toMutableMap()
+
+    private val trackedList: StateFlow<List<Journey>?> =
+        tracked.observe().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /**
-     * Die Verbindungen der Ergebnisliste in deren Reihenfolge, zum Durchwischen. Fehlt eine im Speicher
-     * (z. B. nach Neustart der App), wird sie ausgelassen; leer, wenn keine mehr da ist.
+     * Die Verbindungen der Ergebnisliste in deren Reihenfolge, zum Durchwischen. Verfolgte Fahrten kommen aus
+     * „Meine Fahrten“ (auch nach Neustart der App und mit Live-Daten). Fehlt eine, wird sie ausgelassen;
+     * `null`, solange gespeicherte Fahrten noch geladen werden.
      */
-    val journeys: List<Journey> = ids.mapNotNull { journeys.cached(it) }
+    val journeys: StateFlow<List<Journey>?> = trackedList
+        .map(::resolve)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, resolve(trackedList.value))
 
-    /** Seite der angetippten Verbindung in [journeys] (0, wenn sie fehlt). */
-    val initialPage: Int = ids.getOrNull(savedStateHandle.journeyIndex())
-        ?.let { id -> this.journeys.indexOfFirst { it.id == id } }
+    /** IDs der Verbindungen in „Meine Fahrten“. */
+    val trackedIds: StateFlow<Set<String>> = trackedList
+        .map { list -> list.orEmpty().map { it.id }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    private fun resolve(trackedNow: List<Journey>?): List<Journey>? {
+        if (trackedNow == null && known.size < ids.size) return null
+        trackedNow?.forEach { if (it.id in ids) known[it.id] = it }
+        return ids.mapNotNull { known[it] }
+    }
+
+    /** Seite der angetippten Verbindung in [list] (0, wenn sie fehlt). */
+    fun initialPage(list: List<Journey>): Int = ids.getOrNull(startIndex)
+        ?.let { id -> list.indexOfFirst { it.id == id } }
         ?.takeIf { it >= 0 } ?: 0
+
+    /** Verbindung zu „Meine Fahrten“ hinzufügen bzw. dort entfernen. */
+    fun toggleTracked(journey: Journey) = viewModelScope.launch {
+        if (journey.id in trackedIds.value) tracked.untrack(journey.id) else tracked.track(journey)
+    }
 }
 
 internal fun Journey.mapSegments(): List<MapSegment> = legs.map { leg ->

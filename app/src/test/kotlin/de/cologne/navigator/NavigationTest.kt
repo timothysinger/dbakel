@@ -202,6 +202,30 @@ class NavigationTest {
     }
 
     @Test
+    fun `Verbindung verfolgen, sie erscheint unter Meine Fahrten`() {
+        runBlocking { savedSearches.save(SAVED_NAME, Route(TEST_NEUMARKT.toPlace(), TEST_EHRENFELD)) }
+        setContent()
+        openTab(TopLevelDestination.JOURNEY)
+        waitFor { composeRule.onAllNodesWithTagExists("saved:$SAVED_NAME") }
+        composeRule.onNodeWithTag("saved:$SAVED_NAME").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
+        composeRule.onAllNodes(hasTestTag("journeyCard"))[0].performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyDetail") }
+
+        composeRule.onNodeWithContentDescription("Zu „Meine Fahrten“ hinzufügen").performClick()
+        waitFor("Glocke aktiv") { composeRule.onAllNodesWithContentDescriptionExists("Aus „Meine Fahrten“ entfernen") }
+
+        openTab(TopLevelDestination.HOME)
+        waitFor("Meine Fahrten") { composeRule.onAllNodesWithTagExists("myTrip:direct") }
+        composeRule.onNodeWithText("Meine Fahrten").assertExists()
+        composeRule.onRoot().captureRoboImage("screenshots/02b_meine_fahrten.png")
+
+        // Antippen öffnet die Fahrt
+        composeRule.onNodeWithTag("myTrip:direct").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyPage:direct") }
+    }
+
+    @Test
     fun `gespeicherte Suche mit einem Tippen ausfuehren`() {
         runBlocking { savedSearches.save(SAVED_NAME, Route(TEST_NEUMARKT.toPlace(), TEST_EHRENFELD)) }
         setContent()

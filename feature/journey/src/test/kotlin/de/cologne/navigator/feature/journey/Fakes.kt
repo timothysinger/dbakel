@@ -6,6 +6,8 @@ import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.StopRepository
+import de.cologne.navigator.core.data.tracking.TrackedJourney
+import de.cologne.navigator.core.data.tracking.TrackedJourneyRepository
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Journey
 import de.cologne.navigator.core.model.JourneyPage
@@ -120,4 +122,21 @@ class FakeJourneyRepository : JourneyRepository {
     }
     override fun cached(journeyId: String): Journey? =
         pages.values.flatMap { it.journeys }.firstOrNull { it.id == journeyId }
+}
+
+/** „Meine Fahrten“ im Speicher. */
+class FakeTrackedJourneyRepository : TrackedJourneyRepository {
+    val entries = MutableStateFlow<List<TrackedJourney>>(emptyList())
+    override fun observe() = entries.map { list -> list.map { it.journey }.sortedBy { it.departure } }
+    override suspend fun all() = entries.value
+    override suspend fun track(journey: Journey) {
+        if (entries.value.none { it.journey.id == journey.id }) entries.value = entries.value + TrackedJourney(journey)
+    }
+    override suspend fun untrack(journeyId: String) { entries.value = entries.value.filterNot { it.journey.id == journeyId } }
+    override suspend fun update(tracked: TrackedJourney) {
+        entries.value = entries.value.map { if (it.journey.id == tracked.journey.id) tracked else it }
+    }
+    override suspend fun removeArrivedBefore(time: kotlinx.datetime.Instant) {
+        entries.value = entries.value.filterNot { it.journey.arrival < time }
+    }
 }

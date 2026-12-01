@@ -30,6 +30,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -73,7 +74,12 @@ fun CologneNavigatorAppUi(
     navController: NavHostController = rememberNavController(),
     knownLines: KnownLinesViewModel = hiltViewModel(),
     appStatus: AppStatusViewModel = hiltViewModel(),
+    /** Fahrt aus „Meine Fahrten“, die gleich geöffnet wird (aus einer Benachrichtigung). */
+    openJourneyId: String? = null,
 ) {
+    LaunchedEffect(openJourneyId) {
+        if (openJourneyId != null) navController.navigate(JourneyDetailRoute(listOf(openJourneyId), 0))
+    }
     val lineIds by knownLines.ids.collectAsStateWithLifecycle()
     val isOnline by appStatus.isOnline.collectAsStateWithLifecycle()
     // Jede Linienbox öffnet die Seite ihrer Linie; „Zurück“ führt auf die Seite davor
@@ -123,6 +129,7 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
         ) {
             homeScreen(
                 onOpenSettings = { navController.navigate(SettingsRoute) },
+                onOpenJourney = { ids, index -> navController.navigate(JourneyDetailRoute(ids, index)) },
                 onRunSearch = { query -> navController.navigate(JourneyResultsRoute(query)) },
                 onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) },
                 onOpenAlerts = { navController.onTabSelected(TopLevelDestination.ALERTS) },

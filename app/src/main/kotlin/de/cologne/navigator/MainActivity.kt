@@ -24,6 +24,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Aus einer Benachrichtigung von „Meine Fahrten“: diese Fahrt öffnen (nur beim ersten Start, nicht nach Drehen)
+        val openJourneyId = if (savedInstanceState == null) intent?.getStringExtra(EXTRA_JOURNEY_ID) else null
         setContent {
             val appSettings by settings.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
             val dark = when (appSettings.themeMode) {
@@ -32,8 +34,13 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             CologneNavigatorTheme(darkTheme = dark) {
-                CologneNavigatorAppUi()
+                CologneNavigatorAppUi(openJourneyId = openJourneyId)
             }
         }
+    }
+
+    companion object {
+        /** ID einer Fahrt aus „Meine Fahrten“, die beim Start geöffnet wird. */
+        const val EXTRA_JOURNEY_ID = "journeyId"
     }
 }

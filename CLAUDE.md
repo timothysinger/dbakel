@@ -55,6 +55,16 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   `HorizontalPager` nur im Sheet (`MapWithSheetLayout`), eine Karte für alle Seiten (wechselt nach dem Einrasten).
   Unten wandernde Punkte (`PageDots`, max. 7). Zurück scrollt die Liste zur gezeigten Verbindung (`setShownJourney`).
   Kein Nachladen beim Wischen über das Listenende (vom Nutzer auf später verschoben).
+- **Meine Fahrten** (Glocke in den Verbindungsdetails, Abschnitt auf dem Startscreen): mehrere Fahrten, in Room
+  (`tracked_journeys`, Verbindung als JSON; `Journey` ist dafür `@Serializable`). Vergangene verschwinden (nach Ankunft).
+  Logik ohne Android in `core:data/tracking`: `TripReminderEngine` (Durchlauf: aufräumen, Live-Daten per `trip(tripId)`,
+  fällige Hinweise, nächster Weckzeitpunkt), Texte in `Reminders.kt`, Live-Abgleich in `LiveJourney.kt`.
+  Erinnerung `reminderLeadMinutes` (Einstellungen, Standard 5) vor dem ersten Schritt, auch einem Fußweg;
+  Hinweis „Nächster Halt: … – umsteigen/aussteigen“ bei Live-Abfahrt am Halt davor; Warnungen bei Ausfall oder
+  verpasstem Umstieg. `app/reminders`: `TripReminderScheduler` (Benachrichtigung, genauer Wecker
+  `setExactAndAllowWhileIdle`, `USE_EXACT_ALARM`), `TripReminderReceiver` (Wecker, Neustart, Update).
+  Tippen auf die Benachrichtigung öffnet die Fahrt (`MainActivity.EXTRA_JOURNEY_ID`). Zuverlässigkeit der Wecker
+  im Energiesparmodus kann nur der Nutzer auf dem Gerät prüfen.
 - **Suche anpassen** (Ergebnisliste): frische `JourneyRoute`, Formular per `setJourneyPrefill` mit der Suche gefüllt.
 - **Karte zentrieren:** Knopf oben rechts in jeder `RouteMap` (Linienkarte: „Linien“-Knopf daher oben links);
   nutzt `currentObscuredBottom` (aktuelle Listenhöhe). Tippen auf die verkleinerte Karte: Liste in die Ausgangsstellung

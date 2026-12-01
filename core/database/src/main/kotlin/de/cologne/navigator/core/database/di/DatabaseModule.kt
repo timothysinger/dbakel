@@ -11,6 +11,7 @@ import de.cologne.navigator.core.database.AppDatabase
 import de.cologne.navigator.core.database.FavoriteStopDao
 import de.cologne.navigator.core.database.RecentSearchDao
 import de.cologne.navigator.core.database.SavedSearchDao
+import de.cologne.navigator.core.database.TrackedJourneyDao
 import javax.inject.Singleton
 
 @Module
@@ -29,4 +30,7 @@ object DatabaseModule {
 
     @Provides
     fun provideRecentSearchDao(db: AppDatabase): RecentSearchDao = db.recentSearchDao()
+
+    @Provides
+    fun provideTrackedJourneyDao(db: AppDatabase): TrackedJourneyDao = db.trackedJourneyDao()
 }

@@ -13,6 +13,8 @@ import de.cologne.navigator.core.model.AlertSource
 import de.cologne.navigator.core.model.Departure
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Journey
+import de.cologne.navigator.core.data.tracking.TrackedJourney
+import de.cologne.navigator.core.data.tracking.TrackedJourneyRepository
 import de.cologne.navigator.core.model.JourneyPage
 import de.cologne.navigator.core.model.JourneyQuery
 import de.cologne.navigator.core.model.Leg
@@ -143,7 +145,17 @@ class HomeViewModelTest {
         }
     }
 
-    private fun viewModel() = HomeViewModel(savedRepo, favoritesRepo, departures, stops, journeys, alerts, location, clock, places)
+    private val trackedState = MutableStateFlow<List<TrackedJourney>>(emptyList())
+    private val tracked = object : TrackedJourneyRepository {
+        override fun observe() = trackedState.map { list -> list.map { it.journey } }
+        override suspend fun all() = trackedState.value
+        override suspend fun track(journey: Journey) { trackedState.value = trackedState.value + TrackedJourney(journey) }
+        override suspend fun untrack(journeyId: String) { trackedState.value = trackedState.value.filterNot { it.journey.id == journeyId } }
+        override suspend fun update(tracked: TrackedJourney) = Unit
+        override suspend fun removeArrivedBefore(time: Instant) = Unit
+    }
+
+    private fun viewModel() = HomeViewModel(savedRepo, favoritesRepo, departures, stops, journeys, alerts, location, clock, places, tracked)
 
     @Test
     fun `Schnellsuche schlaegt Ziele vor, ohne Standort abzufragen`() = runTest(main.dispatcher) {
@@ -313,5 +325,14 @@ class HomeViewModelTest {
         vm.refreshIfStale()
         vm.refreshIfStale()
         assertEquals(1, queries.size)
+    }
+
+    @Test
+    fun `Meine Fahrten erscheinen auf dem Startscreen und lassen sich entfernen`() = runTest(main.dispatcher) {
+        trackedState.value = listOf(TrackedJourney(journey("t1", 20, L18)), TrackedJourney(journey("t2", 40, L3)))
+        val vm = viewModel()
+        assertEquals(listOf("t1", "t2"), vm.state.value.myTrips.map { it.id })
+        vm.untrack("t1")
+        assertEquals(listOf("t2"), vm.state.value.myTrips.map { it.id })
     }
 }

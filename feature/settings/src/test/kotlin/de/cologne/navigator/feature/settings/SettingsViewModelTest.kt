@@ -43,6 +43,7 @@ class SettingsViewModelTest {
         override val settings = settingsState
         override suspend fun setThemeMode(mode: ThemeMode) { settingsState.value = settingsState.value.copy(themeMode = mode) }
         override suspend fun setMapLines(lineIds: Set<String>) { settingsState.value = settingsState.value.copy(mapLines = lineIds) }
+        override suspend fun setReminderLeadMinutes(minutes: Int) { settingsState.value = settingsState.value.copy(reminderLeadMinutes = minutes) }
     }
     private val savedRepo = object : SavedSearchRepository {
         override fun observeSaved() = saved
@@ -78,6 +79,15 @@ class SettingsViewModelTest {
         subscribe(vm)
         vm.setThemeMode(ThemeMode.DARK)
         assertEquals(ThemeMode.DARK, vm.state.value.settings.themeMode)
+    }
+
+    @Test
+    fun `Vorlauf der Erinnerung fuer Meine Fahrten, Standard 5 min`() = runTest(dispatcher) {
+        val vm = viewModel()
+        subscribe(vm)
+        assertEquals(5, vm.state.value.settings.reminderLeadMinutes)
+        vm.setReminderLead(10)
+        assertEquals(10, vm.state.value.settings.reminderLeadMinutes)
     }
 
     @Test

@@ -8,4 +8,11 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     /** Auf der Linienkarte eingeblendete Linien (IDs wie `TRAM:18`); `null` = noch nie gewählt (Standard: Stadtbahnen). */
     val mapLines: Set<String>? = null,
+    /** „Meine Fahrten“: so viele Minuten vor dem ersten Schritt einer Fahrt (auch einem Fußweg) erinnern. */
+    val reminderLeadMinutes: Int = DEFAULT_REMINDER_LEAD_MINUTES,
 )
+
+const val DEFAULT_REMINDER_LEAD_MINUTES = 5
+
+/** Wählbare Vorlaufzeiten für die Erinnerung vor Fahrtbeginn (Minuten). */
+val REMINDER_LEAD_CHOICES = listOf(0, 2, 5, 10, 15, 20, 30)

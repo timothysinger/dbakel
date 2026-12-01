@@ -1,9 +1,12 @@
 package de.cologne.navigator.core.model
 
 import kotlinx.datetime.Instant
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlin.time.Duration
 
 /** Halt am Anfang, Ende oder unterwegs auf einem Abschnitt. */
+@Serializable
 data class LegStop(
     val name: String,
     val stopId: String?,
@@ -15,6 +18,8 @@ data class LegStop(
     val isCancelled: Boolean = false,
 )
 
+/** Abschnitt einer Verbindung; serialisierbar, damit „Meine Fahrten“ Verbindungen speichern kann. */
+@Serializable
 sealed interface Leg {
     val from: LegStop
     val to: LegStop
@@ -23,6 +28,8 @@ sealed interface Leg {
     val geometry: List<GeoPoint>
     val duration: Duration get() = end - start
 
+    @Serializable
+    @SerialName("walk")
     data class Walk(
         override val from: LegStop,
         override val to: LegStop,
@@ -32,6 +39,8 @@ sealed interface Leg {
         val distanceMeters: Double?,
     ) : Leg
 
+    @Serializable
+    @SerialName("transit")
     data class Transit(
         override val from: LegStop,
         override val to: LegStop,
@@ -54,6 +63,7 @@ sealed interface Leg {
     }
 }
 
+@Serializable
 data class Journey(
     val id: String,
     val legs: List<Leg>,

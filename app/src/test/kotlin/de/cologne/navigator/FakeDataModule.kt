@@ -16,6 +16,8 @@ import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.data.NetworkMonitor
 import de.cologne.navigator.core.data.SettingsRepository
+import de.cologne.navigator.core.data.tracking.TrackedJourney
+import de.cologne.navigator.core.data.tracking.TrackedJourneyRepository
 import de.cologne.navigator.core.model.AppSettings
 import de.cologne.navigator.core.model.ThemeMode
 import de.cologne.navigator.core.data.di.DataModule
@@ -225,11 +227,16 @@ object FakeDataModule {
 
     @Provides
     @Singleton
+    fun tracked(): TrackedJourneyRepository = FakeTrackedJourneyRepository()
+
+    @Provides
+    @Singleton
     fun settings(): SettingsRepository = object : SettingsRepository {
         val state = MutableStateFlow(AppSettings())
         override val settings = state
         override suspend fun setThemeMode(mode: ThemeMode) { state.value = state.value.copy(themeMode = mode) }
         override suspend fun setMapLines(lineIds: Set<String>) { state.value = state.value.copy(mapLines = lineIds) }
+        override suspend fun setReminderLeadMinutes(minutes: Int) { state.value = state.value.copy(reminderLeadMinutes = minutes) }
     }
 
     @Provides
@@ -240,5 +247,22 @@ object FakeDataModule {
     fun location(): LocationProvider = object : LocationProvider {
         override fun hasPermission() = false
         override suspend fun currentLocation(): GeoPoint? = null
+    }
+}
+
+/** „Meine Fahrten“ im Speicher. */
+class FakeTrackedJourneyRepository : TrackedJourneyRepository {
+    val entries = MutableStateFlow<List<TrackedJourney>>(emptyList())
+    override fun observe() = entries.map { list -> list.map { it.journey }.sortedBy { it.departure } }
+    override suspend fun all() = entries.value
+    override suspend fun track(journey: Journey) {
+        if (entries.value.none { it.journey.id == journey.id }) entries.value = entries.value + TrackedJourney(journey)
+    }
+    override suspend fun untrack(journeyId: String) { entries.value = entries.value.filterNot { it.journey.id == journeyId } }
+    override suspend fun update(tracked: TrackedJourney) {
+        entries.value = entries.value.map { if (it.journey.id == tracked.journey.id) tracked else it }
+    }
+    override suspend fun removeArrivedBefore(time: kotlinx.datetime.Instant) {
+        entries.value = entries.value.filterNot { it.journey.arrival < time }
     }
 }
