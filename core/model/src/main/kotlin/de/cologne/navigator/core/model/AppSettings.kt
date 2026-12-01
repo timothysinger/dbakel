@@ -14,5 +14,5 @@ data class AppSettings(
 
 const val DEFAULT_REMINDER_LEAD_MINUTES = 5
 
-/** Wählbare Vorlaufzeiten für die Erinnerung vor Fahrtbeginn (Minuten). */
-val REMINDER_LEAD_CHOICES = listOf(0, 2, 5, 10, 15, 20, 30)
+/** Größte einstellbare Vorlaufzeit für die Erinnerung vor Fahrtbeginn (Minuten, Regler ab 0). */
+const val MAX_REMINDER_LEAD_MINUTES = 30

@@ -59,7 +59,7 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   (`tracked_journeys`, Verbindung als JSON; `Journey` ist dafür `@Serializable`). Vergangene verschwinden (nach Ankunft).
   Logik ohne Android in `core:data/tracking`: `TripReminderEngine` (Durchlauf: aufräumen, Live-Daten per `trip(tripId)`,
   fällige Hinweise, nächster Weckzeitpunkt), Texte in `Reminders.kt`, Live-Abgleich in `LiveJourney.kt`.
-  Erinnerung `reminderLeadMinutes` (Einstellungen, Standard 5) vor dem ersten Schritt, auch einem Fußweg;
+  Erinnerung `reminderLeadMinutes` (Einstellungen, Regler 0–30 min, Standard 5) vor dem ersten Schritt, auch einem Fußweg;
   Hinweis „Nächster Halt: … – umsteigen/aussteigen“ bei Live-Abfahrt am Halt davor; Warnungen bei Ausfall oder
   verpasstem Umstieg. `app/reminders`: `TripReminderScheduler` (Benachrichtigung, genauer Wecker
   `setExactAndAllowWhileIdle`, `USE_EXACT_ALARM`), `TripReminderReceiver` (Wecker, Neustart, Update).
@@ -69,6 +69,8 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - **Karte zentrieren:** Knopf oben rechts in jeder `RouteMap` (Linienkarte: „Linien“-Knopf daher oben links);
   nutzt `currentObscuredBottom` (aktuelle Listenhöhe). Tippen auf die verkleinerte Karte: Liste in die Ausgangsstellung
   und neu zentrieren (`recenterKey`). Bei der Zielauswahl sind auch Namen antippbar.
+- **Eigener Standort** auf jeder `RouteMap` (MapLibre `LocationComponent`, Kompassmodus, Karte folgt nicht), sobald
+  die Standortfreigabe da ist (bei jedem Fortsetzen neu geprüft).
 - **Stationsnamen auf Karten** gekürzt (`mapStopName`: ohne „Köln“, ohne Stadtteil außer bei „Bf“, „West“, „Markt“ …).
 - **Zeiten einer Verbindung** (Karte, Startscreen): `Journey.departure/arrival` inklusive Fußwege, Planzeit über
   `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.

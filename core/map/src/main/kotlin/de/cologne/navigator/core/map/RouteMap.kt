@@ -44,6 +44,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.cologne.navigator.core.model.GeoPoint
 import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
+import org.maplibre.android.location.LocationComponentActivationOptions
+import org.maplibre.android.location.modes.CameraMode
+import org.maplibre.android.location.modes.RenderMode
+import android.Manifest
+import android.content.pm.PackageManager
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
@@ -236,6 +241,22 @@ fun RouteMap(
         }
     }
 
+    // Eigener Standort auf jeder Karte, sobald die App ihn abfragen darf (auch wenn das erst später erlaubt wird)
+    var locationAllowed by remember { mutableStateOf(context.hasLocationPermission()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) locationAllowed = context.hasLocationPermission()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(style, locationAllowed) {
+        val s = style ?: return@LaunchedEffect
+        val m = map ?: return@LaunchedEffect
+        if (locationAllowed) runCatching { m.showUserLocation(context, s) }
+    }
+
     LaunchedEffect(style, segments, markers, avoidLines) {
         val s = style ?: return@LaunchedEffect
         s.getSourceAs<GeoJsonSource>(SOURCE_LINES)?.setGeoJson(segments.toFeatureCollection())
@@ -260,6 +281,24 @@ fun RouteMap(
         val padding = labelPadding(markers.labelNames(), paddingPx, density.density * density.fontScale, mapView.width, mapView.height - obscuredPx)
         m.fitTo(fitPoints ?: (segments.flatMap { it.points } + markers.map { it.point }), padding, obscuredPx)
     }
+}
+
+private fun Context.hasLocationPermission(): Boolean =
+    checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+/** Standortpunkt von MapLibre (mit Richtung und Genauigkeitskreis); die Karte folgt ihm nicht. */
+@SuppressLint("MissingPermission")
+private fun MapLibreMap.showUserLocation(context: Context, style: Style) {
+    val component = locationComponent
+    if (!component.isLocationComponentActivated) {
+        component.activateLocationComponent(
+            LocationComponentActivationOptions.builder(context, style).useDefaultLocationEngine(true).build(),
+        )
+    }
+    component.isLocationComponentEnabled = true
+    component.cameraMode = CameraMode.NONE
+    component.renderMode = RenderMode.COMPASS
 }
 
 /** Namen, die immer neben ihrem Punkt stehen (für den Rand beim Einpassen), so wie die Karte sie zeigt. */

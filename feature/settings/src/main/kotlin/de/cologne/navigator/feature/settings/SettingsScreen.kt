@@ -38,11 +38,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.FilterChip
-import de.cologne.navigator.core.model.REMINDER_LEAD_CHOICES
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import de.cologne.navigator.core.model.MAX_REMINDER_LEAD_MINUTES
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -187,23 +188,32 @@ private val ThemeMode.label: String
 
 // --- Meine Fahrten ---
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MyTripsSection(leadMinutes: Int, onSelect: (Int) -> Unit) {
+    // Beim Ziehen nur anzeigen, gespeichert wird beim Loslassen
+    var value by remember(leadMinutes) { mutableFloatStateOf(leadMinutes.toFloat()) }
+    val minutes = value.roundToInt()
     Column {
         SectionHeader("Meine Fahrten")
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Erinnerung vor Fahrtbeginn", style = MaterialTheme.typography.bodyLarge)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                REMINDER_LEAD_CHOICES.forEach { minutes ->
-                    FilterChip(
-                        selected = minutes == leadMinutes,
-                        onClick = { onSelect(minutes) },
-                        label = { Text(if (minutes == 0) "Zur Abfahrt" else "$minutes min") },
-                        modifier = Modifier.testTag("reminderLead:$minutes"),
-                    )
-                }
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Erinnerung vor Fahrtbeginn", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    if (minutes == 0) "zur Abfahrt" else "$minutes min vorher",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
+            Slider(
+                value = value,
+                onValueChange = { value = it },
+                onValueChangeFinished = { onSelect(value.roundToInt()) },
+                valueRange = 0f..MAX_REMINDER_LEAD_MINUTES.toFloat(),
+                steps = MAX_REMINDER_LEAD_MINUTES - 1,
+                modifier = Modifier.testTag("reminderLead").semantics {
+                    stateDescription = if (minutes == 0) "zur Abfahrt" else "$minutes Minuten vorher"
+                },
+            )
             Text(
                 "Gilt ab dem ersten Schritt einer Fahrt, auch wenn das ein Fußweg ist. Einen Halt vor jedem Umstieg " +
                     "und vor dem Ziel kommt außerdem ein Hinweis, nach Live-Daten.",
