@@ -9,6 +9,7 @@ import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.StopRepository
+import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.model.JourneyOptions
 import de.cologne.navigator.core.model.JourneyQuery
 import de.cologne.navigator.core.model.Place
@@ -86,6 +87,7 @@ class JourneySearchViewModel @Inject constructor(
     private val stops: StopRepository,
     private val savedSearches: SavedSearchRepository,
     favorites: FavoriteStopsRepository,
+    settings: SettingsRepository,
 ) : ViewModel() {
 
     private val _form = MutableStateFlow(JourneyFormState())
@@ -101,6 +103,41 @@ class JourneySearchViewModel @Inject constructor(
     val favoritePlaces: StateFlow<List<Place>> = favorites.observeFavorites()
         .map { list -> list.map { it.toPlace() } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Festgelegter Ort „Home“, `null` = noch nicht festgelegt. */
+    val home: StateFlow<GeoPoint?> = settings.settings
+        .map { it.home }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** „Home“ angetippt, aber noch nicht festgelegt: Nach dem Festlegen in dieses Feld übernehmen. */
+    private var pendingHomeField: PlaceField? = null
+
+    init {
+        viewModelScope.launch {
+            home.collect { point ->
+                val field = pendingHomeField
+                if (point != null && field != null) {
+                    pendingHomeField = null
+                    _form.update { it.withPlace(field, Place.home(point)).copy(picker = null) }
+                }
+            }
+        }
+    }
+
+    /**
+     * „Home“ in der Ortsauswahl: übernehmen, wenn festgelegt; sonst `false` (der Screen öffnet dann die Karte zum
+     * Festlegen, danach wird Home automatisch übernommen).
+     */
+    fun selectHome(): Boolean {
+        val field = _form.value.picker?.field ?: return true
+        val point = home.value
+        if (point == null) {
+            pendingHomeField = field
+            return false
+        }
+        selectPlace(Place.home(point))
+        return true
+    }
 
     private var suggestJob: Job? = null
 
@@ -228,6 +265,16 @@ class JourneySearchViewModel @Inject constructor(
      * „Aktueller Standort“ wird dabei neu ermittelt. Liefert `null`, wenn das nicht gelingt.
      */
     suspend fun queryFor(route: Route): JourneyQuery? {
+        // „Home“ immer mit dem aktuell festgelegten Ort (er kann sich seit dem Speichern geändert haben)
+        val homePoint = home.value
+        if (homePoint != null) {
+            fun Place.withHome() = if (kind == Place.Kind.HOME) Place.home(homePoint) else this
+            return queryForResolvedHome(route.copy(from = route.from.withHome(), to = route.to.withHome()))
+        }
+        return queryForResolvedHome(route)
+    }
+
+    private suspend fun queryForResolvedHome(route: Route): JourneyQuery? {
         val needsLocation = route.from.kind == Place.Kind.CURRENT_LOCATION || route.to.kind == Place.Kind.CURRENT_LOCATION
         if (!needsLocation) return route.toQuery()
         _form.update { it.copy(locating = true, locationError = false) }

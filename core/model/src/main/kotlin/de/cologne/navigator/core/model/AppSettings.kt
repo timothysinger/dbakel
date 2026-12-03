@@ -10,6 +10,8 @@ data class AppSettings(
     val mapLines: Set<String>? = null,
     /** „Meine Fahrten“: so viele Minuten vor dem ersten Schritt einer Fahrt (auch einem Fußweg) erinnern. */
     val reminderLeadMinutes: Int = DEFAULT_REMINDER_LEAD_MINUTES,
+    /** Festgelegter Ort „Home“; `null` = noch nicht festgelegt. */
+    val home: GeoPoint? = null,
 )
 
 const val DEFAULT_REMINDER_LEAD_MINUTES = 5

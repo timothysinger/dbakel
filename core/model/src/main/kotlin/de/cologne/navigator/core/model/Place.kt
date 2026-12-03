@@ -14,7 +14,11 @@ data class Place(
     /** Zusatz zur Unterscheidung, z. B. Stadtteil oder Ort. */
     val area: String? = null,
 ) {
-    enum class Kind { STOP, ADDRESS, POI, CURRENT_LOCATION }
+    enum class Kind {
+        STOP, ADDRESS, POI, CURRENT_LOCATION,
+        /** Vom Nutzer festgelegter Ort „Home“ (Koordinaten aus den Einstellungen). */
+        HOME,
+    }
 
     /** Wert für `fromPlace`/`toPlace` im Transitous-API. */
     val apiValue: String get() = stopId ?: "$lat,$lon"
@@ -24,6 +28,11 @@ data class Place(
     companion object {
         fun currentLocation(point: GeoPoint) =
             Place(name = "Aktueller Standort", lat = point.lat, lon = point.lon, kind = Kind.CURRENT_LOCATION)
+
+        /** Name des festgelegten Orts „Home“. */
+        const val HOME_NAME = "Home"
+
+        fun home(point: GeoPoint) = Place(name = HOME_NAME, lat = point.lat, lon = point.lon, kind = Kind.HOME)
     }
 }
 

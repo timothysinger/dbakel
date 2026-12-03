@@ -200,7 +200,14 @@ private fun List<TransitLine>.toSegments(): List<MapSegment> = flatMap { line ->
     line.directions
         .distinctBy { d -> d.stops.map { it.name }.sorted() }
         .filter { it.stops.size >= 2 }
-        .map { d -> MapSegment(d.geometry.takeIf { it.size >= 2 } ?: d.stops.map { it.location }, line.argb()) }
+        .map { d -> MapSegment(
+                d.geometry.takeIf { it.size >= 2 } ?: d.stops.map { it.location },
+                line.argb(),
+                // Viele Linien übereinander: etwas zurückgenommen, damit Halte und Namen lesbar bleiben
+                muted = true,
+                label = line.line.name,
+                labelTextColor = line.line.textColor,
+            ) }
 }
 
 /** Halte der eingeblendeten Linien, jeder Name nur einmal; Endhalte klein mit Namen, die übrigen dezent. */

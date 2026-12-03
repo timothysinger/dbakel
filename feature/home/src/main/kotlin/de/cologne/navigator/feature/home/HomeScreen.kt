@@ -1,6 +1,9 @@
 package de.cologne.navigator.feature.home
 
 import androidx.compose.material.icons.filled.Map
+import de.cologne.navigator.core.model.GeoPoint
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -119,6 +122,8 @@ fun HomeScreen(
     onPickedConsumed: () -> Unit = {},
     /** Fahrt aus „Meine Fahrten“ öffnen: alle angezeigten Fahrten (IDs) und die Stelle der angetippten. */
     onOpenJourney: (List<String>, Int) -> Unit = { _, _ -> },
+    /** „Home“ ist noch nicht festgelegt: Karte zum Festlegen öffnen. */
+    onConfigureHome: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -188,6 +193,20 @@ fun HomeScreen(
         startQuickSearch()
     }
 
+    // „Home“ angetippt, aber noch nicht festgelegt: nach dem Festlegen gleich dorthin suchen
+    var homeRequested by rememberSaveable { mutableStateOf(false) }
+    fun searchHome(point: GeoPoint) {
+        viewModel.selectQuickDestination(Place.home(point))
+        startQuickSearch()
+    }
+    LaunchedEffect(state.home) {
+        val home = state.home ?: return@LaunchedEffect
+        if (homeRequested) {
+            homeRequested = false
+            searchHome(home)
+        }
+    }
+
     HomeContent(
         state = state,
         now = now,
@@ -211,6 +230,16 @@ fun HomeScreen(
                 // Standort schon jetzt ermitteln, für die Karte und die Suche danach
                 if (viewModel.hasLocationPermission()) viewModel.prefetchLocation()
                 onPickOnMap()
+            },
+            onHome = {
+                if (viewModel.hasLocationPermission()) viewModel.prefetchLocation()
+                val home = state.home
+                if (home != null) {
+                    searchHome(home)
+                } else {
+                    homeRequested = true
+                    onConfigureHome()
+                }
             },
         ),
         onRefresh = { viewModel.refresh(userInitiated = true) },
@@ -294,6 +323,7 @@ internal class QuickSearchActions(
     val onFocus: () -> Unit = {},
     val onSearch: () -> Unit = {},
     val onPickOnMap: () -> Unit = {},
+    val onHome: () -> Unit = {},
 )
 
 /**
@@ -322,6 +352,9 @@ private fun LazyListScope.quickSearchSection(state: QuickSearchState, actions: Q
                 Row {
                     if (state.query.isNotEmpty()) {
                         IconButton(onClick = actions.onClear) { Icon(Icons.Default.Clear, contentDescription = "Ziel löschen") }
+                    }
+                    IconButton(onClick = actions.onHome, modifier = Modifier.testTag("quickHome")) {
+                        Icon(Icons.Default.Home, contentDescription = "Nach Home")
                     }
                     IconButton(onClick = actions.onPickOnMap, modifier = Modifier.testTag("pickOnMap")) {
                         Icon(Icons.Default.Map, contentDescription = "Auf der Karte wählen")

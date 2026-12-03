@@ -11,6 +11,7 @@ import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.StopRepository
+import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.data.tracking.TrackedJourneyRepository
 import de.cologne.navigator.core.model.Departure
 import de.cologne.navigator.core.model.GeoPoint
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
@@ -105,6 +107,8 @@ data class HomeUiState(
     val locating: Boolean = false,
     val locationError: Boolean = false,
     val lastUpdated: Instant? = null,
+    /** Festgelegter Ort „Home“, `null` = noch nicht festgelegt. */
+    val home: GeoPoint? = null,
 ) {
     /** Meldungen, die eine gespeicherte Suche betreffen, für den Hinweis oben; jede nur einmal. */
     val alertHints: List<Pair<ServiceAlert, String>>
@@ -126,6 +130,7 @@ class HomeViewModel @Inject constructor(
     private val clock: Clock,
     private val places: PlaceRepository,
     private val tracked: TrackedJourneyRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -143,6 +148,9 @@ class HomeViewModel @Inject constructor(
     private var lastRefresh: Instant? = null
 
     init {
+        viewModelScope.launch {
+            settings.settings.map { it.home }.distinctUntilChanged().collect { home -> _state.update { it.copy(home = home) } }
+        }
         viewModelScope.launch {
             tracked.observe().collect { trips -> _state.update { it.copy(myTrips = trips) } }
         }

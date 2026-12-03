@@ -114,7 +114,14 @@ private fun TripBody(trip: Leg.Transit, onOpenStop: (stop: Stop, time: Instant?,
     val stops = remember(trip) { listOf(trip.from) + trip.intermediateStops + trip.to }
     val now = Clock.System.now()
     val segments = remember(trip) {
-        listOf(MapSegment(trip.geometry.ifEmpty { stops.map { GeoPoint(it.lat, it.lon) } }, argb))
+        listOf(
+            MapSegment(
+                trip.geometry.ifEmpty { stops.map { GeoPoint(it.lat, it.lon) } },
+                argb,
+                label = trip.line.name,
+                labelTextColor = trip.line.textColor,
+            ),
+        )
     }
     val markers = remember(trip) { stops.mapIndexed { i, s -> MapMarker(GeoPoint(s.lat, s.lon), argb, subtle = i in 1 until stops.lastIndex, name = s.name) } }
 

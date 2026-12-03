@@ -44,6 +44,7 @@ class SettingsViewModelTest {
         override suspend fun setThemeMode(mode: ThemeMode) { settingsState.value = settingsState.value.copy(themeMode = mode) }
         override suspend fun setMapLines(lineIds: Set<String>) { settingsState.value = settingsState.value.copy(mapLines = lineIds) }
         override suspend fun setReminderLeadMinutes(minutes: Int) { settingsState.value = settingsState.value.copy(reminderLeadMinutes = minutes) }
+        override suspend fun setHome(point: de.cologne.navigator.core.model.GeoPoint?) { settingsState.value = settingsState.value.copy(home = point) }
     }
     private val savedRepo = object : SavedSearchRepository {
         override fun observeSaved() = saved

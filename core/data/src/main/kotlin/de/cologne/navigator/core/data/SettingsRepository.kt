@@ -6,7 +6,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import de.cologne.navigator.core.model.AppSettings
+import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.DEFAULT_REMINDER_LEAD_MINUTES
 import de.cologne.navigator.core.model.MAX_REMINDER_LEAD_MINUTES
 import de.cologne.navigator.core.model.ThemeMode
@@ -21,6 +23,9 @@ interface SettingsRepository {
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setMapLines(lineIds: Set<String>)
     suspend fun setReminderLeadMinutes(minutes: Int)
+
+    /** Ort „Home“ festlegen; `null` entfernt ihn. */
+    suspend fun setHome(point: GeoPoint?)
 }
 
 internal class DataStoreSettingsRepository @Inject constructor(
@@ -44,15 +49,30 @@ internal class DataStoreSettingsRepository @Inject constructor(
         store.edit { it[REMINDER_LEAD] = minutes.coerceIn(0, MAX_REMINDER_LEAD_MINUTES) }
     }
 
+    override suspend fun setHome(point: GeoPoint?) {
+        store.edit {
+            if (point == null) {
+                it.remove(HOME_LAT)
+                it.remove(HOME_LON)
+            } else {
+                it[HOME_LAT] = point.lat
+                it[HOME_LON] = point.lon
+            }
+        }
+    }
+
     private fun Preferences.toSettings() = AppSettings(
         themeMode = this[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
         mapLines = this[MAP_LINES],
         reminderLeadMinutes = this[REMINDER_LEAD] ?: DEFAULT_REMINDER_LEAD_MINUTES,
+        home = this[HOME_LAT]?.let { lat -> this[HOME_LON]?.let { lon -> GeoPoint(lat, lon) } },
     )
 
     private companion object {
         val THEME = stringPreferencesKey("theme")
         val MAP_LINES = stringSetPreferencesKey("map_lines")
         val REMINDER_LEAD = intPreferencesKey("reminder_lead_minutes")
+        val HOME_LAT = doublePreferencesKey("home_lat")
+        val HOME_LON = doublePreferencesKey("home_lon")
     }
 }

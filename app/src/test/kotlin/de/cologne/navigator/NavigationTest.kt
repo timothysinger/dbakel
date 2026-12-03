@@ -424,6 +424,21 @@ class NavigationTest {
     }
 
     @Test
+    fun `Home in der Ortsauswahl ohne Festlegung oeffnet die Karte und wird danach eingetragen`() {
+        setContent()
+        openTab(TopLevelDestination.JOURNEY)
+        composeRule.onNodeWithTag("toField").performClick()
+        composeRule.onNodeWithTag("homePlace").performClick()
+        waitFor("Home-Karte") { composeRule.onAllNodesWithTagExists("saveHome") }
+        composeRule.onNodeWithText("Home festlegen").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/27_home_festlegen.png")
+        composeRule.onNodeWithTag("saveHome").performClick()
+        waitFor("Home gespeichert") { runBlocking { settings.settings.first().home } != null }
+        waitFor("Suchmaske") { composeRule.onAllNodesWithTagExists("toField") }
+        composeRule.onNodeWithTag("toField").assertTextContains("Home", substring = true)
+    }
+
+    @Test
     fun `Ziel auf der Karte waehlen oeffnet die Kartenseite, Zurueck und Start fuehren zurueck`() {
         setContent()
         composeRule.onNodeWithTag("pickOnMap").performClick()

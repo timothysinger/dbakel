@@ -67,6 +67,8 @@ import de.cologne.navigator.feature.lines.lineDetailScreen
 import de.cologne.navigator.feature.lines.linesScreen
 import de.cologne.navigator.feature.lines.tripScreen
 import de.cologne.navigator.feature.settings.SettingsRoute
+import de.cologne.navigator.feature.settings.HomeLocationRoute
+import de.cologne.navigator.feature.settings.homeLocationScreen
 import de.cologne.navigator.feature.settings.settingsScreen
 
 @Composable
@@ -98,7 +100,8 @@ fun CologneNavigatorAppUi(
 private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    val showBottomBar = currentDestination?.hasRoute(SettingsRoute::class) != true
+    val showBottomBar = currentDestination?.hasRoute(SettingsRoute::class) != true &&
+        currentDestination?.hasRoute(HomeLocationRoute::class) != true
 
     Scaffold(
         bottomBar = {
@@ -134,6 +137,7 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                 onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) },
                 onOpenAlerts = { navController.onTabSelected(TopLevelDestination.ALERTS) },
                 onPickOnMap = { navController.navigate(StopPickerRoute) },
+                onConfigureHome = { navController.navigate(HomeLocationRoute) },
             )
             stopPickerScreen(
                 onBack = navController::popBackStack,
@@ -143,7 +147,10 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                     navController.popBackStack()
                 },
             )
-            journeyScreen(onSearch = { query -> navController.navigate(JourneyResultsRoute(query)) })
+            journeyScreen(
+                onSearch = { query -> navController.navigate(JourneyResultsRoute(query)) },
+                onConfigureHome = { navController.navigate(HomeLocationRoute) },
+            )
             journeyResultsScreen(
                 onBack = navController::popBackStack,
                 onOpenJourney = { ids, index -> navController.navigate(JourneyDetailRoute(ids, index)) },
@@ -178,7 +185,8 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                 onOpenStop = { stop, time, tripId -> navController.navigate(DepartureBoardRoute(stop, time, tripId)) },
             )
             alertsScreen()
-            settingsScreen(onBack = navController::popBackStack)
+            settingsScreen(onBack = navController::popBackStack, onEditHome = { navController.navigate(HomeLocationRoute) })
+            homeLocationScreen(onBack = navController::popBackStack, onSaved = navController::popBackStack)
         }
     }
 }

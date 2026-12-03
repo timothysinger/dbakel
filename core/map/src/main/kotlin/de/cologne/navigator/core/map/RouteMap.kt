@@ -44,6 +44,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.cologne.navigator.core.model.GeoPoint
 import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
+import org.maplibre.android.maps.ImageContent
+import org.maplibre.android.maps.ImageStretches
 import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
@@ -77,6 +79,12 @@ data class MapSegment(
     val dashed: Boolean = false,
     /** Blass, nur zur Orientierung (z. B. Stadtbahnnetz bei der Zielauswahl). */
     val faint: Boolean = false,
+    /** Etwas zurückgenommen (dünner, leicht durchscheinend), z. B. auf der Linienkarte mit vielen Linien. */
+    val muted: Boolean = false,
+    /** Liniennummer, steht in einer kleinen Box in Linienfarbe auf der Linie (nicht bei Fußwegen und blassen Linien). */
+    val label: String? = null,
+    /** ARGB der Schrift in der Box; ohne Angabe weiß. */
+    val labelTextColor: Long? = null,
 )
 
 /** Punkt auf der Karte, z. B. Haltestelle, Start oder Ziel. */
@@ -108,11 +116,13 @@ data class MapMarker(
 private const val MARKER_LAYER = "cn-markers"
 private const val SUBTLE_MARKER_LAYER = "cn-markers-subtle"
 private const val LINE_OBSTACLE_LAYER = "cn-obstacle-lines"
+private const val LINE_BADGE_LAYER = "cn-line-badges"
+private const val IMAGE_BADGE = "cn-badge"
 private val LABEL_LAYERS = arrayOf("cn-label", "cn-label-subtle")
 
 /** Ab dieser Zoomstufe erscheinen die Zwischenhalte, ab der zweiten auch ihre Namen. */
-private const val SUBTLE_MIN_ZOOM = 11.5f
-private const val SUBTLE_LABEL_MIN_ZOOM = 13f
+private const val SUBTLE_MIN_ZOOM = 10.5f
+private const val SUBTLE_LABEL_MIN_ZOOM = 12f
 
 private const val IMAGE_PIN = "cn-pin"
 private const val IMAGE_LINE_OBSTACLE = "cn-obstacle-line"
@@ -166,6 +176,8 @@ fun RouteMap(
     recenterKey: Any? = null,
     /** Lage des Knopfs „Karte zentrieren“. */
     recenterAlignment: Alignment = Alignment.TopEnd,
+    /** Mitte der Karte, nachdem sie verschoben wurde (z. B. für einen festen Pin in der Mitte). */
+    onCameraIdle: ((GeoPoint) -> Unit)? = null,
 ) {
     if (!LocalMapsEnabled.current) {
         Box(
@@ -186,6 +198,7 @@ fun RouteMap(
     val obscuredPx = with(density) { obscuredBottom.roundToPx() }
     val currentOnClick by rememberUpdatedState(onMapClick)
     val currentOnMarkerClick by rememberUpdatedState(onMarkerClick)
+    val currentOnCameraIdle by rememberUpdatedState(onCameraIdle)
     val tapTolerancePx = with(density) { 24.dp.toPx() }
 
     val currentObscured by rememberUpdatedState(currentObscuredBottom)
@@ -225,6 +238,9 @@ fun RouteMap(
                 isQuickZoomGesturesEnabled = false // Doppeltippen + Ziehen mit einem Finger
                 isRotateGesturesEnabled = false
                 isTiltGesturesEnabled = false
+            }
+            m.addOnCameraIdleListener {
+                m.cameraPosition.target?.let { t -> currentOnCameraIdle?.invoke(GeoPoint(t.latitude, t.longitude)) }
             }
             m.addOnMapClickListener { latLng ->
                 val markerClick = currentOnMarkerClick
@@ -393,8 +409,14 @@ private fun Style.addLayers() {
     addLayer(
         LineLayer("cn-transit-casing", SOURCE_LINES).withFilter(Expression.eq(Expression.get("dashed"), false)).withProperties(
             PropertyFactory.lineColor("#FFFFFF"),
-            PropertyFactory.lineWidth(8f),
-            PropertyFactory.lineOpacity(Expression.switchCase(Expression.get("faint"), Expression.literal(0f), Expression.literal(1f))),
+            PropertyFactory.lineWidth(Expression.switchCase(Expression.get("muted"), Expression.literal(5.5f), Expression.literal(8f))),
+            PropertyFactory.lineOpacity(
+                Expression.switchCase(
+                    Expression.get("faint"), Expression.literal(0f),
+                    Expression.get("muted"), Expression.literal(0.6f),
+                    Expression.literal(1f),
+                ),
+            ),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ),
@@ -402,8 +424,20 @@ private fun Style.addLayers() {
     addLayer(
         LineLayer("cn-transit", SOURCE_LINES).withFilter(Expression.eq(Expression.get("dashed"), false)).withProperties(
             PropertyFactory.lineColor(Expression.get("color")),
-            PropertyFactory.lineWidth(Expression.switchCase(Expression.get("faint"), Expression.literal(3f), Expression.literal(5f))),
-            PropertyFactory.lineOpacity(Expression.switchCase(Expression.get("faint"), Expression.literal(0.35f), Expression.literal(1f))),
+            PropertyFactory.lineWidth(
+                Expression.switchCase(
+                    Expression.get("faint"), Expression.literal(3f),
+                    Expression.get("muted"), Expression.literal(3.5f),
+                    Expression.literal(5f),
+                ),
+            ),
+            PropertyFactory.lineOpacity(
+                Expression.switchCase(
+                    Expression.get("faint"), Expression.literal(0.35f),
+                    Expression.get("muted"), Expression.literal(0.7f),
+                    Expression.literal(1f),
+                ),
+            ),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
             PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
         ),
@@ -494,6 +528,31 @@ private fun Style.addLayers() {
             PropertyFactory.iconPadding(0f),
         ),
     )
+    // Liniennummern in kleinen Boxen auf den Linien. Liegt über den Linien-Hindernissen (sonst fände sie keinen Platz)
+    // und unter den Punkt-Hindernissen: steht also nie auf einem Halt; die Namen darunter weichen den Boxen aus.
+    addLayer(
+        SymbolLayer(LINE_BADGE_LAYER, SOURCE_LINES).withFilter(Expression.has("label")).withProperties(
+            PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
+            PropertyFactory.symbolSpacing(220f),
+            PropertyFactory.symbolAvoidEdges(true),
+            PropertyFactory.textField(Expression.get("label")),
+            PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+            PropertyFactory.textSize(LABEL_TEXT_SIZE_SP - 0.5f),
+            PropertyFactory.textColor(Expression.get("labelTextColor")),
+            PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
+            PropertyFactory.textPitchAlignment(Property.TEXT_PITCH_ALIGNMENT_VIEWPORT),
+            PropertyFactory.textPadding(3f),
+            PropertyFactory.textAllowOverlap(false),
+            PropertyFactory.textIgnorePlacement(false),
+            PropertyFactory.iconImage(IMAGE_BADGE),
+            PropertyFactory.iconColor(Expression.get("color")),
+            PropertyFactory.iconTextFit(Property.ICON_TEXT_FIT_BOTH),
+            PropertyFactory.iconTextFitPadding(arrayOf(1.5f, 4f, 1.5f, 4f)),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
+            PropertyFactory.iconAllowOverlap(false),
+            PropertyFactory.iconIgnorePlacement(false),
+        ),
+    )
     addLayer(
         SymbolLayer("cn-obstacle-stops", SOURCE_MARKERS).withFilter(Expression.any(Expression.neq(Expression.get("kind"), MapMarker.Kind.STOP.name), notSubtle)).withProperties(
             PropertyFactory.iconImage(IMAGE_STOP_OBSTACLE),
@@ -548,6 +607,30 @@ private fun Style.addImages(density: Float) {
     // Knapp so breit wie die Linie mit Rand bzw. wie der Punkt: Namen dürfen dicht heran, aber nicht darüber
     addImage(IMAGE_LINE_OBSTACLE, blankBitmap((7 * density).toInt()))
     addImage(IMAGE_STOP_OBSTACLE, blankBitmap((12 * density).toInt()))
+    // Box der Liniennummer: abgerundetes Rechteck, eingefärbt (SDF) und um den Text gedehnt (Ecken bleiben rund)
+    val badge = badgeBitmap(density)
+    val r = 4 * density
+    addImage(
+        IMAGE_BADGE,
+        badge,
+        true,
+        listOf(ImageStretches(r, badge.width - r)),
+        listOf(ImageStretches(r, badge.height - r)),
+        ImageContent(r, r, badge.width - r, badge.height - r),
+    )
+}
+
+private fun badgeBitmap(density: Float): Bitmap {
+    val size = (16 * density).toInt().coerceAtLeast(8)
+    val radius = 4 * density
+    return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
+        android.graphics.Canvas(this).drawRoundRect(
+            android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()),
+            radius,
+            radius,
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE },
+        )
+    }
 }
 
 /** Fast durchsichtig: MapLibre braucht ein Bild, damit das Hindernis Platz belegt. */
@@ -613,6 +696,11 @@ private fun List<MapSegment>.toFeatureCollection(): FeatureCollection = FeatureC
             addStringProperty("color", seg.color.toCssColor())
             addBooleanProperty("dashed", seg.dashed)
             addBooleanProperty("faint", seg.faint)
+            addBooleanProperty("muted", seg.muted)
+            if (seg.label != null && !seg.dashed && !seg.faint) {
+                addStringProperty("label", seg.label)
+                addStringProperty("labelTextColor", (seg.labelTextColor ?: 0xFFFFFFFFL).toCssColor())
+            }
         }
     },
 )

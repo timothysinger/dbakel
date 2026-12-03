@@ -6,6 +6,9 @@ import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.StopRepository
+import de.cologne.navigator.core.data.SettingsRepository
+import de.cologne.navigator.core.model.AppSettings
+import de.cologne.navigator.core.model.ThemeMode
 import de.cologne.navigator.core.data.tracking.TrackedJourney
 import de.cologne.navigator.core.data.tracking.TrackedJourneyRepository
 import de.cologne.navigator.core.model.GeoPoint
@@ -139,4 +142,13 @@ class FakeTrackedJourneyRepository : TrackedJourneyRepository {
     override suspend fun removeArrivedBefore(time: kotlinx.datetime.Instant) {
         entries.value = entries.value.filterNot { it.journey.arrival < time }
     }
+}
+
+class FakeSettingsRepository : SettingsRepository {
+    val state = MutableStateFlow(AppSettings())
+    override val settings = state
+    override suspend fun setThemeMode(mode: ThemeMode) { state.value = state.value.copy(themeMode = mode) }
+    override suspend fun setMapLines(lineIds: Set<String>) { state.value = state.value.copy(mapLines = lineIds) }
+    override suspend fun setReminderLeadMinutes(minutes: Int) { state.value = state.value.copy(reminderLeadMinutes = minutes) }
+    override suspend fun setHome(point: GeoPoint?) { state.value = state.value.copy(home = point) }
 }

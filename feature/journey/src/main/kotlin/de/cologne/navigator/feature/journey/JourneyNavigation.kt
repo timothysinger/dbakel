@@ -64,13 +64,13 @@ fun NavBackStackEntry.setJourneyPrefill(query: JourneyQuery) {
     savedStateHandle[PREFILL_QUERY] = RouteJson.encodeToString(JourneyQuery.serializer(), query)
 }
 
-fun NavGraphBuilder.journeyScreen(onSearch: (JourneyQuery) -> Unit) {
+fun NavGraphBuilder.journeyScreen(onSearch: (JourneyQuery) -> Unit, onConfigureHome: () -> Unit = {}) {
     composable<JourneyRoute> { entry ->
         val prefill = remember {
             entry.savedStateHandle.remove<String>(PREFILL_QUERY)
                 ?.let { runCatching { RouteJson.decodeFromString(JourneyQuery.serializer(), it) }.getOrNull() }
         }
-        JourneySearchScreen(onSearch = onSearch, prefill = prefill)
+        JourneySearchScreen(onSearch = onSearch, prefill = prefill, onConfigureHome = onConfigureHome)
     }
 }
 

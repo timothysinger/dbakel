@@ -74,7 +74,12 @@ internal fun Journey.mapSegments(): List<MapSegment> = legs.map { leg ->
     val points = leg.geometry.ifEmpty { listOf(GeoPoint(leg.from.lat, leg.from.lon), GeoPoint(leg.to.lat, leg.to.lon)) }
     when (leg) {
         is Leg.Walk -> MapSegment(points, WALK_COLOR, dashed = true)
-        is Leg.Transit -> MapSegment(points, leg.line.color ?: (leg.line.mode.fallbackColor().toArgb().toLong() and 0xFFFFFFFFL))
+        is Leg.Transit -> MapSegment(
+            points,
+            leg.line.color ?: (leg.line.mode.fallbackColor().toArgb().toLong() and 0xFFFFFFFFL),
+            label = leg.line.name,
+            labelTextColor = leg.line.textColor,
+        )
     }
 }
 

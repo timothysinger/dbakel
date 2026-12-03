@@ -37,6 +37,7 @@ fun NavGraphBuilder.homeScreen(
     onPickOnMap: () -> Unit,
     /** Fahrt aus „Meine Fahrten“ öffnen (alle IDs, Stelle der angetippten). */
     onOpenJourney: (List<String>, Int) -> Unit = { _, _ -> },
+    onConfigureHome: () -> Unit = {},
 ) {
     composable<HomeRoute> { entry ->
         val pickedJson by entry.savedStateHandle.getStateFlow<String?>(PICKED_DESTINATION, null).collectAsStateWithLifecycle()
@@ -49,6 +50,7 @@ fun NavGraphBuilder.homeScreen(
             pickedDestination = pickedJson?.let { runCatching { PickJson.decodeFromString(Place.serializer(), it) }.getOrNull() },
             onPickedConsumed = { entry.savedStateHandle[PICKED_DESTINATION] = null },
             onOpenJourney = onOpenJourney,
+            onConfigureHome = onConfigureHome,
         )
     }
 }

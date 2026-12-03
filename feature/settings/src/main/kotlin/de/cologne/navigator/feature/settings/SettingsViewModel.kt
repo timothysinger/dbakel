@@ -47,6 +47,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setReminderLead(minutes: Int) = viewModelScope.launch { settings.setReminderLeadMinutes(minutes) }
 
+    // --- Home ---
+
+    fun removeHome() = viewModelScope.launch { settings.setHome(null) }
+
     // --- Gespeicherte Suchen ---
 
     fun moveSavedSearch(id: Long, by: Int) = viewModelScope.launch {

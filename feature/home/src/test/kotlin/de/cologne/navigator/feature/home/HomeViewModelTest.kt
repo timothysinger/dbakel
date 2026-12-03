@@ -155,7 +155,16 @@ class HomeViewModelTest {
         override suspend fun removeArrivedBefore(time: Instant) = Unit
     }
 
-    private fun viewModel() = HomeViewModel(savedRepo, favoritesRepo, departures, stops, journeys, alerts, location, clock, places, tracked)
+    private val settingsState = MutableStateFlow(de.cologne.navigator.core.model.AppSettings())
+    private val settings = object : de.cologne.navigator.core.data.SettingsRepository {
+        override val settings = settingsState
+        override suspend fun setThemeMode(mode: de.cologne.navigator.core.model.ThemeMode) = Unit
+        override suspend fun setMapLines(lineIds: Set<String>) = Unit
+        override suspend fun setReminderLeadMinutes(minutes: Int) = Unit
+        override suspend fun setHome(point: GeoPoint?) { settingsState.value = settingsState.value.copy(home = point) }
+    }
+
+    private fun viewModel() = HomeViewModel(savedRepo, favoritesRepo, departures, stops, journeys, alerts, location, clock, places, tracked, settings)
 
     @Test
     fun `Schnellsuche schlaegt Ziele vor, ohne Standort abzufragen`() = runTest(main.dispatcher) {

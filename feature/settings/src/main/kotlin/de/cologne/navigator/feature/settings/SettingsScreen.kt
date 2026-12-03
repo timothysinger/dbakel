@@ -39,6 +39,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.Slider
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Home
+import de.cologne.navigator.core.model.GeoPoint
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -68,14 +71,14 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object SettingsRoute
 
-fun NavGraphBuilder.settingsScreen(onBack: () -> Unit) {
+fun NavGraphBuilder.settingsScreen(onBack: () -> Unit, onEditHome: () -> Unit = {}) {
     composable<SettingsRoute> {
-        SettingsScreen(onBack = onBack)
+        SettingsScreen(onBack = onBack, onEditHome = onEditHome)
     }
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onEditHome: () -> Unit = {}, viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     SettingsContent(
         state = state,
@@ -83,6 +86,8 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
         actions = SettingsActions(
             setTheme = viewModel::setThemeMode,
             setReminderLead = viewModel::setReminderLead,
+            editHome = onEditHome,
+            removeHome = viewModel::removeHome,
             moveSaved = viewModel::moveSavedSearch,
             renameSaved = viewModel::renameSavedSearch,
             deleteSaved = viewModel::deleteSavedSearch,
@@ -97,6 +102,8 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
 internal class SettingsActions(
     val setTheme: (ThemeMode) -> Unit = {},
     val setReminderLead: (Int) -> Unit = {},
+    val editHome: () -> Unit = {},
+    val removeHome: () -> Unit = {},
     val moveSaved: (Long, Int) -> Unit = { _, _ -> },
     val renameSaved: (Long, String) -> Unit = { _, _ -> },
     val deleteSaved: (Long) -> Unit = {},
@@ -126,6 +133,7 @@ internal fun SettingsContent(state: SettingsUiState, onBack: () -> Unit, actions
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
             themeSection(state.settings.themeMode, actions.setTheme)
+            item { HomeSection(state.settings.home, actions.editHome, actions.removeHome) }
             item { MyTripsSection(state.settings.reminderLeadMinutes, actions.setReminderLead) }
             reorderableSection(
                 title = "Gespeicherte Suchen",
@@ -185,6 +193,33 @@ private val ThemeMode.label: String
         ThemeMode.LIGHT -> "Hell"
         ThemeMode.DARK -> "Dunkel"
     }
+
+// --- Home ---
+
+@Composable
+private fun HomeSection(home: GeoPoint?, onEdit: () -> Unit, onRemove: () -> Unit) {
+    Column {
+        SectionHeader("Home")
+        ListItem(
+            modifier = Modifier
+                .clickable(onClickLabel = if (home == null) "Home festlegen" else "Home ändern", role = Role.Button, onClick = onEdit)
+                .testTag("settingsHome"),
+            leadingContent = { Icon(Icons.Default.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            headlineContent = { Text(if (home == null) "Noch nicht festgelegt" else "Festgelegt") },
+            supportingContent = {
+                Text(
+                    if (home == null) "Auf der Karte wählen, dann gibt es „Home“ bei Start und Ziel"
+                    else "%.5f, %.5f · Antippen zum Ändern".format(java.util.Locale.GERMANY, home.lat, home.lon),
+                )
+            },
+            trailingContent = {
+                if (home != null) {
+                    IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, contentDescription = "Home entfernen") }
+                }
+            },
+        )
+    }
+}
 
 // --- Meine Fahrten ---
 

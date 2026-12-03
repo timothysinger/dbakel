@@ -50,6 +50,10 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   `RouteMap(onMarkerClick = …)` wählt den nächsten Halt in Fingerbreite. „Verbindung suchen“ sucht die
   Transitous-Haltestelle zur Lage (sonst Koordinaten), gibt das Ziel per `setPickedDestination` an den Startscreen
   zurück und startet dort die Schnellsuche.
+- **Home** (`AppSettings.home`, nur Koordinaten): `Place.Kind.HOME`, Name „Home“. Festlegen auf `HomeLocationRoute`
+  (`feature:settings`, Karte mit festem Pin in der Mitte, `RouteMap(onCameraIdle = …)`), erreichbar aus den Einstellungen,
+  aus der Ortsauswahl von „Route“ und dem Home-Knopf im Feld „Wohin?“, solange nichts festgelegt ist. Danach wird Home
+  automatisch eingetragen bzw. die Schnellsuche gestartet. Suchen mit Home nutzen immer die aktuellen Koordinaten.
 - **Verbindung hierher** (Abfahrtstafel, Knopf oben): Standort ermitteln, dann direkt `JourneyResultsRoute`.
 - **Verbindungen durchwischen** (Detailseite): `JourneyDetailRoute(journeyIds, index)` trägt alle IDs der Ergebnisliste;
   `HorizontalPager` nur im Sheet (`MapWithSheetLayout`), eine Karte für alle Seiten (wechselt nach dem Einrasten).
@@ -103,9 +107,12 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   Ausgangsstellung ist; Griff 40 × 5 dp. Nur der Griff verschiebt die Liste, Wischen in der Liste scrollt nur
   (Liste so hoch wie ihr sichtbarer Teil). Kein Tooltip beim Antippen einer Station (vom Nutzer entfernt).
 - Karten-Beschriftung (`RouteMap`): Namen der Ein-/Ausstiege bzw. Linienenden immer als Text mit weißem Halo
-  (kein Hintergrund); Zwischenhalte erst ab Zoom 11,5, ihre Namen ab Zoom 13. Ziel mit eigenem Namen (Vorrang, neben/unter dem Pin). Gleiche Namen am Umstieg nur einmal. Unsichtbare Hindernis-Ebenen auf
+  (kein Hintergrund); Zwischenhalte erst ab Zoom 10,5, ihre Namen ab Zoom 12. Ziel mit eigenem Namen (Vorrang, neben/unter dem Pin). Gleiche Namen am Umstieg nur einmal. Unsichtbare Hindernis-Ebenen auf
   Linien und Punkten liegen ganz oben, damit Namen nie Linien verdecken. Erstes Einpassen lässt Rand für die Namen.
   Verbindungen: Startpunkt als blauer Punkt, Ziel als roter Pin (`MapMarker.Kind`). Schrift „Noto Sans“ (OpenFreeMap).
+- Linien tragen kleine Boxen mit der Liniennummer (Linienfarbe, Schrift in der Textfarbe der Linie; `MapSegment.label`,
+  Ebene `cn-line-badges` unter den Hindernis-Ebenen der Halte, damit sie nie auf einem Halt oder Namen liegen).
+  Auf der Linienkarte sind die Linien gedämpft (`MapSegment.muted`: schmaler, leicht transparent).
 - App-Icon: vom Nutzer geliefertes Bild (Flamme + Schriftzug „KVBesser“), Quellen in `docs/icon/`, als
   adaptives Icon in `mipmap-*/ic_launcher_foreground.png` (Hintergrund #C8010F).
 - Linienboxen mit U-Symbol (Stadtbahn) bzw. S-Symbol (S-Bahn, ohne doppeltes „S“) in der Box.
