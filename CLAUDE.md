@@ -50,11 +50,31 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   `RouteMap(onMarkerClick = …)` wählt den nächsten Halt in Fingerbreite. „Verbindung suchen“ sucht die
   Transitous-Haltestelle zur Lage (sonst Koordinaten), gibt das Ziel per `setPickedDestination` an den Startscreen
   zurück und startet dort die Schnellsuche.
+- **Home** (`AppSettings.home`, nur Koordinaten): `Place.Kind.HOME`, Name „Home“. Festlegen auf `HomeLocationRoute`
+  (`feature:settings`, Karte mit festem Pin in der Mitte, `RouteMap(onCameraIdle = …)`), erreichbar aus den Einstellungen,
+  aus der Ortsauswahl von „Route“ und dem Home-Knopf im Feld „Wohin?“, solange nichts festgelegt ist. Danach wird Home
+  automatisch eingetragen bzw. die Schnellsuche gestartet. Suchen mit Home nutzen immer die aktuellen Koordinaten.
 - **Verbindung hierher** (Abfahrtstafel, Knopf oben): Standort ermitteln, dann direkt `JourneyResultsRoute`.
+- **Verbindungen durchwischen** (Detailseite): `JourneyDetailRoute(journeyIds, index)` trägt alle IDs der Ergebnisliste;
+  `HorizontalPager` nur im Sheet (`MapWithSheetLayout`), eine Karte für alle Seiten (wechselt nach dem Einrasten).
+  Unten wandernde Punkte (`PageDots`, max. 7). Zurück scrollt die Liste zur gezeigten Verbindung (`setShownJourney`).
+  Kein Nachladen beim Wischen über das Listenende (vom Nutzer auf später verschoben).
+- **Meine Fahrten** (Glocke in den Verbindungsdetails, Abschnitt auf dem Startscreen): mehrere Fahrten, in Room
+  (`tracked_journeys`, Verbindung als JSON; `Journey` ist dafür `@Serializable`). Vergangene verschwinden (nach Ankunft).
+  Logik ohne Android in `core:data/tracking`: `TripReminderEngine` (Durchlauf: aufräumen, Live-Daten per `trip(tripId)`,
+  fällige Hinweise, nächster Weckzeitpunkt), Texte in `Reminders.kt`, Live-Abgleich in `LiveJourney.kt`.
+  Erinnerung `reminderLeadMinutes` (Einstellungen, Regler 0–30 min, Standard 5) vor dem ersten Schritt, auch einem Fußweg;
+  Hinweis „Nächster Halt: … – umsteigen/aussteigen“ bei Live-Abfahrt am Halt davor; Warnungen bei Ausfall oder
+  verpasstem Umstieg. `app/reminders`: `TripReminderScheduler` (Benachrichtigung, genauer Wecker
+  `setExactAndAllowWhileIdle`, `USE_EXACT_ALARM`), `TripReminderReceiver` (Wecker, Neustart, Update).
+  Tippen auf die Benachrichtigung öffnet die Fahrt (`MainActivity.EXTRA_JOURNEY_ID`). Zuverlässigkeit der Wecker
+  im Energiesparmodus kann nur der Nutzer auf dem Gerät prüfen.
 - **Suche anpassen** (Ergebnisliste): frische `JourneyRoute`, Formular per `setJourneyPrefill` mit der Suche gefüllt.
 - **Karte zentrieren:** Knopf oben rechts in jeder `RouteMap` (Linienkarte: „Linien“-Knopf daher oben links);
   nutzt `currentObscuredBottom` (aktuelle Listenhöhe). Tippen auf die verkleinerte Karte: Liste in die Ausgangsstellung
   und neu zentrieren (`recenterKey`). Bei der Zielauswahl sind auch Namen antippbar.
+- **Eigener Standort** auf jeder `RouteMap` (MapLibre `LocationComponent`, Kompassmodus, Karte folgt nicht), sobald
+  die Standortfreigabe da ist (bei jedem Fortsetzen neu geprüft).
 - **Stationsnamen auf Karten** gekürzt (`mapStopName`: ohne „Köln“, ohne Stadtteil außer bei „Bf“, „West“, „Markt“ …).
 - **Zeiten einer Verbindung** (Karte, Startscreen): `Journey.departure/arrival` inklusive Fußwege, Planzeit über
   `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.
@@ -84,11 +104,16 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - Untere Leiste: Start, Route, Abfahrten, Linien, Infos (einzeilig).
 - Karten in Verbindung, Linie und Fahrtverlauf: Liste als Sheet mit drei Stellungen (120 dp Karte /
   260 dp Karte / 120 dp Liste), Tippen auf die Karte setzt nur zurück, wenn die Karte kleiner als in der
-  Ausgangsstellung ist; Griff 40 × 5 dp. Kein Tooltip beim Antippen einer Station (vom Nutzer entfernt).
+  Ausgangsstellung ist; Griff 40 × 5 dp. Nur der Griff verschiebt die Liste, Wischen in der Liste scrollt nur
+  (Liste so hoch wie ihr sichtbarer Teil). Kein Tooltip beim Antippen einer Station (vom Nutzer entfernt).
 - Karten-Beschriftung (`RouteMap`): Namen der Ein-/Ausstiege bzw. Linienenden immer als Text mit weißem Halo
-  (kein Hintergrund); Zwischenhalte erst ab Zoom 11,5, ihre Namen ab Zoom 13. Ziel mit eigenem Namen (Vorrang, neben/unter dem Pin). Gleiche Namen am Umstieg nur einmal. Unsichtbare Hindernis-Ebenen auf
+  (kein Hintergrund); Zwischenhalte erst ab Zoom 10,5, ihre Namen ab Zoom 12. Ziel mit eigenem Namen (Vorrang, neben/unter dem Pin). Gleiche Namen am Umstieg nur einmal. Unsichtbare Hindernis-Ebenen auf
   Linien und Punkten liegen ganz oben, damit Namen nie Linien verdecken. Erstes Einpassen lässt Rand für die Namen.
   Verbindungen: Startpunkt als blauer Punkt, Ziel als roter Pin (`MapMarker.Kind`). Schrift „Noto Sans“ (OpenFreeMap).
+- Linien tragen kleine Boxen mit der Liniennummer (Linienfarbe, weißer Rand, Schrift in der Textfarbe der Linie; `MapSegment.label`,
+  fertig gezeichnetes Bild je Linie per `badgeBitmap` – keine per `iconTextFit` gedehnte SDF-Box, die wurde riesig;
+  Ebene `cn-line-badges` unter den Hindernis-Ebenen der Halte, damit sie nie auf einem Halt oder Namen liegen).
+  Auf der Linienkarte sind die Linien gedämpft (`MapSegment.muted`: schmaler, leicht transparent).
 - App-Icon: vom Nutzer geliefertes Bild (Flamme + Schriftzug „KVBesser“), Quellen in `docs/icon/`, als
   adaptives Icon in `mipmap-*/ic_launcher_foreground.png` (Hintergrund #C8010F).
 - Linienboxen mit U-Symbol (Stadtbahn) bzw. S-Symbol (S-Bahn, ohne doppeltes „S“) in der Box.

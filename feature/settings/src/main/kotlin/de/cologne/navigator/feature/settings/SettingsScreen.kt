@@ -38,6 +38,15 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.Slider
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Home
+import de.cologne.navigator.core.model.GeoPoint
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import de.cologne.navigator.core.model.MAX_REMINDER_LEAD_MINUTES
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,20 +71,23 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object SettingsRoute
 
-fun NavGraphBuilder.settingsScreen(onBack: () -> Unit) {
+fun NavGraphBuilder.settingsScreen(onBack: () -> Unit, onEditHome: () -> Unit = {}) {
     composable<SettingsRoute> {
-        SettingsScreen(onBack = onBack)
+        SettingsScreen(onBack = onBack, onEditHome = onEditHome)
     }
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onEditHome: () -> Unit = {}, viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     SettingsContent(
         state = state,
         onBack = onBack,
         actions = SettingsActions(
             setTheme = viewModel::setThemeMode,
+            setReminderLead = viewModel::setReminderLead,
+            editHome = onEditHome,
+            removeHome = viewModel::removeHome,
             moveSaved = viewModel::moveSavedSearch,
             renameSaved = viewModel::renameSavedSearch,
             deleteSaved = viewModel::deleteSavedSearch,
@@ -89,6 +101,9 @@ fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewMo
 
 internal class SettingsActions(
     val setTheme: (ThemeMode) -> Unit = {},
+    val setReminderLead: (Int) -> Unit = {},
+    val editHome: () -> Unit = {},
+    val removeHome: () -> Unit = {},
     val moveSaved: (Long, Int) -> Unit = { _, _ -> },
     val renameSaved: (Long, String) -> Unit = { _, _ -> },
     val deleteSaved: (Long) -> Unit = {},
@@ -118,6 +133,8 @@ internal fun SettingsContent(state: SettingsUiState, onBack: () -> Unit, actions
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
             themeSection(state.settings.themeMode, actions.setTheme)
+            item { HomeSection(state.settings.home, actions.editHome, actions.removeHome) }
+            item { MyTripsSection(state.settings.reminderLeadMinutes, actions.setReminderLead) }
             reorderableSection(
                 title = "Gespeicherte Suchen",
                 empty = "Noch keine. Über den Stern in den Verbindungen speicherst du eine Suche.",
@@ -176,6 +193,71 @@ private val ThemeMode.label: String
         ThemeMode.LIGHT -> "Hell"
         ThemeMode.DARK -> "Dunkel"
     }
+
+// --- Home ---
+
+@Composable
+private fun HomeSection(home: GeoPoint?, onEdit: () -> Unit, onRemove: () -> Unit) {
+    Column {
+        SectionHeader("Home")
+        ListItem(
+            modifier = Modifier
+                .clickable(onClickLabel = if (home == null) "Home festlegen" else "Home ändern", role = Role.Button, onClick = onEdit)
+                .testTag("settingsHome"),
+            leadingContent = { Icon(Icons.Default.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            headlineContent = { Text(if (home == null) "Noch nicht festgelegt" else "Festgelegt") },
+            supportingContent = {
+                Text(
+                    if (home == null) "Auf der Karte wählen, dann gibt es „Home“ bei Start und Ziel"
+                    else "%.5f, %.5f · Antippen zum Ändern".format(java.util.Locale.GERMANY, home.lat, home.lon),
+                )
+            },
+            trailingContent = {
+                if (home != null) {
+                    IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, contentDescription = "Home entfernen") }
+                }
+            },
+        )
+    }
+}
+
+// --- Meine Fahrten ---
+
+@Composable
+private fun MyTripsSection(leadMinutes: Int, onSelect: (Int) -> Unit) {
+    // Beim Ziehen nur anzeigen, gespeichert wird beim Loslassen
+    var value by remember(leadMinutes) { mutableFloatStateOf(leadMinutes.toFloat()) }
+    val minutes = value.roundToInt()
+    Column {
+        SectionHeader("Meine Fahrten")
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Erinnerung vor Fahrtbeginn", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    if (minutes == 0) "zur Abfahrt" else "$minutes min vorher",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Slider(
+                value = value,
+                onValueChange = { value = it },
+                onValueChangeFinished = { onSelect(value.roundToInt()) },
+                valueRange = 0f..MAX_REMINDER_LEAD_MINUTES.toFloat(),
+                steps = MAX_REMINDER_LEAD_MINUTES - 1,
+                modifier = Modifier.testTag("reminderLead").semantics {
+                    stateDescription = if (minutes == 0) "zur Abfahrt" else "$minutes Minuten vorher"
+                },
+            )
+            Text(
+                "Gilt ab dem ersten Schritt einer Fahrt, auch wenn das ein Fußweg ist. Einen Halt vor jedem Umstieg " +
+                    "und vor dem Ziel kommt außerdem ein Hinweis, nach Live-Daten.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
 
 // --- Gespeicherte Suchen und Favoriten ---
 

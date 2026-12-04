@@ -43,6 +43,14 @@ class SettingsViewModel @Inject constructor(
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settings.setThemeMode(mode) }
 
+    // --- Meine Fahrten ---
+
+    fun setReminderLead(minutes: Int) = viewModelScope.launch { settings.setReminderLeadMinutes(minutes) }
+
+    // --- Home ---
+
+    fun removeHome() = viewModelScope.launch { settings.setHome(null) }
+
     // --- Gespeicherte Suchen ---
 
     fun moveSavedSearch(id: Long, by: Int) = viewModelScope.launch {

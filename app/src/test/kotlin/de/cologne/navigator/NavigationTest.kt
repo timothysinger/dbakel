@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.runtime.CompositionLocalProvider
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -171,7 +173,13 @@ class NavigationTest {
         composeRule.onAllNodes(androidx.compose.ui.test.hasTestTag("journeyCard"))[1].performClick()
         waitFor { composeRule.onAllNodesWithTagExists("journeyDetail") }
         composeRule.onNodeWithText("Köln Dom/Hbf").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Verbindung 2 von 2").assertExists()
         composeRule.onRoot().captureRoboImage("screenshots/11_verbindung_details.png")
+
+        // Nach rechts wischen: vorige Verbindung (direkt), Punkte wandern mit
+        composeRule.onNodeWithTag("journeyPager").performTouchInput { swipeRight() }
+        waitFor("vorige Verbindung") { composeRule.onAllNodesWithContentDescriptionExists("Verbindung 1 von 2") }
+        composeRule.onNodeWithTag("journeyPage:direct").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Zurück").performClick()
 
         // Der Speichern-Dialog hängt unter Robolectric (AppNotIdleException, Ursache noch offen);
@@ -191,6 +199,30 @@ class NavigationTest {
         waitFor("Suchmaske") { composeRule.onAllNodesWithTagExists("journeyForm") }
         composeRule.onNodeWithTag("fromField").assertTextContains(TEST_NEUMARKT.name, substring = true)
         composeRule.onNodeWithTag("toField").assertTextContains(TEST_EHRENFELD.name, substring = true)
+    }
+
+    @Test
+    fun `Verbindung verfolgen, sie erscheint unter Meine Fahrten`() {
+        runBlocking { savedSearches.save(SAVED_NAME, Route(TEST_NEUMARKT.toPlace(), TEST_EHRENFELD)) }
+        setContent()
+        openTab(TopLevelDestination.JOURNEY)
+        waitFor { composeRule.onAllNodesWithTagExists("saved:$SAVED_NAME") }
+        composeRule.onNodeWithTag("saved:$SAVED_NAME").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyList") }
+        composeRule.onAllNodes(hasTestTag("journeyCard"))[0].performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyDetail") }
+
+        composeRule.onNodeWithContentDescription("Zu „Meine Fahrten“ hinzufügen").performClick()
+        waitFor("Glocke aktiv") { composeRule.onAllNodesWithContentDescriptionExists("Aus „Meine Fahrten“ entfernen") }
+
+        openTab(TopLevelDestination.HOME)
+        waitFor("Meine Fahrten") { composeRule.onAllNodesWithTagExists("myTrip:direct") }
+        composeRule.onNodeWithText("Meine Fahrten").assertExists()
+        composeRule.onRoot().captureRoboImage("screenshots/02b_meine_fahrten.png")
+
+        // Antippen öffnet die Fahrt
+        composeRule.onNodeWithTag("myTrip:direct").performClick()
+        waitFor { composeRule.onAllNodesWithTagExists("journeyPage:direct") }
     }
 
     @Test
@@ -392,6 +424,21 @@ class NavigationTest {
     }
 
     @Test
+    fun `Home in der Ortsauswahl ohne Festlegung oeffnet die Karte und wird danach eingetragen`() {
+        setContent()
+        openTab(TopLevelDestination.JOURNEY)
+        composeRule.onNodeWithTag("toField").performClick()
+        composeRule.onNodeWithTag("homePlace").performClick()
+        waitFor("Home-Karte") { composeRule.onAllNodesWithTagExists("saveHome") }
+        composeRule.onNodeWithText("Home festlegen").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/27_home_festlegen.png")
+        composeRule.onNodeWithTag("saveHome").performClick()
+        waitFor("Home gespeichert") { runBlocking { settings.settings.first().home } != null }
+        waitFor("Suchmaske") { composeRule.onAllNodesWithTagExists("toField") }
+        composeRule.onNodeWithTag("toField").assertTextContains("Home", substring = true)
+    }
+
+    @Test
     fun `Ziel auf der Karte waehlen oeffnet die Kartenseite, Zurueck und Start fuehren zurueck`() {
         setContent()
         composeRule.onNodeWithTag("pickOnMap").performClick()
@@ -509,3 +556,6 @@ private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNo
 
 private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTextExists(text: String) =
     onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().isNotEmpty()
+
+private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithContentDescriptionExists(description: String) =
+    onAllNodes(androidx.compose.ui.test.hasContentDescription(description)).fetchSemanticsNodes().isNotEmpty()

@@ -33,7 +33,33 @@ class JourneySearchViewModelTest {
     private val saved = FakeSavedSearchRepository()
     private val stops = FakeStopRepository()
 
-    private fun viewModel() = JourneySearchViewModel(places, location, stops, saved, FakeFavoriteStopsRepository())
+    private val settings = FakeSettingsRepository()
+
+    private fun viewModel() = JourneySearchViewModel(places, location, stops, saved, FakeFavoriteStopsRepository(), settings)
+
+    @Test
+    fun `Home ohne Festlegung oeffnet die Karte und wird danach uebernommen`() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        runCurrent()
+        vm.openPicker(PlaceField.TO)
+        assertEquals(false, vm.selectHome())
+        settings.setHome(de.cologne.navigator.core.model.GeoPoint(50.95, 6.92))
+        runCurrent()
+        val to = vm.form.value.to
+        assertEquals(de.cologne.navigator.core.model.Place.Kind.HOME, to?.kind)
+        assertEquals("Home", to?.name)
+        assertEquals(null, vm.form.value.picker)
+    }
+
+    @Test
+    fun `festgelegtes Home direkt uebernehmen`() = runTest(main.dispatcher) {
+        settings.setHome(de.cologne.navigator.core.model.GeoPoint(50.95, 6.92))
+        val vm = viewModel()
+        runCurrent()
+        vm.openPicker(PlaceField.FROM)
+        assertEquals(true, vm.selectHome())
+        assertEquals(50.95, vm.form.value.from!!.lat, 0.0)
+    }
 
     @Test
     fun `Suche anpassen fuellt Start, Ziel, Zeit und Optionen`() = runTest(main.dispatcher) {

@@ -11,6 +11,8 @@ import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.StopRepository
+import de.cologne.navigator.core.data.SettingsRepository
+import de.cologne.navigator.core.data.tracking.TrackedJourneyRepository
 import de.cologne.navigator.core.model.Departure
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Journey
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
@@ -93,6 +96,8 @@ data class QuickSearchState(
 data class HomeUiState(
     val quickSearch: QuickSearchState = QuickSearchState(),
     val savedSearches: List<SavedSearchCard> = emptyList(),
+    /** „Meine Fahrten“: verfolgte Verbindungen (mit Live-Stand), nach Abfahrt sortiert. */
+    val myTrips: List<Journey> = emptyList(),
     val favorites: List<StopCard> = emptyList(),
     val nearby: NearbySection = NearbySection.NoPermission,
     /** Linien mit aktueller Meldung (IDs wie `TRAM:18`). */
@@ -102,6 +107,8 @@ data class HomeUiState(
     val locating: Boolean = false,
     val locationError: Boolean = false,
     val lastUpdated: Instant? = null,
+    /** Festgelegter Ort „Home“, `null` = noch nicht festgelegt. */
+    val home: GeoPoint? = null,
 ) {
     /** Meldungen, die eine gespeicherte Suche betreffen, für den Hinweis oben; jede nur einmal. */
     val alertHints: List<Pair<ServiceAlert, String>>
@@ -122,6 +129,8 @@ class HomeViewModel @Inject constructor(
     private val location: LocationProvider,
     private val clock: Clock,
     private val places: PlaceRepository,
+    private val tracked: TrackedJourneyRepository,
+    private val settings: SettingsRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -139,6 +148,12 @@ class HomeViewModel @Inject constructor(
     private var lastRefresh: Instant? = null
 
     init {
+        viewModelScope.launch {
+            settings.settings.map { it.home }.distinctUntilChanged().collect { home -> _state.update { it.copy(home = home) } }
+        }
+        viewModelScope.launch {
+            tracked.observe().collect { trips -> _state.update { it.copy(myTrips = trips) } }
+        }
         viewModelScope.launch {
             savedSearches.observeSaved().distinctUntilChanged().collect { list ->
                 _state.update { s ->
@@ -170,6 +185,9 @@ class HomeViewModel @Inject constructor(
      * Alles neu laden: beim Öffnen, alle paar Minuten automatisch und per Pull to refresh ([userInitiated]).
      * Meldungen kommen aus dem Zwischenspeicher, solange er jung ist.
      */
+    /** Fahrt aus „Meine Fahrten“ entfernen. */
+    fun untrack(journeyId: String) = viewModelScope.launch { tracked.untrack(journeyId) }
+
     fun refresh(userInitiated: Boolean = false) {
         started = true
         lastRefresh = clock.now()

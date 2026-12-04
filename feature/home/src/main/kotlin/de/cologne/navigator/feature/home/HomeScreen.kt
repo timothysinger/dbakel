@@ -1,6 +1,9 @@
 package de.cologne.navigator.feature.home
 
 import androidx.compose.material.icons.filled.Map
+import de.cologne.navigator.core.model.GeoPoint
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -44,6 +47,9 @@ import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -114,6 +120,10 @@ fun HomeScreen(
     /** Auf der Karte gewähltes Ziel; wird übernommen und die Suche startet sofort. */
     pickedDestination: Place? = null,
     onPickedConsumed: () -> Unit = {},
+    /** Fahrt aus „Meine Fahrten“ öffnen: alle angezeigten Fahrten (IDs) und die Stelle der angetippten. */
+    onOpenJourney: (List<String>, Int) -> Unit = { _, _ -> },
+    /** „Home“ ist noch nicht festgelegt: Karte zum Festlegen öffnen. */
+    onConfigureHome: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -183,6 +193,20 @@ fun HomeScreen(
         startQuickSearch()
     }
 
+    // „Home“ angetippt, aber noch nicht festgelegt: nach dem Festlegen gleich dorthin suchen
+    var homeRequested by rememberSaveable { mutableStateOf(false) }
+    fun searchHome(point: GeoPoint) {
+        viewModel.selectQuickDestination(Place.home(point))
+        startQuickSearch()
+    }
+    LaunchedEffect(state.home) {
+        val home = state.home ?: return@LaunchedEffect
+        if (homeRequested) {
+            homeRequested = false
+            searchHome(home)
+        }
+    }
+
     HomeContent(
         state = state,
         now = now,
@@ -207,6 +231,16 @@ fun HomeScreen(
                 if (viewModel.hasLocationPermission()) viewModel.prefetchLocation()
                 onPickOnMap()
             },
+            onHome = {
+                if (viewModel.hasLocationPermission()) viewModel.prefetchLocation()
+                val home = state.home
+                if (home != null) {
+                    searchHome(home)
+                } else {
+                    homeRequested = true
+                    onConfigureHome()
+                }
+            },
         ),
         onRefresh = { viewModel.refresh(userInitiated = true) },
         onRunRoute = { route ->
@@ -221,6 +255,8 @@ fun HomeScreen(
         onOpenAlerts = onOpenAlerts,
         onRequestLocation = { nearbyPermission.launch(LOCATION_PERMISSIONS) },
         onRetryNearby = { viewModel.loadNearby() },
+        onOpenTrip = onOpenJourney,
+        onUntrack = viewModel::untrack,
     )
 }
 
@@ -237,6 +273,8 @@ internal fun HomeContent(
     onOpenAlerts: () -> Unit,
     onRequestLocation: () -> Unit,
     onRetryNearby: () -> Unit,
+    onOpenTrip: (List<String>, Int) -> Unit = { _, _ -> },
+    onUntrack: (String) -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -266,6 +304,8 @@ internal fun HomeContent(
                 items(state.alertHints, key = { "hint-" + it.first.id }) { (alert, searchName) ->
                     AlertHint(alert.title, searchName, onOpenAlerts)
                 }
+                // Vergangene Fahrten verschwinden (gelöscht werden sie beim nächsten Durchlauf der Erinnerungen)
+                myTripsSection(state.myTrips.filter { it.arrival > now }, now, onOpenTrip, onUntrack)
                 if (state.isEmpty) item { IntroCard() }
                 savedSection(state.savedSearches, now, onRunRoute)
                 favoritesSection(state.favorites, now, state.linesWithAlerts, onOpenStop)
@@ -283,6 +323,7 @@ internal class QuickSearchActions(
     val onFocus: () -> Unit = {},
     val onSearch: () -> Unit = {},
     val onPickOnMap: () -> Unit = {},
+    val onHome: () -> Unit = {},
 )
 
 /**
@@ -311,6 +352,9 @@ private fun LazyListScope.quickSearchSection(state: QuickSearchState, actions: Q
                 Row {
                     if (state.query.isNotEmpty()) {
                         IconButton(onClick = actions.onClear) { Icon(Icons.Default.Clear, contentDescription = "Ziel löschen") }
+                    }
+                    IconButton(onClick = actions.onHome, modifier = Modifier.testTag("quickHome")) {
+                        Icon(Icons.Default.Home, contentDescription = "Nach Home")
                     }
                     IconButton(onClick = actions.onPickOnMap, modifier = Modifier.testTag("pickOnMap")) {
                         Icon(Icons.Default.Map, contentDescription = "Auf der Karte wählen")
@@ -405,6 +449,51 @@ private fun IntroCard() {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+// --- Meine Fahrten ---
+
+private fun LazyListScope.myTripsSection(
+    trips: List<Journey>,
+    now: Instant,
+    onOpen: (List<String>, Int) -> Unit,
+    onUntrack: (String) -> Unit,
+) {
+    if (trips.isEmpty()) return
+    item { SectionHeader("Meine Fahrten") }
+    itemsIndexed(trips, key = { _, it -> "trip-${it.id}" }) { index, journey ->
+        MyTripItem(journey, now, onClick = { onOpen(trips.map { it.id }, index) }, onUntrack = { onUntrack(journey.id) })
+    }
+}
+
+@Composable
+private fun MyTripItem(journey: Journey, now: Instant, onClick: () -> Unit, onUntrack: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .testTag("myTrip:${journey.id}"),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 16.dp, end = 4.dp)) {
+            Column(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    Text(
+                        "${journey.legs.first().from.name} → ${journey.legs.last().to.name}",
+                        Modifier.padding(start = 8.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                NextConnection(journey, now)
+            }
+            IconButton(onClick = onUntrack) {
+                Icon(Icons.Default.Close, contentDescription = "Aus „Meine Fahrten“ entfernen")
+            }
         }
     }
 }

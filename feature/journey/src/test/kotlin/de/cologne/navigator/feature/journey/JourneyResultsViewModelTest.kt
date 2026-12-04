@@ -22,11 +22,20 @@ class JourneyResultsViewModelTest {
     private val saved = FakeSavedSearchRepository()
     private val query = JourneyQuery(NEUMARKT, EHRENFELD)
 
-    private fun viewModel() = JourneyResultsViewModel(
-        SavedStateHandle(mapOf("queryJson" to JourneyResultsRoute(query).queryJson)),
-        journeys,
-        saved,
-    )
+    private val handle = SavedStateHandle(mapOf("queryJson" to JourneyResultsRoute(query).queryJson))
+
+    private fun viewModel() = JourneyResultsViewModel(handle, journeys, saved)
+
+    @Test
+    fun `in den Details gezeigte Verbindung kommt bei der Liste an`() = runTest {
+        journeys.pages[null] = JourneyPage(listOf(journey("a", 0), journey("b", 10)), null, null)
+        val vm = viewModel()
+        assertNull(vm.shownJourneyId.value)
+        handle[SHOWN_JOURNEY] = "b"
+        assertEquals("b", vm.shownJourneyId.value)
+        vm.consumeShownJourney()
+        assertNull(vm.shownJourneyId.value)
+    }
 
     @Test
     fun `laedt erste Seite und merkt sich die Suche im Verlauf`() = runTest {

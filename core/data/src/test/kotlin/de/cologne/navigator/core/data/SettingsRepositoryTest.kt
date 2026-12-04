@@ -50,4 +50,14 @@ class SettingsRepositoryTest {
         store.edit { it[stringPreferencesKey("theme")] = "PINK" }
         assertEquals(ThemeMode.SYSTEM, DataStoreSettingsRepository(store).settings.first().themeMode)
     }
+
+    @Test
+    fun `Home wird gespeichert und wieder entfernt`() = runTest {
+        val repo = DataStoreSettingsRepository(store())
+        assertEquals(null, repo.settings.first().home)
+        repo.setHome(de.cologne.navigator.core.model.GeoPoint(50.94, 6.95))
+        assertEquals(de.cologne.navigator.core.model.GeoPoint(50.94, 6.95), repo.settings.first().home)
+        repo.setHome(null)
+        assertEquals(null, repo.settings.first().home)
+    }
 }

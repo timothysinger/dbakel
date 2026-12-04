@@ -28,6 +28,8 @@ import de.cologne.navigator.core.data.ConnectivityNetworkMonitor
 import de.cologne.navigator.core.data.DataStoreSettingsRepository
 import de.cologne.navigator.core.data.NetworkMonitor
 import de.cologne.navigator.core.data.SettingsRepository
+import de.cologne.navigator.core.data.tracking.RoomTrackedJourneyRepository
+import de.cologne.navigator.core.data.tracking.TrackedJourneyRepository
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -51,6 +53,7 @@ abstract class DataModule {
     @Binds internal abstract fun linesSource(impl: AssetLinesSource): LinesSource
     @Binds internal abstract fun settings(impl: DataStoreSettingsRepository): SettingsRepository
     @Binds internal abstract fun network(impl: ConnectivityNetworkMonitor): NetworkMonitor
+    @Binds internal abstract fun tracked(impl: RoomTrackedJourneyRepository): TrackedJourneyRepository
 }
 
 @Module

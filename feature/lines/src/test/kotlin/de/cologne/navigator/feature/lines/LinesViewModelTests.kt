@@ -95,6 +95,8 @@ class LinesViewModelTests {
         override val settings = state
         override suspend fun setThemeMode(mode: ThemeMode) { state.value = state.value.copy(themeMode = mode) }
         override suspend fun setMapLines(lineIds: Set<String>) { state.value = state.value.copy(mapLines = lineIds) }
+        override suspend fun setReminderLeadMinutes(minutes: Int) { state.value = state.value.copy(reminderLeadMinutes = minutes) }
+        override suspend fun setHome(point: de.cologne.navigator.core.model.GeoPoint?) { state.value = state.value.copy(home = point) }
     }
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())

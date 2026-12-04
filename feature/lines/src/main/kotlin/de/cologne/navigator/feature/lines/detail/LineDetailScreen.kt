@@ -133,7 +133,7 @@ private fun LineDetailBody(
         val live = (state.geometry as? Geometry.Live)?.trip?.geometry
         // Live-Fahrt, sonst der Verlauf aus der App-Datei, sonst geradlinig durch die Halte
         val points = live?.takeIf { it.size >= 2 } ?: direction.geometry.takeIf { it.size >= 2 } ?: direction.stops.map { it.location }
-        listOf(MapSegment(points, colorArgb))
+        listOf(MapSegment(points, colorArgb, label = line.line.name, labelTextColor = line.line.textColor))
     }
     val markers = remember(direction) {
         direction.stops.mapIndexed { i, s ->
