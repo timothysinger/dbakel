@@ -44,8 +44,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import de.cologne.navigator.core.model.GeoPoint
 import kotlinx.coroutines.delay
 import org.maplibre.android.MapLibre
-import org.maplibre.android.maps.ImageContent
-import org.maplibre.android.maps.ImageStretches
 import org.maplibre.android.location.LocationComponentActivationOptions
 import org.maplibre.android.location.modes.CameraMode
 import org.maplibre.android.location.modes.RenderMode
@@ -275,6 +273,7 @@ fun RouteMap(
 
     LaunchedEffect(style, segments, markers, avoidLines) {
         val s = style ?: return@LaunchedEffect
+        s.addBadgeImages(segments, density.density)
         s.getSourceAs<GeoJsonSource>(SOURCE_LINES)?.setGeoJson(segments.toFeatureCollection())
         s.getSourceAs<GeoJsonSource>(SOURCE_MARKERS)?.setGeoJson(markers.toFeatureCollection())
         s.getLayer(LINE_OBSTACLE_LAYER)?.setProperties(PropertyFactory.visibility(if (avoidLines) Property.VISIBLE else Property.NONE))
@@ -535,19 +534,9 @@ private fun Style.addLayers() {
             PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE),
             PropertyFactory.symbolSpacing(220f),
             PropertyFactory.symbolAvoidEdges(true),
-            PropertyFactory.textField(Expression.get("label")),
-            PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
-            PropertyFactory.textSize(LABEL_TEXT_SIZE_SP - 0.5f),
-            PropertyFactory.textColor(Expression.get("labelTextColor")),
-            PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_VIEWPORT),
-            PropertyFactory.textPitchAlignment(Property.TEXT_PITCH_ALIGNMENT_VIEWPORT),
-            PropertyFactory.textPadding(3f),
-            PropertyFactory.textAllowOverlap(false),
-            PropertyFactory.textIgnorePlacement(false),
-            PropertyFactory.iconImage(IMAGE_BADGE),
-            PropertyFactory.iconColor(Expression.get("color")),
-            PropertyFactory.iconTextFit(Property.ICON_TEXT_FIT_BOTH),
-            PropertyFactory.iconTextFitPadding(arrayOf(1.5f, 4f, 1.5f, 4f)),
+            // Fertig gezeichnetes Bild je Linie (Box mit Nummer), siehe addBadgeImages
+            PropertyFactory.iconImage(Expression.get("badge")),
+            PropertyFactory.iconPadding(2f),
             PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_VIEWPORT),
             PropertyFactory.iconAllowOverlap(false),
             PropertyFactory.iconIgnorePlacement(false),
@@ -607,30 +596,42 @@ private fun Style.addImages(density: Float) {
     // Knapp so breit wie die Linie mit Rand bzw. wie der Punkt: Namen dürfen dicht heran, aber nicht darüber
     addImage(IMAGE_LINE_OBSTACLE, blankBitmap((7 * density).toInt()))
     addImage(IMAGE_STOP_OBSTACLE, blankBitmap((12 * density).toInt()))
-    // Box der Liniennummer: abgerundetes Rechteck, eingefärbt (SDF) und um den Text gedehnt (Ecken bleiben rund)
-    val badge = badgeBitmap(density)
-    val r = 4 * density
-    addImage(
-        IMAGE_BADGE,
-        badge,
-        true,
-        listOf(ImageStretches(r, badge.width - r)),
-        listOf(ImageStretches(r, badge.height - r)),
-        ImageContent(r, r, badge.width - r, badge.height - r),
-    )
 }
 
-private fun badgeBitmap(density: Float): Bitmap {
-    val size = (16 * density).toInt().coerceAtLeast(8)
-    val radius = 4 * density
-    return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
-        android.graphics.Canvas(this).drawRoundRect(
-            android.graphics.RectF(0f, 0f, size.toFloat(), size.toFloat()),
-            radius,
-            radius,
-            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE },
-        )
+/** Bildname der Box für eine Linie (Nummer und Farben). */
+private fun MapSegment.badgeId(): String = "$IMAGE_BADGE:$label:${color.toCssColor()}:${(labelTextColor ?: 0xFFFFFFFFL).toCssColor()}"
+
+/** Boxen der Liniennummern als fertige Bilder; jede nur einmal. */
+private fun Style.addBadgeImages(segments: List<MapSegment>, density: Float) {
+    segments.filter { it.label != null && !it.dashed && !it.faint }.distinctBy { it.badgeId() }.forEach { seg ->
+        val id = seg.badgeId()
+        if (getImage(id) == null) addImage(id, badgeBitmap(seg.label!!, seg.color, seg.labelTextColor ?: 0xFFFFFFFFL, density))
     }
+}
+
+/** Kleine Box: abgerundetes Rechteck in der Linienfarbe mit dünnem weißem Rand, Nummer fett in der Mitte. */
+private fun badgeBitmap(label: String, color: Long, textColor: Long, density: Float): Bitmap {
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = textColor.toInt() or 0xFF000000.toInt()
+        textSize = 10f * density
+        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        textAlign = android.graphics.Paint.Align.CENTER
+    }
+    val border = 1f * density
+    val textWidth = paint.measureText(label)
+    val height = 15f * density
+    val width = maxOf(textWidth + 8f * density, height)
+    val bitmap = Bitmap.createBitmap((width + 2 * border).toInt() + 1, (height + 2 * border).toInt() + 1, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val radius = 3.5f * density
+    val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    fill.color = android.graphics.Color.WHITE
+    canvas.drawRoundRect(android.graphics.RectF(0f, 0f, width + 2 * border, height + 2 * border), radius + border, radius + border, fill)
+    fill.color = color.toInt() or 0xFF000000.toInt()
+    canvas.drawRoundRect(android.graphics.RectF(border, border, width + border, height + border), radius, radius, fill)
+    val baseline = border + height / 2 - (paint.descent() + paint.ascent()) / 2
+    canvas.drawText(label, border + width / 2, baseline, paint)
+    return bitmap
 }
 
 /** Fast durchsichtig: MapLibre braucht ein Bild, damit das Hindernis Platz belegt. */
@@ -699,7 +700,7 @@ private fun List<MapSegment>.toFeatureCollection(): FeatureCollection = FeatureC
             addBooleanProperty("muted", seg.muted)
             if (seg.label != null && !seg.dashed && !seg.faint) {
                 addStringProperty("label", seg.label)
-                addStringProperty("labelTextColor", (seg.labelTextColor ?: 0xFFFFFFFFL).toCssColor())
+                addStringProperty("badge", seg.badgeId())
             }
         }
     },

@@ -110,7 +110,8 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   (kein Hintergrund); Zwischenhalte erst ab Zoom 10,5, ihre Namen ab Zoom 12. Ziel mit eigenem Namen (Vorrang, neben/unter dem Pin). Gleiche Namen am Umstieg nur einmal. Unsichtbare Hindernis-Ebenen auf
   Linien und Punkten liegen ganz oben, damit Namen nie Linien verdecken. Erstes Einpassen lässt Rand für die Namen.
   Verbindungen: Startpunkt als blauer Punkt, Ziel als roter Pin (`MapMarker.Kind`). Schrift „Noto Sans“ (OpenFreeMap).
-- Linien tragen kleine Boxen mit der Liniennummer (Linienfarbe, Schrift in der Textfarbe der Linie; `MapSegment.label`,
+- Linien tragen kleine Boxen mit der Liniennummer (Linienfarbe, weißer Rand, Schrift in der Textfarbe der Linie; `MapSegment.label`,
+  fertig gezeichnetes Bild je Linie per `badgeBitmap` – keine per `iconTextFit` gedehnte SDF-Box, die wurde riesig;
   Ebene `cn-line-badges` unter den Hindernis-Ebenen der Halte, damit sie nie auf einem Halt oder Namen liegen).
   Auf der Linienkarte sind die Linien gedämpft (`MapSegment.muted`: schmaler, leicht transparent).
 - App-Icon: vom Nutzer geliefertes Bild (Flamme + Schriftzug „KVBesser“), Quellen in `docs/icon/`, als
