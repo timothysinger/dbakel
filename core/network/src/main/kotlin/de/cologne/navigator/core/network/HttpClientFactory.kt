@@ -13,8 +13,11 @@ import kotlinx.serialization.json.Json
 /** Basis-Adresse des Transitous-API. */
 const val TRANSITOUS_BASE_URL = "https://api.transitous.org/"
 
-/** Kennung, mit der sich die App bei Diensten meldet. */
-const val USER_AGENT = "CologneNavigator/0.1 (private Android app)"
+/** Kontakt für Betreiber der genutzten Dienste (Nutzungsbedingungen von Transitous). */
+const val CONTACT = "https://github.com/timothysinger/cologne-navigator; timsinger@gmx.net"
+
+/** Kennung, mit der sich die App bei Diensten meldet: Name, Version und Kontakt. */
+val USER_AGENT = "CologneNavigator/${BuildConfig.APP_VERSION} (Android; +$CONTACT)"
 
 internal val NetworkJson = Json {
     ignoreUnknownKeys = true

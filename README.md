@@ -5,6 +5,17 @@ Live-Abfahrten, Linieninfo, Meldungen und gespeicherte Suchen.
 
 Der Plan steht in [`docs/PROJEKTPLAN.md`](docs/PROJEKTPLAN.md).
 
+## Nur für den Eigengebrauch
+
+KVBesser ist ein privates Hobbyprojekt. Die App wird nicht im Play Store oder anderswo angeboten,
+hat keine Nutzerbasis und wird nicht kommerziell genutzt. Der Quellcode ist offen, damit er
+nachvollziehbar ist und die Bedingungen der genutzten Dienste erfüllt sind – nicht als Produkt.
+
+- Keine Gewähr für Fahrplan- und Echtzeitdaten. Verbindlich sind die Angaben von KVB, VRS und DB.
+- Kein offizielles Angebot der KVB, des VRS oder der Deutschen Bahn und mit ihnen nicht verbunden.
+- Wer den Code für eine eigene App nutzt, muss sich selbst um die Bedingungen der Datenquellen kümmern
+  (siehe unten), insbesondere um die von Transitous.
+
 ## Stand
 
 - Phase 0 (Projektgerüst): fertig
@@ -54,7 +65,9 @@ Screenshots der Screens neu aufnehmen (landen in `app/screenshots/`):
 
 Die fertige Debug-APK liegt unter `app/build/outputs/apk/debug/app-debug.apk`.
 Sie enthält nur 64-Bit-ARM-Code (`arm64-v8a`) und wird mit dem festen Schlüssel `app/debug.keystore`
-signiert, damit lokale und GitHub-Builds sich gegenseitig updaten können. Die Versionsnummer
+signiert, damit lokale und GitHub-Builds sich gegenseitig updaten können.
+Der Schlüssel ist bewusst öffentlich (Passwort „android“) und taugt damit nur für den Eigengebrauch,
+nicht zum Signieren einer veröffentlichten App. Die Versionsnummer
 (`versionCode`) steigt automatisch mit jedem Build.
 Bei jedem Push baut GitHub Actions die App und stellt die APK als Download bereit.
 
@@ -82,7 +95,29 @@ TRANSITOUS_LIVE=1 ./gradlew :core:data:testDebugUnitTest --tests '*LiveLinesTest
 
 ## Datenquellen
 
-- [Transitous](https://transitous.org) – Routing, Abfahrten, Haltestellensuche
+- [Transitous](https://transitous.org) – Routing, Abfahrten, Haltestellensuche.
+  Daten der [hier aufgeführten Quellen](https://transitous.org/sources/) und © OpenStreetMap-Mitwirkende (ODbL)
 - [GTFS für Deutschland](https://gtfs.de) / DELFI e.V. – Fahrplandaten
 - [KVB Betriebslage](https://www.kvb.koeln/fahrtinfo/betriebslage/) – Störungsmeldungen (Webseite, kein API)
 - [OpenFreeMap](https://openfreemap.org) – Kartenkacheln, © OpenStreetMap-Mitwirkende
+- [zuginfo.nrw](https://www.zuginfo.nrw) – Meldungen zu S-Bahn und Regionalverkehr (nur als Link)
+
+Die Quellen stehen auch in der App unter Einstellungen → „Datenquellen und Lizenzen“.
+
+### Nutzung von Transitous
+
+Transitous ist ein freiwillig betriebener Dienst für freie, nicht-kommerzielle Software
+([Nutzungsbedingungen](https://transitous.org/api/)). KVBesser hält sich daran:
+
+- Quellcode offen (GPL-3.0), keine kommerzielle Nutzung.
+- Wenig Last: ein Nutzer, Anfragen nur auf Knopfdruck bzw. für eigene gemerkte Fahrten.
+- Jede Anfrage trägt einen User-Agent mit App-Name, Version und Kontakt
+  (`core/network/.../HttpClientFactory.kt`, Version aus `cn.versionName` in `gradle.properties`).
+- Link auf die Datenquellen von Transitous in der App.
+- Nur `api.transitous.org`, kein Staging und keine internen Server.
+
+## Lizenz
+
+Der Quellcode steht unter der [GNU General Public License v3.0 oder neuer](LICENSE) (GPL-3.0-or-later).
+Für die Daten gelten die Lizenzen der jeweiligen Quellen, z. B. CC BY 4.0 für die Fahrplandaten von
+gtfs.de/DELFI in `app/src/main/assets/lines.json` und die ODbL für OpenStreetMap.

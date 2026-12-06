@@ -20,7 +20,7 @@ import urllib.request
 import zoneinfo
 
 TRANSITOUS = "https://api.transitous.org"
-USER_AGENT = "CologneNavigator/0.1 (private Android app; line import)"
+USER_AGENT = "CologneNavigator/0.1.0 (line import; +https://github.com/timothysinger/cologne-navigator; timsinger@gmx.net)"
 LINES_FILE = "app/src/main/assets/lines.json"
 PAUSE_S = 0.25
 SIMPLIFY_M = 5.0

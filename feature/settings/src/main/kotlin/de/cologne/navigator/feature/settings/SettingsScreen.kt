@@ -378,12 +378,18 @@ private fun HistorySection(hasRecent: Boolean, onClear: () -> Unit) {
 private data class Source(val name: String, val use: String, val url: String)
 
 private val SOURCES = listOf(
-    Source("Transitous", "Verbindungen, Abfahrten, Haltestellen, Echtzeit. Nicht-kommerzieller Dienst ohne Gewähr.", "https://transitous.org"),
+    Source(
+        "Transitous",
+        "Verbindungen, Abfahrten, Haltestellen, Echtzeit. Nicht-kommerzieller Dienst ohne Gewähr. " +
+            "Daten der Verkehrsverbünde (Liste der Quellen) und © OpenStreetMap-Mitwirkende (ODbL)",
+        "https://transitous.org/sources/",
+    ),
     Source("GTFS für Deutschland / DELFI e.V.", "Linien und Haltestellenfolgen (CC BY 4.0)", "https://gtfs.de"),
     Source("KVB Betriebslage", "Störungsmeldungen der KVB (Webseite)", "https://www.kvb.koeln/fahrtinfo/betriebslage/"),
     Source("zuginfo.nrw", "Meldungen zu S-Bahn und Regionalverkehr (Link)", "https://www.zuginfo.nrw"),
     Source("OpenFreeMap", "Kartenkacheln, © OpenStreetMap-Mitwirkende (ODbL)", "https://openfreemap.org"),
     Source("MapLibre", "Kartenbibliothek (BSD-Lizenz)", "https://maplibre.org"),
+    Source("KVBesser", "Quellcode dieser App (GPL-3.0)", "https://github.com/timothysinger/cologne-navigator"),
 )
 
 @Composable

@@ -9,6 +9,7 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HttpClientFactoryTest {
@@ -33,6 +34,9 @@ class HttpClientFactoryTest {
 
         assertEquals("https://api.transitous.org/api/v1/geocode", requestedUrl)
         assertEquals(USER_AGENT, userAgent)
+        // Transitous verlangt Name, Version und Kontakt
+        assertTrue(userAgent!!.startsWith("CologneNavigator/${BuildConfig.APP_VERSION} "))
+        assertTrue("@" in userAgent!!)
         assertEquals("Köln Neumarkt", result.name)
     }
 }

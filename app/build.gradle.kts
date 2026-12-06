@@ -18,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = buildVersionCode()
-        versionName = "0.1.0"
+        versionName = providers.gradleProperty("cn.versionName").get()
     }
 
     signingConfigs {

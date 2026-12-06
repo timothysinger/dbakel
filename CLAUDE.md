@@ -90,7 +90,10 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 
 - **Transitous** (`api.transitous.org`, MOTIS 2): Routing, Abfahrten, Orte, Fahrten. Nicht-kommerziell,
   ohne Garantie – für den Eigengebrauch vom Nutzer akzeptiert, nicht erneut thematisieren.
-  Zeiten kommen in UTC, Anzeige immer in `Europe/Berlin`. User-Agent: `CologneNavigator/0.1 (private Android app)`.
+  Zeiten kommen in UTC, Anzeige immer in `Europe/Berlin`. User-Agent nach Transitous-Regeln mit Name, Version
+  (`cn.versionName` in `gradle.properties`, gilt auch für die APK) und Kontakt (Repo-URL, timsinger@gmx.net).
+  Weitere Bedingungen (transitous.org/api): Quellcode offen (GPL-3.0, `LICENSE`), sichtbarer Link auf
+  transitous.org/sources/ (Einstellungen → Datenquellen), keine kommerzielle Nutzung, wenig Last.
 - **Linien:** `app/src/main/assets/lines.json`, erzeugt mit `tools/gtfs-import/import_lines.py`
   (gtfs.de-Fahrplandaten + Farben von Transitous), danach `tools/gtfs-import/fetch_shapes.py`: Streckenverläufe
   je Richtung (Feld `shape`, Polyline Genauigkeit 5) von einer echten Transitous-Fahrt, weil gtfs.de keine shapes hat. gtfs.de hat nur gekürzte Haltestellen-IDs; die

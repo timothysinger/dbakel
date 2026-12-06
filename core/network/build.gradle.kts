@@ -4,7 +4,14 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-android { namespace = "de.cologne.navigator.core.network" }
+android {
+    namespace = "de.cologne.navigator.core.network"
+    buildFeatures { buildConfig = true }
+    defaultConfig {
+        // Gleiche Version wie die App (gradle.properties), für den User-Agent
+        buildConfigField("String", "APP_VERSION", "\"${providers.gradleProperty("cn.versionName").get()}\"")
+    }
+}
 
 dependencies {
     api(project(":core:model"))
