@@ -12,6 +12,7 @@ import de.cologne.navigator.core.database.FavoriteStopDao
 import de.cologne.navigator.core.database.LineShapeDao
 import de.cologne.navigator.core.database.RecentSearchDao
 import de.cologne.navigator.core.database.SavedSearchDao
+import de.cologne.navigator.core.database.SearchedPlaceDao
 import de.cologne.navigator.core.database.TrackedJourneyDao
 import javax.inject.Singleton
 
@@ -37,4 +38,7 @@ object DatabaseModule {
 
     @Provides
     fun provideLineShapeDao(db: AppDatabase): LineShapeDao = db.lineShapeDao()
+
+    @Provides
+    fun provideSearchedPlaceDao(db: AppDatabase): SearchedPlaceDao = db.searchedPlaceDao()
 }

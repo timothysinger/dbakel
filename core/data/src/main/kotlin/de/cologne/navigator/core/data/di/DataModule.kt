@@ -16,6 +16,8 @@ import de.cologne.navigator.core.data.LineRepository
 import de.cologne.navigator.core.data.LinesSource
 import de.cologne.navigator.core.data.LineShapeStore
 import de.cologne.navigator.core.data.RoomLineShapeStore
+import de.cologne.navigator.core.data.RoomSearchHistoryStore
+import de.cologne.navigator.core.data.SearchHistoryStore
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.RoomSavedSearchRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
@@ -54,6 +56,7 @@ abstract class DataModule {
     @Binds internal abstract fun alerts(impl: DefaultAlertRepository): AlertRepository
     @Binds internal abstract fun linesSource(impl: AssetLinesSource): LinesSource
     @Binds internal abstract fun lineShapes(impl: RoomLineShapeStore): LineShapeStore
+    @Binds internal abstract fun searchHistory(impl: RoomSearchHistoryStore): SearchHistoryStore
     @Binds internal abstract fun settings(impl: DataStoreSettingsRepository): SettingsRepository
     @Binds internal abstract fun network(impl: ConnectivityNetworkMonitor): NetworkMonitor
     @Binds internal abstract fun tracked(impl: RoomTrackedJourneyRepository): TrackedJourneyRepository

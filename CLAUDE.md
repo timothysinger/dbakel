@@ -84,6 +84,10 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   in `AppSettings.mapLines` (`null` = alle Stadtbahnen, sonst S-Bahnen bzw. Regionalzüge). Gruppen über 150 Linien in der
   Auswahl erst auf Wunsch einzeln. Karten ohne Standort öffnen auf der Mitte der Region (`RouteMap(defaultCenter = …)`).
   `RouteMap(fitKey = …, avoidLines = false)`: einmal einpassen, keine Ausweich-Hindernisse (Leistung).
+- **Gewichtung der Suche** (`SearchWeighting.kt` in `core:data`): Transitous-`place` ist der Standort (`SearchOrigin`,
+  10 min zwischengespeichert, höchstens 1,5 s Warten, sonst alter Standort, Regionsmitte, Köln). Danach zieht
+  `rankByHistory` bekannte Orte nach oben: gewählte Orte (Room `searched_places`, `remember` in Stop-/PlaceRepository,
+  Häufigkeit verblasst über Monate), Favoriten, gespeicherte und letzte Suchen. Standort und Home werden nicht gemerkt.
 - **Abfahrtstafel zu einer Zeit:** `DepartureBoardRoute(stop, time, highlightTripId)`; aus dem Fahrtverlauf per
   Antippen eines Halts (Zeit der Fahrt dort, 2 min früher angefragt, Fahrt hervorgehoben, „Jetzt“ wechselt zurück).
 - **Feature-Module** hängen nicht voneinander ab. Gemeinsames gehört nach `core:*`; Navigation zwischen

@@ -252,6 +252,7 @@ Abweichungen vom ursprünglichen Plan, die schon umgesetzt sind:
 - ~~Aufbau der KVB-Störungsseite untersuchen~~ → umgesetzt
 - ~~KVB-Linienfarben~~ → von Transitous, beim Import gespeichert (Köln); andere Regionen bekommen Farben mit den gespeicherten Verläufen
 - App-Name und Icon
-- Deutschlandweit, noch offen: Suche und Karten am Standort statt am Kölner Dom gewichten; U-Bahn als eigenes
+- ~~Suche am Standort statt am Kölner Dom gewichten~~ → Standort (sonst Regionsmitte), dazu schon gewählte Orte
+- Deutschlandweit, noch offen: U-Bahn als eigenes
   Verkehrsmittel (U-Symbol nur dort, Straßenbahnen ohne); Meldungen von Transitous an Verbindungen/Abfahrten;
   Linienboxen außerhalb der gewählten Region öffnen nicht die gleichnamige Linie der Region (Abgleich über Halte)

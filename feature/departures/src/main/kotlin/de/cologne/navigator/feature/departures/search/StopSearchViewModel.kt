@@ -92,6 +92,11 @@ class StopSearchViewModel @Inject constructor(
         _query.value = text
     }
 
+    /** Gewählte Haltestelle merken (für die Gewichtung späterer Suchen). */
+    fun remember(stop: Stop) {
+        viewModelScope.launch { stops.remember(stop) }
+    }
+
     fun retrySearch() {
         retry.value++
     }

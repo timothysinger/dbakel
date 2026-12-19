@@ -69,7 +69,10 @@ fun StopSearchScreen(
         favorites = favorites,
         nearby = nearby,
         onQueryChange = viewModel::onQueryChange,
-        onOpenStop = onOpenStop,
+        onOpenStop = { stop ->
+            viewModel.remember(stop)
+            onOpenStop(stop)
+        },
         onRequestLocation = {
             permissionLauncher.launch(
                 arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
