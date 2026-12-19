@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Entwurf der Regionen: ordnet alle Linien aus gtfs.de den Regionen aus regions.json zu und schreibt einen Bericht.
+Regionen der App: ordnet alle Linien aus gtfs.de den Regionen aus regions.json zu.
+Als Skript aufgerufen schreibt es einen Bericht (docs/regionen-entwurf.md); import_regions.py nutzt es als Bibliothek.
 
 Kreis einer Haltestelle: aus dem Zentralen Haltestellenverzeichnis (ZHV, DELFI e.V.) über die nächste ZHV-Haltestelle;
 deren DHID (z. B. de:05315:11111) enthält den Kreisschlüssel. gtfs.de selbst hat nur gekürzte Haltestellen-IDs.
@@ -12,7 +13,7 @@ Kreise, die in keiner Region stehen, werden je eine eigene Region („Landkreis 
 
 Aufruf (aus dem Repository-Wurzelverzeichnis):
     pip install duckdb
-    python3 tools/gtfs-import/regions_report.py --gtfs-dir /pfad/zu/gtfs --work-dir /tmp/regionen --out bericht.md
+    python3 tools/gtfs-import/regions.py --gtfs-dir /pfad/zu/gtfs --work-dir /tmp/regionen --label 14.12.2026
 """
 import argparse
 import collections
@@ -113,31 +114,15 @@ def load_gtfs(con, gtfs):
     for t in ["agency", "routes", "trips", "stops"]:
         con.execute(f"create or replace table {t} as select * from read_csv('{gtfs}/{t}.txt', all_varchar=true, header=true)")
     con.execute(f"""create or replace table stop_times as
-        select trip_id, stop_id from read_csv('{gtfs}/stop_times.txt', all_varchar=true, header=true)""")
+        select trip_id, stop_id, stop_sequence from read_csv('{gtfs}/stop_times.txt', all_varchar=true, header=true)""")
     con.execute("create or replace table station as select stop_id, coalesce(nullif(parent_station, ''), stop_id) station_id from stops")
     con.execute("""create or replace table route_station as
         select distinct t.route_id, s.station_id from stop_times st join trips t using (trip_id) join station s using (stop_id)""")
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--gtfs-dir", required=True, help="entpackte gtfs.de-Daten (latest.zip)")
-    ap.add_argument("--work-dir", required=True, help="Zwischendateien (DuckDB, ZHV)")
-    ap.add_argument("--out", default="regionen-bericht.md")
-    args = ap.parse_args()
-    os.makedirs(args.work_dir, exist_ok=True)
-
-    with open(os.path.join(HERE, "regions.json"), encoding="utf-8") as f:
-        config = json.load(f)
-    aliases = config.get("aliases", {})
-    names = kreis_names(file_from_npm(DISTRICTS_URL, "package/data/districts.csv", args.work_dir))
-    zhv = file_from_npm(ZHV_URL, "package/refineddata/stations.json", args.work_dir)
-
-    con = duckdb.connect(os.path.join(args.work_dir, "gtfs.duckdb"))
-    load_gtfs(con, args.gtfs_dir)
-    kreis_of = station_kreise(con, zhv, aliases)
-
-    regions = list(config["regions"])
+def build_regions(config, names, kreis_of):
+    """Regionen aus regions.json plus je eine Region für Kreise ohne Verbund."""
+    regions = [dict(r) for r in config["regions"]]
     used = {k for r in regions for k in r["kreise"]}
     seen = set(kreis_of.values())
     # Kreise ohne Verbund: eigene Region; kreisfreie Stadt mit dem gleichnamigen Landkreis bzw. laut fallback_groups
@@ -157,56 +142,88 @@ def main():
     for main_kreis, members in fallback.items():
         regions.append({"id": f"kreis-{main_kreis}", "name": names[main_kreis].removesuffix(" (Stadt)"),
                         "land": LAND.get(main_kreis[:2], "?"), "kreise": sorted(members), "fallback": True})
-    region_of_kreis = collections.defaultdict(list)
-    for r in regions:
-        for k in r["kreise"]:
-            region_of_kreis[k].append(r["id"])
+    return regions
 
-    routes = con.execute("""
-        select r.route_id, r.route_short_name, r.route_type, a.agency_name, list(rs.station_id)
-        from routes r join agency a using (agency_id) join route_station rs using (route_id)
-        group by all""").fetchall()
-    lines = collections.defaultdict(lambda: collections.defaultdict(set))  # region -> mode -> {name}
-    skipped = collections.Counter()
-    unassigned = 0
-    for _, short, rtype, agency, stations in routes:
-        mode = mode_of(rtype, short, agency)
-        if mode is None:
-            skipped[rtype] += 1
-            continue
-        per_region = collections.Counter()
-        for s in stations:
-            for rid in region_of_kreis.get(kreis_of.get(s), ()):
-                per_region[rid] += 1
-        need = 1 if mode in ("SUBURBAN", "REGIONAL") else min(2, len(stations))
-        hits = [rid for rid, n in per_region.items() if n >= need]
-        if not hits:
-            unassigned += 1
+
+class Data:
+    """gtfs.de geladen, Halte mit Kreis, Regionen und Linien (route_id) mit Verkehrsmittel und Regionen."""
+
+    def __init__(self, gtfs_dir, work_dir):
+        os.makedirs(work_dir, exist_ok=True)
+        with open(os.path.join(HERE, "regions.json"), encoding="utf-8") as f:
+            self.config = json.load(f)
+        self.kreis_names = kreis_names(file_from_npm(DISTRICTS_URL, "package/data/districts.csv", work_dir))
+        zhv = file_from_npm(ZHV_URL, "package/refineddata/stations.json", work_dir)
+        self.con = duckdb.connect(os.path.join(work_dir, "gtfs.duckdb"))
+        load_gtfs(self.con, gtfs_dir)
+        self.kreis_of = station_kreise(self.con, zhv, self.config.get("aliases", {}))
+        self.regions = build_regions(self.config, self.kreis_names, self.kreis_of)
+        region_of_kreis = collections.defaultdict(list)
+        for r in self.regions:
+            for k in r["kreise"]:
+                region_of_kreis[k].append(r["id"])
+
+        rows = self.con.execute("""
+            select r.route_id, r.route_short_name, r.route_type, a.agency_name, list(rs.station_id)
+            from routes r join agency a using (agency_id) join route_station rs using (route_id)
+            group by all order by r.route_id""").fetchall()
+        self.routes = {}  # route_id -> (short, mode, agency, [region ids])
+        self.skipped = 0
+        self.unassigned = 0
+        for route_id, short, rtype, agency, stations in rows:
+            mode = mode_of(rtype, short, agency)
+            if mode is None or not (short or "").strip():
+                self.skipped += 1
+                continue
+            per_region = collections.Counter()
+            for s in stations:
+                for rid in region_of_kreis.get(self.kreis_of.get(s), ()):
+                    per_region[rid] += 1
+            need = 1 if mode in ("SUBURBAN", "REGIONAL") else min(2, len(stations))
+            hits = sorted(rid for rid, n in per_region.items() if n >= need)
+            if not hits:
+                self.unassigned += 1
+            self.routes[route_id] = (short.strip(), mode, agency, hits)
+
+
+def report(data, out_path, source_label):
+    lines = collections.defaultdict(lambda: collections.defaultdict(set))  # region -> mode -> {agency|name}
+    for short, mode, agency, hits in data.routes.values():
         for rid in hits:
-            # gleiche Nummer mehrfach (z. B. mehrere route_ids) zählt einmal
             lines[rid][mode].add(f"{agency}|{short}")
-
-    by_id = {r["id"]: r for r in regions}
+    names = data.kreis_names
     out = ["# Regionen – Entwurf", "",
-           f"Quelle: gtfs.de ({args.gtfs_dir}), Kreise über das ZHV. Linien je Region nach Verkehrsmittel; "
+           f"Quelle: gtfs.de ({source_label}), Kreise über das ZHV. Linien je Region nach Verkehrsmittel; "
            "eine Linie kann in mehreren Regionen stehen. ⚠ = Kreis unsicher zugeordnet, bitte prüfen.", "",
-           f"Halte mit Kreis: {len(kreis_of)} · Linien ohne Region: {unassigned} · "
-           f"ausgelassen (Fernverkehr, Sonstiges): {sum(skipped.values())}", ""]
+           f"Halte mit Kreis: {len(data.kreis_of)} · Linien ohne Region: {data.unassigned} · "
+           f"ausgelassen (Fernverkehr, Sonstiges): {data.skipped}", ""]
     modes = ["SUBWAY", "TRAM", "SUBURBAN", "REGIONAL", "BUS", "FERRY"]
     header = "| Region | Kreise | U-Bahn | Tram/Stadtbahn | S-Bahn | RE/RB | Bus | Fähre | gesamt |"
     for fallback in (False, True):
         out += ["", "## Kreise ohne Verbund (eigene Region)" if fallback else "## Verbünde", "", header,
                 "|---|---|--:|--:|--:|--:|--:|--:|--:|"]
-        for r in sorted((r for r in regions if bool(r.get("fallback")) == fallback), key=lambda r: (r["land"], r["name"])):
+        for r in sorted((r for r in data.regions if bool(r.get("fallback")) == fallback), key=lambda r: (r["land"], r["name"])):
             m = lines[r["id"]]
             unsure = set(r.get("unsicher", []))
             kreise = ", ".join(("⚠ " if k in unsure else "") + names.get(k, k) for k in r["kreise"])
             counts = [len(m[x]) for x in modes]
             out.append(f"| {r['name']} ({r['land']}) | {kreise} | " + " | ".join(str(c or "") for c in counts)
                        + f" | {sum(counts)} |")
-    with open(args.out, "w", encoding="utf-8") as f:
+    with open(out_path, "w", encoding="utf-8") as f:
         f.write("\n".join(out) + "\n")
-    print(f"{len(regions)} Regionen, davon {sum(1 for r in regions if r.get('fallback'))} Kreise ohne Verbund → {args.out}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Bericht: Linien je Region")
+    ap.add_argument("--gtfs-dir", required=True, help="entpackte gtfs.de-Daten (latest.zip)")
+    ap.add_argument("--work-dir", required=True, help="Zwischendateien (DuckDB, ZHV)")
+    ap.add_argument("--label", default="", help="Stand der Daten für den Bericht, z. B. 14.12.2026")
+    ap.add_argument("--out", default="docs/regionen-entwurf.md")
+    args = ap.parse_args()
+    data = Data(args.gtfs_dir, args.work_dir)
+    report(data, args.out, args.label or args.gtfs_dir)
+    print(f"{len(data.regions)} Regionen, davon {sum(1 for r in data.regions if r.get('fallback'))} "
+          f"Kreise ohne Verbund → {args.out}")
 
 
 if __name__ == "__main__":

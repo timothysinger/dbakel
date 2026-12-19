@@ -1,6 +1,6 @@
 # Regionen – Entwurf
 
-Quelle: gtfs.de (Stand 14.12.2026), Kreise über das ZHV. Linien je Region nach Verkehrsmittel; eine Linie kann in mehreren Regionen stehen. ⚠ = Kreis unsicher zugeordnet, bitte prüfen.
+Quelle: gtfs.de (14.12.2026), Kreise über das ZHV. Linien je Region nach Verkehrsmittel; eine Linie kann in mehreren Regionen stehen. ⚠ = Kreis unsicher zugeordnet, bitte prüfen.
 
 Halte mit Kreis: 245987 · Linien ohne Region: 132 · ausgelassen (Fernverkehr, Sonstiges): 425
 

@@ -5,14 +5,16 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 
 @Database(
-    entities = [FavoriteStopEntity::class, SavedSearchEntity::class, RecentSearchEntity::class, TrackedJourneyEntity::class],
-    version = 3,
+    entities = [FavoriteStopEntity::class, SavedSearchEntity::class, RecentSearchEntity::class, TrackedJourneyEntity::class, LineShapeEntity::class],
+    version = 4,
     exportSchema = true,
     autoMigrations = [
         // 1 -> 2: gespeicherte Suchen und Verlauf (nur neue Tabellen)
         AutoMigration(from = 1, to = 2),
         // 2 -> 3: „Meine Fahrten“ (nur neue Tabelle)
         AutoMigration(from = 2, to = 3),
+        // 3 -> 4: gespeicherte Streckenverläufe (nur neue Tabelle)
+        AutoMigration(from = 3, to = 4),
     ],
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -20,4 +22,5 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun savedSearchDao(): SavedSearchDao
     abstract fun recentSearchDao(): RecentSearchDao
     abstract fun trackedJourneyDao(): TrackedJourneyDao
+    abstract fun lineShapeDao(): LineShapeDao
 }

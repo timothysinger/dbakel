@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import de.cologne.navigator.core.database.AppDatabase
 import de.cologne.navigator.core.database.FavoriteStopDao
+import de.cologne.navigator.core.database.LineShapeDao
 import de.cologne.navigator.core.database.RecentSearchDao
 import de.cologne.navigator.core.database.SavedSearchDao
 import de.cologne.navigator.core.database.TrackedJourneyDao
@@ -33,4 +34,7 @@ object DatabaseModule {
 
     @Provides
     fun provideTrackedJourneyDao(db: AppDatabase): TrackedJourneyDao = db.trackedJourneyDao()
+
+    @Provides
+    fun provideLineShapeDao(db: AppDatabase): LineShapeDao = db.lineShapeDao()
 }

@@ -3,6 +3,9 @@ package de.cologne.navigator.feature.settings
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,6 +45,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Home
 import de.cologne.navigator.core.model.GeoPoint
+import de.cologne.navigator.core.model.preciseShapes
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -71,20 +75,27 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object SettingsRoute
 
-fun NavGraphBuilder.settingsScreen(onBack: () -> Unit, onEditHome: () -> Unit = {}) {
+fun NavGraphBuilder.settingsScreen(onBack: () -> Unit, onEditHome: () -> Unit = {}, onPickRegion: () -> Unit = {}) {
     composable<SettingsRoute> {
-        SettingsScreen(onBack = onBack, onEditHome = onEditHome)
+        SettingsScreen(onBack = onBack, onEditHome = onEditHome, onPickRegion = onPickRegion)
     }
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onEditHome: () -> Unit = {}, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onEditHome: () -> Unit = {},
+    onPickRegion: () -> Unit = {},
+    viewModel: SettingsViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     SettingsContent(
         state = state,
         onBack = onBack,
         actions = SettingsActions(
             setTheme = viewModel::setThemeMode,
+            pickRegion = onPickRegion,
+            setPreciseShapes = viewModel::setPreciseShapes,
             setReminderLead = viewModel::setReminderLead,
             editHome = onEditHome,
             removeHome = viewModel::removeHome,
@@ -101,6 +112,8 @@ fun SettingsScreen(onBack: () -> Unit, onEditHome: () -> Unit = {}, viewModel: S
 
 internal class SettingsActions(
     val setTheme: (ThemeMode) -> Unit = {},
+    val pickRegion: () -> Unit = {},
+    val setPreciseShapes: (Boolean) -> Unit = {},
     val setReminderLead: (Int) -> Unit = {},
     val editHome: () -> Unit = {},
     val removeHome: () -> Unit = {},
@@ -133,6 +146,7 @@ internal fun SettingsContent(state: SettingsUiState, onBack: () -> Unit, actions
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
             themeSection(state.settings.themeMode, actions.setTheme)
+            item { RegionSection(state.regionName, state.settings.preciseShapes, actions.pickRegion, actions.setPreciseShapes) }
             item { HomeSection(state.settings.home, actions.editHome, actions.removeHome) }
             item { MyTripsSection(state.settings.reminderLeadMinutes, actions.setReminderLead) }
             reorderableSection(
@@ -193,6 +207,35 @@ private val ThemeMode.label: String
         ThemeMode.LIGHT -> "Hell"
         ThemeMode.DARK -> "Dunkel"
     }
+
+// --- Region ---
+
+@Composable
+private fun RegionSection(regionName: String, precise: Boolean, onPick: () -> Unit, onPrecise: (Boolean) -> Unit) {
+    Column {
+        SectionHeader("Region der Linienübersicht")
+        ListItem(
+            modifier = Modifier.clickable(onClickLabel = "Region ändern", role = Role.Button, onClick = onPick).testTag("settingsRegion"),
+            leadingContent = { Icon(Icons.Default.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            headlineContent = { Text(regionName.ifEmpty { "…" }) },
+            supportingContent = { Text("Verbund oder Kreis · Antippen zum Ändern") },
+        )
+        ListItem(
+            modifier = Modifier
+                .toggleable(value = precise, role = Role.Switch, onValueChange = onPrecise)
+                .testTag("settingsPreciseShapes"),
+            headlineContent = { Text("Genaue Linienverläufe") },
+            supportingContent = {
+                Text(
+                    "Die Linienkarte lädt für die eingeblendeten Linien dieser Region die echten Streckenverläufe von " +
+                        "Transitous, wenn keiner gespeichert oder er älter als eine Woche ist. Aus: Linien gerade von Halt zu Halt. " +
+                        "Verläufe aus Liniendetails, Fahrtverläufen und Verbindungen werden immer gespeichert.",
+                )
+            },
+            trailingContent = { Switch(checked = precise, onCheckedChange = null) },
+        )
+    }
+}
 
 // --- Home ---
 

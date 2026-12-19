@@ -158,8 +158,10 @@ fun RouteMap(
     fitKey: Any? = null,
     /** Namen weichen Linien aus; bei sehr vielen Linien (Linienkarte) aus, sonst wird die Karte träge. */
     avoidLines: Boolean = true,
-    /** Statt auf alle Linien und Punkte nur auf diese Punkte einpassen (ein Punkt: Zoom 15, keiner: ganz Köln). */
+    /** Statt auf alle Linien und Punkte nur auf diese Punkte einpassen (ein Punkt: Zoom 15, keiner: [defaultCenter]). */
     fitPoints: List<GeoPoint>? = null,
+    /** Mitte der Karte, wenn es nichts einzupassen gibt (z. B. Mitte der gewählten Region); sonst Köln. */
+    defaultCenter: GeoPoint? = null,
     /**
      * Antippen eines Halts (Index in [markers]); der nächste Halt in Fingerbreite zählt. Ohne Halt in der Nähe
      * gilt das Tippen als [onMapClick]. `null`: Halte sind nicht antippbar.
@@ -206,7 +208,7 @@ fun RouteMap(
         if (m != null && style != null && mapView.width > 0) {
             val obscured = with(density) { (currentObscured?.invoke() ?: obscuredBottom).roundToPx() }.coerceIn(0, mapView.height / 2 + mapView.height / 4)
             val padding = labelPadding(markers.labelNames(), paddingPx, density.density * density.fontScale, mapView.width, mapView.height - obscured)
-            m.fitTo(fitPoints ?: (segments.flatMap { it.points } + markers.map { it.point }), padding, obscured, animate = true)
+            m.fitTo(fitPoints ?: (segments.flatMap { it.points } + markers.map { it.point }), padding, obscured, animate = true, fallback = defaultCenter)
         }
     }
     val currentRecenter by rememberUpdatedState(recenter)
@@ -294,7 +296,7 @@ fun RouteMap(
         fitted = true
         // Platz für die Namen am Rand lassen, damit sie beim ersten Anzeigen nicht abgeschnitten sind
         val padding = labelPadding(markers.labelNames(), paddingPx, density.density * density.fontScale, mapView.width, mapView.height - obscuredPx)
-        m.fitTo(fitPoints ?: (segments.flatMap { it.points } + markers.map { it.point }), padding, obscuredPx)
+        m.fitTo(fitPoints ?: (segments.flatMap { it.points } + markers.map { it.point }), padding, obscuredPx, fallback = defaultCenter)
     }
 }
 
@@ -745,10 +747,17 @@ internal fun List<MapMarker>.withoutDuplicateNames(): List<MapMarker> {
 
 private const val DUPLICATE_NAME_METERS = 300.0
 
-private fun MapLibreMap.fitTo(points: List<GeoPoint>, padding: Padding, obscuredBottomPx: Int, animate: Boolean = false) {
+private fun MapLibreMap.fitTo(
+    points: List<GeoPoint>,
+    padding: Padding,
+    obscuredBottomPx: Int,
+    animate: Boolean = false,
+    fallback: GeoPoint? = null,
+) {
     fun move(update: org.maplibre.android.camera.CameraUpdate) = if (animate) animateCamera(update, 400) else moveCamera(update)
+    val center = fallback ?: GeoPoint.COLOGNE_CENTER
     when {
-        points.isEmpty() -> move(CameraUpdateFactory.newLatLngZoom(LatLng(GeoPoint.COLOGNE_CENTER.lat, GeoPoint.COLOGNE_CENTER.lon), 11.0))
+        points.isEmpty() -> move(CameraUpdateFactory.newLatLngZoom(LatLng(center.lat, center.lon), 11.0))
         points.distinct().size == 1 -> {
             val cam = org.maplibre.android.camera.CameraPosition.Builder()
                 .target(LatLng(points[0].lat, points[0].lon)).zoom(15.0)

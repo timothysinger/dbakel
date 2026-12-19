@@ -14,7 +14,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object LinesRoute
 
-/** Liniendetail; [lineId] z. B. `TRAM:18`. */
+/** Liniendetail; [lineId] z. B. `TRAM:18` oder bei gleichnamigen Linien der Region `BUS:1@Essen`. */
 @Serializable
 data class LineDetailRoute(val lineId: String)
 
@@ -25,8 +25,8 @@ data class TripRoute(val tripId: String)
 internal fun SavedStateHandle.lineId(): String = checkNotNull(get<String>("lineId"))
 internal fun SavedStateHandle.tripId(): String = checkNotNull(get<String>("tripId"))
 
-fun NavGraphBuilder.linesScreen(onOpenLine: (String) -> Unit) {
-    composable<LinesRoute> { LinesScreen(onOpenLine = onOpenLine) }
+fun NavGraphBuilder.linesScreen(onOpenLine: (String) -> Unit, onPickRegion: () -> Unit = {}) {
+    composable<LinesRoute> { LinesScreen(onOpenLine = onOpenLine, onPickRegion = onPickRegion) }
 }
 
 fun NavGraphBuilder.lineDetailScreen(onBack: () -> Unit, onOpenStop: (Stop) -> Unit) {

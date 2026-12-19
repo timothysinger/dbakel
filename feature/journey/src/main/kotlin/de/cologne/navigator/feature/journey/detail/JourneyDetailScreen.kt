@@ -109,6 +109,7 @@ fun JourneyDetailScreen(
         onBack = onBack,
         onShowJourney = onShowJourney,
         trackedIds = trackedIds,
+        onShown = viewModel::onShown,
         onToggleTracked = { journey ->
             val adding = journey.id !in trackedIds
             if (adding && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -141,6 +142,8 @@ internal fun JourneyDetailContent(
     /** Verbindungen in „Meine Fahrten“. */
     trackedIds: Set<String> = emptySet(),
     onToggleTracked: (Journey) -> Unit = {},
+    /** Verbindung eingerastet (für die gespeicherten Linienverläufe). */
+    onShown: (Journey) -> Unit = {},
 ) {
     val pagerState = rememberPagerState(initialPage = initialPage) { journeys.size }
     val journey = journeys.getOrNull(pagerState.currentPage)
@@ -194,6 +197,7 @@ internal fun JourneyDetailContent(
         }
         // Karte erst nach dem Einrasten umstellen (nicht bei jedem halben Wischen neu zeichnen)
         val mapJourney = journeys[pagerState.settledPage.coerceIn(journeys.indices)]
+        LaunchedEffect(mapJourney.id) { onShown(mapJourney) }
         Column(Modifier.padding(padding).fillMaxSize()) {
             MapWithSheetLayout(
                 segments = remember(mapJourney) { mapJourney.mapSegments() },

@@ -1,0 +1,1409 @@
+{
+ "generated": "2026-12-19",
+ "regions": [
+  {
+   "id": "vbb",
+   "name": "Berlin-Brandenburg (VBB)",
+   "land": "BE",
+   "fallback": false,
+   "lines": 1151,
+   "bytes": 990692,
+   "center": [
+    52.4813,
+    13.439
+   ]
+  },
+  {
+   "id": "bodo",
+   "name": "Bodensee-Oberschwaben (bodo)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 222,
+   "bytes": 184842,
+   "center": [
+    47.7217,
+    9.6466
+   ]
+  },
+  {
+   "id": "vgc",
+   "name": "Calw (VGC)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 100,
+   "bytes": 71194,
+   "center": [
+    48.6812,
+    8.6928
+   ]
+  },
+  {
+   "id": "ding",
+   "name": "Donau-Iller (DING)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 241,
+   "bytes": 167361,
+   "center": [
+    48.2914,
+    9.9272
+   ]
+  },
+  {
+   "id": "rvf",
+   "name": "Freiburg (RVF)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 195,
+   "bytes": 128586,
+   "center": [
+    48.0026,
+    7.8493
+   ]
+  },
+  {
+   "id": "vgf",
+   "name": "Freudenstadt (VGF)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 78,
+   "bytes": 51716,
+   "center": [
+    48.461,
+    8.47
+   ]
+  },
+  {
+   "id": "vhb",
+   "name": "Hegau-Bodensee (VHB)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 86,
+   "bytes": 63766,
+   "center": [
+    47.7521,
+    8.939
+   ]
+  },
+  {
+   "id": "htv",
+   "name": "Heidenheim (htv)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 40,
+   "bytes": 33803,
+   "center": [
+    48.6716,
+    10.1647
+   ]
+  },
+  {
+   "id": "h3nv",
+   "name": "Heilbronn-Hohenlohe-Hall (H3NV)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 321,
+   "bytes": 222446,
+   "center": [
+    49.1672,
+    9.6305
+   ]
+  },
+  {
+   "id": "kvv",
+   "name": "Karlsruhe (KVV)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 266,
+   "bytes": 172880,
+   "center": [
+    48.966,
+    8.3857
+   ]
+  },
+  {
+   "id": "rvl",
+   "name": "Lörrach (RVL)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 54,
+   "bytes": 47902,
+   "center": [
+    47.6283,
+    7.6895
+   ]
+  },
+  {
+   "id": "naldo",
+   "name": "Neckar-Alb-Donau (naldo)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 313,
+   "bytes": 216398,
+   "center": [
+    48.3765,
+    9.1321
+   ]
+  },
+  {
+   "id": "tgo",
+   "name": "Ortenau (TGO)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 98,
+   "bytes": 77931,
+   "center": [
+    48.4543,
+    7.9533
+   ]
+  },
+  {
+   "id": "ostalb",
+   "name": "Ostalb (OstalbMobil)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 178,
+   "bytes": 114859,
+   "center": [
+    48.8583,
+    10.0841
+   ]
+  },
+  {
+   "id": "vpe",
+   "name": "Pforzheim-Enz (VPE)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 98,
+   "bytes": 75236,
+   "center": [
+    48.8932,
+    8.714
+   ]
+  },
+  {
+   "id": "vrn",
+   "name": "Rhein-Neckar (VRN)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 980,
+   "bytes": 705221,
+   "center": [
+    49.448,
+    8.4177
+   ]
+  },
+  {
+   "id": "vvr",
+   "name": "Rottweil (VVR)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 83,
+   "bytes": 57955,
+   "center": [
+    48.2286,
+    8.5551
+   ]
+  },
+  {
+   "id": "vsb",
+   "name": "Schwarzwald-Baar (VSB)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 87,
+   "bytes": 66929,
+   "center": [
+    48.058,
+    8.457
+   ]
+  },
+  {
+   "id": "vvs",
+   "name": "Stuttgart (VVS)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 749,
+   "bytes": 445072,
+   "center": [
+    48.7586,
+    9.2763
+   ]
+  },
+  {
+   "id": "tuticket",
+   "name": "Tuttlingen (TUTicket)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 71,
+   "bytes": 42454,
+   "center": [
+    47.9974,
+    8.7827
+   ]
+  },
+  {
+   "id": "wtv",
+   "name": "Waldshut (WTV)",
+   "land": "BW",
+   "fallback": false,
+   "lines": 44,
+   "bytes": 39599,
+   "center": [
+    47.6488,
+    8.1391
+   ]
+  },
+  {
+   "id": "mona",
+   "name": "Allgäu (mona)",
+   "land": "BY",
+   "fallback": false,
+   "lines": 86,
+   "bytes": 66478,
+   "center": [
+    47.6672,
+    10.2918
+   ]
+  },
+  {
+   "id": "avv-augsburg",
+   "name": "Augsburg (AVV)",
+   "land": "BY",
+   "fallback": false,
+   "lines": 257,
+   "bytes": 180081,
+   "center": [
+    48.44,
+    10.848
+   ]
+  },
+  {
+   "id": "vab",
+   "name": "Bayerischer Untermain (VAB)",
+   "land": "BY",
+   "fallback": false,
+   "lines": 96,
+   "bytes": 87980,
+   "center": [
+    49.9569,
+    9.1775
+   ]
+  },
+  {
+   "id": "vgn",
+   "name": "Großraum Nürnberg (VGN)",
+   "land": "BY",
+   "fallback": false,
+   "lines": 948,
+   "bytes": 697074,
+   "center": [
+    49.4656,
+    11.0777
+   ]
+  },
+  {
+   "id": "vgi",
+   "name": "Ingolstadt (VGI)",
+   "land": "BY",
+   "fallback": false,
+   "lines": 157,
+   "bytes": 122700,
+   "center": [
+    48.743,
+    11.4045
+   ]
+  },
+  {
+   "id": "vvm",
+   "name": "Mainfranken (VVM)",
+   "land": "BY",
+   "fallback": false,
+   "lines": 313,
+   "bytes": 236969,
+   "center": [
+    49.9884,
+    10.044
+   ]
+  },
+  {
+   "id": "mvv",
+   "name": "München (MVV)",
+   "land": "BY",
+   "fallback": false,
+   "lines": 663,
+   "bytes": 497875,
+   "center": [
+    48.1294,
+    11.6219
+   ]
+  },
+  {
+   "id": "rvv",
+   "name": "Regensburg (RVV)",
+   "land": "BY",
+   "fallback": false,
+   "lines": 131,
+   "bytes": 102615,
+   "center": [
+    49.0242,
+    12.1152
+   ]
+  },
+  {
+   "id": "kreis-09171",
+   "name": "Altötting",
+   "land": "BY",
+   "fallback": true,
+   "lines": 35,
+   "bytes": 36388,
+   "center": [
+    48.176,
+    12.7283
+   ]
+  },
+  {
+   "id": "kreis-09172",
+   "name": "Berchtesgadener Land",
+   "land": "BY",
+   "fallback": true,
+   "lines": 35,
+   "bytes": 32031,
+   "center": [
+    47.7237,
+    12.9369
+   ]
+  },
+  {
+   "id": "kreis-09372",
+   "name": "Cham",
+   "land": "BY",
+   "fallback": true,
+   "lines": 78,
+   "bytes": 88344,
+   "center": [
+    49.2145,
+    12.6525
+   ]
+  },
+  {
+   "id": "kreis-09473",
+   "name": "Coburg",
+   "land": "BY",
+   "fallback": true,
+   "lines": 66,
+   "bytes": 49854,
+   "center": [
+    50.265,
+    10.9714
+   ]
+  },
+  {
+   "id": "kreis-09271",
+   "name": "Deggendorf",
+   "land": "BY",
+   "fallback": true,
+   "lines": 75,
+   "bytes": 67615,
+   "center": [
+    48.7888,
+    12.9918
+   ]
+  },
+  {
+   "id": "kreis-09279",
+   "name": "Dingolfing-Landau",
+   "land": "BY",
+   "fallback": true,
+   "lines": 57,
+   "bytes": 61383,
+   "center": [
+    48.6374,
+    12.5989
+   ]
+  },
+  {
+   "id": "kreis-09272",
+   "name": "Freyung-Grafenau",
+   "land": "BY",
+   "fallback": true,
+   "lines": 60,
+   "bytes": 67161,
+   "center": [
+    48.7856,
+    13.5127
+   ]
+  },
+  {
+   "id": "kreis-09180",
+   "name": "Garmisch-Partenkirchen",
+   "land": "BY",
+   "fallback": true,
+   "lines": 32,
+   "bytes": 23105,
+   "center": [
+    47.5709,
+    11.1172
+   ]
+  },
+  {
+   "id": "kreis-09774",
+   "name": "Günzburg",
+   "land": "BY",
+   "fallback": true,
+   "lines": 47,
+   "bytes": 30967,
+   "center": [
+    48.3989,
+    10.3591
+   ]
+  },
+  {
+   "id": "kreis-09475",
+   "name": "Hof",
+   "land": "BY",
+   "fallback": true,
+   "lines": 80,
+   "bytes": 48936,
+   "center": [
+    50.3109,
+    11.8933
+   ]
+  },
+  {
+   "id": "kreis-09273",
+   "name": "Kelheim",
+   "land": "BY",
+   "fallback": true,
+   "lines": 58,
+   "bytes": 54678,
+   "center": [
+    48.8229,
+    11.8626
+   ]
+  },
+  {
+   "id": "kreis-09476",
+   "name": "Kronach",
+   "land": "BY",
+   "fallback": true,
+   "lines": 35,
+   "bytes": 29671,
+   "center": [
+    50.2602,
+    11.3361
+   ]
+  },
+  {
+   "id": "kreis-09181",
+   "name": "Landsberg am Lech",
+   "land": "BY",
+   "fallback": true,
+   "lines": 61,
+   "bytes": 39526,
+   "center": [
+    48.0498,
+    10.9227
+   ]
+  },
+  {
+   "id": "kreis-09274",
+   "name": "Landshut",
+   "land": "BY",
+   "fallback": true,
+   "lines": 166,
+   "bytes": 98113,
+   "center": [
+    48.5429,
+    12.1721
+   ]
+  },
+  {
+   "id": "kreis-09183",
+   "name": "Mühldorf a.Inn",
+   "land": "BY",
+   "fallback": true,
+   "lines": 47,
+   "bytes": 46933,
+   "center": [
+    48.2035,
+    12.3676
+   ]
+  },
+  {
+   "id": "kreis-09374",
+   "name": "Neustadt a.d.Waldnaab",
+   "land": "BY",
+   "fallback": true,
+   "lines": 58,
+   "bytes": 72857,
+   "center": [
+    49.6925,
+    12.1628
+   ]
+  },
+  {
+   "id": "kreis-09777",
+   "name": "Ostallgäu",
+   "land": "BY",
+   "fallback": true,
+   "lines": 58,
+   "bytes": 44357,
+   "center": [
+    47.8526,
+    10.6214
+   ]
+  },
+  {
+   "id": "kreis-09275",
+   "name": "Passau",
+   "land": "BY",
+   "fallback": true,
+   "lines": 156,
+   "bytes": 153964,
+   "center": [
+    48.58,
+    13.3535
+   ]
+  },
+  {
+   "id": "kreis-09276",
+   "name": "Regen",
+   "land": "BY",
+   "fallback": true,
+   "lines": 54,
+   "bytes": 57779,
+   "center": [
+    49.0323,
+    13.0808
+   ]
+  },
+  {
+   "id": "kreis-09277",
+   "name": "Rottal-Inn",
+   "land": "BY",
+   "fallback": true,
+   "lines": 67,
+   "bytes": 76269,
+   "center": [
+    48.4305,
+    12.8875
+   ]
+  },
+  {
+   "id": "kreis-09376",
+   "name": "Schwandorf",
+   "land": "BY",
+   "fallback": true,
+   "lines": 78,
+   "bytes": 84151,
+   "center": [
+    49.3522,
+    12.1823
+   ]
+  },
+  {
+   "id": "kreis-09278",
+   "name": "Straubing-Bogen",
+   "land": "BY",
+   "fallback": true,
+   "lines": 62,
+   "bytes": 63089,
+   "center": [
+    48.9106,
+    12.6329
+   ]
+  },
+  {
+   "id": "kreis-09377",
+   "name": "Tirschenreuth",
+   "land": "BY",
+   "fallback": true,
+   "lines": 67,
+   "bytes": 83706,
+   "center": [
+    49.8831,
+    12.2463
+   ]
+  },
+  {
+   "id": "kreis-09189",
+   "name": "Traunstein",
+   "land": "BY",
+   "fallback": true,
+   "lines": 51,
+   "bytes": 43932,
+   "center": [
+    47.9324,
+    12.5761
+   ]
+  },
+  {
+   "id": "kreis-09778",
+   "name": "Unterallgäu",
+   "land": "BY",
+   "fallback": true,
+   "lines": 72,
+   "bytes": 45801,
+   "center": [
+    48.0044,
+    10.3023
+   ]
+  },
+  {
+   "id": "kreis-09190",
+   "name": "Weilheim-Schongau",
+   "land": "BY",
+   "fallback": true,
+   "lines": 46,
+   "bytes": 42489,
+   "center": [
+    47.8016,
+    11.125
+   ]
+  },
+  {
+   "id": "kreis-09479",
+   "name": "Wunsiedel i.Fichtelgebirge",
+   "land": "BY",
+   "fallback": true,
+   "lines": 46,
+   "bytes": 56148,
+   "center": [
+    50.0706,
+    12.0771
+   ]
+  },
+  {
+   "id": "vbn",
+   "name": "Bremen/Niedersachsen (VBN)",
+   "land": "HB",
+   "fallback": false,
+   "lines": 850,
+   "bytes": 695393,
+   "center": [
+    53.1373,
+    8.6908
+   ]
+  },
+  {
+   "id": "nvv",
+   "name": "Nordhessen (NVV)",
+   "land": "HE",
+   "fallback": false,
+   "lines": 458,
+   "bytes": 347941,
+   "center": [
+    51.1953,
+    9.4561
+   ]
+  },
+  {
+   "id": "rmv",
+   "name": "Rhein-Main (RMV)",
+   "land": "HE",
+   "fallback": false,
+   "lines": 1340,
+   "bytes": 1040166,
+   "center": [
+    50.1826,
+    8.6775
+   ]
+  },
+  {
+   "id": "hvv",
+   "name": "Hamburg (HVV)",
+   "land": "HH",
+   "fallback": false,
+   "lines": 1286,
+   "bytes": 1012576,
+   "center": [
+    53.5696,
+    9.9785
+   ]
+  },
+  {
+   "id": "vvw",
+   "name": "Warnow (VVW)",
+   "land": "MV",
+   "fallback": false,
+   "lines": 140,
+   "bytes": 112397,
+   "center": [
+    54.0008,
+    12.153
+   ]
+  },
+  {
+   "id": "kreis-13076",
+   "name": "Ludwigslust-Parchim",
+   "land": "MV",
+   "fallback": true,
+   "lines": 183,
+   "bytes": 123352,
+   "center": [
+    53.4602,
+    11.5082
+   ]
+  },
+  {
+   "id": "kreis-13071",
+   "name": "Mecklenburgische Seenplatte",
+   "land": "MV",
+   "fallback": true,
+   "lines": 144,
+   "bytes": 115064,
+   "center": [
+    53.5513,
+    13.0565
+   ]
+  },
+  {
+   "id": "kreis-13074",
+   "name": "Nordwestmecklenburg",
+   "land": "MV",
+   "fallback": true,
+   "lines": 127,
+   "bytes": 89196,
+   "center": [
+    53.8535,
+    11.2497
+   ]
+  },
+  {
+   "id": "kreis-13004",
+   "name": "Schwerin",
+   "land": "MV",
+   "fallback": true,
+   "lines": 57,
+   "bytes": 48507,
+   "center": [
+    53.625,
+    11.4054
+   ]
+  },
+  {
+   "id": "kreis-13075",
+   "name": "Vorpommern-Greifswald",
+   "land": "MV",
+   "fallback": true,
+   "lines": 122,
+   "bytes": 94637,
+   "center": [
+    53.8956,
+    13.7345
+   ]
+  },
+  {
+   "id": "kreis-13073",
+   "name": "Vorpommern-Rügen",
+   "land": "MV",
+   "fallback": true,
+   "lines": 100,
+   "bytes": 93813,
+   "center": [
+    54.3047,
+    13.0677
+   ]
+  },
+  {
+   "id": "vej",
+   "name": "Ems-Jade (VEJ)",
+   "land": "NI",
+   "fallback": false,
+   "lines": 230,
+   "bytes": 200826,
+   "center": [
+    53.4569,
+    7.5401
+   ]
+  },
+  {
+   "id": "gvh",
+   "name": "Hannover (GVH)",
+   "land": "NI",
+   "fallback": false,
+   "lines": 207,
+   "bytes": 157821,
+   "center": [
+    52.404,
+    9.7187
+   ]
+  },
+  {
+   "id": "vos",
+   "name": "Osnabrück (VOS)",
+   "land": "NI",
+   "fallback": false,
+   "lines": 200,
+   "bytes": 186228,
+   "center": [
+    52.2771,
+    8.0627
+   ]
+  },
+  {
+   "id": "vrb",
+   "name": "Region Braunschweig (VRB)",
+   "land": "NI",
+   "fallback": false,
+   "lines": 350,
+   "bytes": 287344,
+   "center": [
+    52.2642,
+    10.5267
+   ]
+  },
+  {
+   "id": "vsn",
+   "name": "Südniedersachsen (VSN)",
+   "land": "NI",
+   "fallback": false,
+   "lines": 166,
+   "bytes": 128720,
+   "center": [
+    51.5822,
+    9.9339
+   ]
+  },
+  {
+   "id": "kreis-03351",
+   "name": "Celle",
+   "land": "NI",
+   "fallback": true,
+   "lines": 46,
+   "bytes": 41643,
+   "center": [
+    52.6376,
+    10.0806
+   ]
+  },
+  {
+   "id": "kreis-03453",
+   "name": "Cloppenburg",
+   "land": "NI",
+   "fallback": true,
+   "lines": 65,
+   "bytes": 64745,
+   "center": [
+    52.8476,
+    7.9188
+   ]
+  },
+  {
+   "id": "kreis-03454",
+   "name": "Emsland",
+   "land": "NI",
+   "fallback": true,
+   "lines": 53,
+   "bytes": 54760,
+   "center": [
+    52.5337,
+    7.3844
+   ]
+  },
+  {
+   "id": "kreis-03456",
+   "name": "Grafschaft Bentheim",
+   "land": "NI",
+   "fallback": true,
+   "lines": 57,
+   "bytes": 48698,
+   "center": [
+    52.481,
+    7.0612
+   ]
+  },
+  {
+   "id": "kreis-03252",
+   "name": "Hameln-Pyrmont",
+   "land": "NI",
+   "fallback": true,
+   "lines": 75,
+   "bytes": 64327,
+   "center": [
+    52.0981,
+    9.3497
+   ]
+  },
+  {
+   "id": "kreis-03254",
+   "name": "Hildesheim",
+   "land": "NI",
+   "fallback": true,
+   "lines": 96,
+   "bytes": 59350,
+   "center": [
+    52.1236,
+    9.9442
+   ]
+  },
+  {
+   "id": "kreis-03255",
+   "name": "Holzminden",
+   "land": "NI",
+   "fallback": true,
+   "lines": 35,
+   "bytes": 34698,
+   "center": [
+    51.8987,
+    9.5142
+   ]
+  },
+  {
+   "id": "kreis-03354",
+   "name": "Lüchow-Dannenberg",
+   "land": "NI",
+   "fallback": true,
+   "lines": 59,
+   "bytes": 43565,
+   "center": [
+    53.0074,
+    11.0494
+   ]
+  },
+  {
+   "id": "kreis-03256",
+   "name": "Nienburg (Weser)",
+   "land": "NI",
+   "fallback": true,
+   "lines": 38,
+   "bytes": 35976,
+   "center": [
+    52.7013,
+    9.1464
+   ]
+  },
+  {
+   "id": "kreis-03257",
+   "name": "Schaumburg",
+   "land": "NI",
+   "fallback": true,
+   "lines": 46,
+   "bytes": 52559,
+   "center": [
+    52.2749,
+    9.1496
+   ]
+  },
+  {
+   "id": "avv-aachen",
+   "name": "Aachen (AVV)",
+   "land": "NW",
+   "fallback": false,
+   "lines": 343,
+   "bytes": 269638,
+   "center": [
+    50.8238,
+    6.2147
+   ]
+  },
+  {
+   "id": "wt-muensterland",
+   "name": "Münsterland (WestfalenTarif)",
+   "land": "NW",
+   "fallback": false,
+   "lines": 683,
+   "bytes": 559363,
+   "center": [
+    51.9684,
+    7.5166
+   ]
+  },
+  {
+   "id": "wt-owl",
+   "name": "Ostwestfalen-Lippe (WestfalenTarif)",
+   "land": "NW",
+   "fallback": false,
+   "lines": 644,
+   "bytes": 520648,
+   "center": [
+    52.0666,
+    8.6578
+   ]
+  },
+  {
+   "id": "wt-hochstift",
+   "name": "Paderborn/Höxter (WestfalenTarif)",
+   "land": "NW",
+   "fallback": false,
+   "lines": 247,
+   "bytes": 176646,
+   "center": [
+    51.7196,
+    8.7904
+   ]
+  },
+  {
+   "id": "vrr",
+   "name": "Rhein-Ruhr (VRR)",
+   "land": "NW",
+   "fallback": false,
+   "lines": 1982,
+   "bytes": 1391334,
+   "center": [
+    51.4169,
+    6.9673
+   ]
+  },
+  {
+   "id": "vrs",
+   "name": "Rhein-Sieg (VRS)",
+   "land": "NW",
+   "fallback": false,
+   "lines": 645,
+   "bytes": 657601,
+   "center": [
+    50.8755,
+    7.064
+   ]
+  },
+  {
+   "id": "wt-ruhr-lippe",
+   "name": "Ruhr-Lippe (WestfalenTarif)",
+   "land": "NW",
+   "fallback": false,
+   "lines": 748,
+   "bytes": 576393,
+   "center": [
+    51.4475,
+    7.8229
+   ]
+  },
+  {
+   "id": "wt-sauerland",
+   "name": "Westfalen-Süd (WestfalenTarif)",
+   "land": "NW",
+   "fallback": false,
+   "lines": 173,
+   "bytes": 130875,
+   "center": [
+    50.9468,
+    8.023
+   ]
+  },
+  {
+   "id": "vrt",
+   "name": "Region Trier (VRT)",
+   "land": "RP",
+   "fallback": false,
+   "lines": 412,
+   "bytes": 239924,
+   "center": [
+    49.9252,
+    6.6492
+   ]
+  },
+  {
+   "id": "vrm",
+   "name": "Rhein-Mosel (VRM)",
+   "land": "RP",
+   "fallback": false,
+   "lines": 651,
+   "bytes": 457802,
+   "center": [
+    50.3784,
+    7.5353
+   ]
+  },
+  {
+   "id": "rnn",
+   "name": "Rhein-Nahe (RNN)",
+   "land": "RP",
+   "fallback": false,
+   "lines": 266,
+   "bytes": 220095,
+   "center": [
+    49.8402,
+    7.8969
+   ]
+  },
+  {
+   "id": "nahsh",
+   "name": "Schleswig-Holstein (NAH.SH)",
+   "land": "SH",
+   "fallback": false,
+   "lines": 741,
+   "bytes": 593379,
+   "center": [
+    54.3231,
+    9.7266
+   ]
+  },
+  {
+   "id": "saarvv",
+   "name": "Saarland (saarVV)",
+   "land": "SL",
+   "fallback": false,
+   "lines": 426,
+   "bytes": 341850,
+   "center": [
+    49.3348,
+    7.008
+   ]
+  },
+  {
+   "id": "mdv",
+   "name": "Mitteldeutschland (MDV)",
+   "land": "SN",
+   "fallback": false,
+   "lines": 538,
+   "bytes": 421106,
+   "center": [
+    51.3232,
+    12.3254
+   ]
+  },
+  {
+   "id": "vms",
+   "name": "Mittelsachsen (VMS)",
+   "land": "SN",
+   "fallback": false,
+   "lines": 422,
+   "bytes": 370938,
+   "center": [
+    50.7919,
+    12.9096
+   ]
+  },
+  {
+   "id": "vvo",
+   "name": "Oberelbe (VVO)",
+   "land": "SN",
+   "fallback": false,
+   "lines": 306,
+   "bytes": 261765,
+   "center": [
+    51.051,
+    13.6897
+   ]
+  },
+  {
+   "id": "zvon",
+   "name": "Oberlausitz-Niederschlesien (ZVON)",
+   "land": "SN",
+   "fallback": false,
+   "lines": 238,
+   "bytes": 196286,
+   "center": [
+    51.1705,
+    14.498
+   ]
+  },
+  {
+   "id": "vvv",
+   "name": "Vogtland (VVV)",
+   "land": "SN",
+   "fallback": false,
+   "lines": 127,
+   "bytes": 96702,
+   "center": [
+    50.4891,
+    12.269
+   ]
+  },
+  {
+   "id": "marego",
+   "name": "Magdeburg (marego)",
+   "land": "ST",
+   "fallback": false,
+   "lines": 194,
+   "bytes": 171001,
+   "center": [
+    52.0946,
+    11.6386
+   ]
+  },
+  {
+   "id": "kreis-15081",
+   "name": "Altmarkkreis Salzwedel",
+   "land": "ST",
+   "fallback": true,
+   "lines": 89,
+   "bytes": 54809,
+   "center": [
+    52.7501,
+    11.176
+   ]
+  },
+  {
+   "id": "kreis-15082",
+   "name": "Anhalt-Bitterfeld",
+   "land": "ST",
+   "fallback": true,
+   "lines": 78,
+   "bytes": 58939,
+   "center": [
+    51.6969,
+    12.1249
+   ]
+  },
+  {
+   "id": "kreis-15085",
+   "name": "Harz",
+   "land": "ST",
+   "fallback": true,
+   "lines": 81,
+   "bytes": 81032,
+   "center": [
+    51.8167,
+    10.9533
+   ]
+  },
+  {
+   "id": "kreis-15087",
+   "name": "Mansfeld-Südharz",
+   "land": "ST",
+   "fallback": true,
+   "lines": 67,
+   "bytes": 52843,
+   "center": [
+    51.5282,
+    11.462
+   ]
+  },
+  {
+   "id": "kreis-15090",
+   "name": "Stendal",
+   "land": "ST",
+   "fallback": true,
+   "lines": 58,
+   "bytes": 46710,
+   "center": [
+    52.6966,
+    11.8415
+   ]
+  },
+  {
+   "id": "kreis-15091",
+   "name": "Wittenberg",
+   "land": "ST",
+   "fallback": true,
+   "lines": 96,
+   "bytes": 76864,
+   "center": [
+    51.8398,
+    12.5943
+   ]
+  },
+  {
+   "id": "vmt",
+   "name": "Mittelthüringen (VMT)",
+   "land": "TH",
+   "fallback": false,
+   "lines": 512,
+   "bytes": 375748,
+   "center": [
+    50.888,
+    11.3474
+   ]
+  },
+  {
+   "id": "kreis-16061",
+   "name": "Eichsfeld",
+   "land": "TH",
+   "fallback": true,
+   "lines": 41,
+   "bytes": 31138,
+   "center": [
+    51.3784,
+    10.2411
+   ]
+  },
+  {
+   "id": "kreis-16069",
+   "name": "Hildburghausen",
+   "land": "TH",
+   "fallback": true,
+   "lines": 37,
+   "bytes": 29744,
+   "center": [
+    50.4426,
+    10.7376
+   ]
+  },
+  {
+   "id": "kreis-16065",
+   "name": "Kyffhäuserkreis",
+   "land": "TH",
+   "fallback": true,
+   "lines": 40,
+   "bytes": 25080,
+   "center": [
+    51.3407,
+    10.943
+   ]
+  },
+  {
+   "id": "kreis-16062",
+   "name": "Nordhausen",
+   "land": "TH",
+   "fallback": true,
+   "lines": 15,
+   "bytes": 21943,
+   "center": [
+    51.5388,
+    10.7855
+   ]
+  },
+  {
+   "id": "kreis-16075",
+   "name": "Saale-Orla-Kreis",
+   "land": "TH",
+   "fallback": true,
+   "lines": 45,
+   "bytes": 39612,
+   "center": [
+    50.638,
+    11.6938
+   ]
+  },
+  {
+   "id": "kreis-16066",
+   "name": "Schmalkalden-Meiningen",
+   "land": "TH",
+   "fallback": true,
+   "lines": 91,
+   "bytes": 63860,
+   "center": [
+    50.6328,
+    10.4667
+   ]
+  },
+  {
+   "id": "kreis-16072",
+   "name": "Sonneberg",
+   "land": "TH",
+   "fallback": true,
+   "lines": 37,
+   "bytes": 36324,
+   "center": [
+    50.3973,
+    11.1663
+   ]
+  },
+  {
+   "id": "kreis-16068",
+   "name": "Sömmerda",
+   "land": "TH",
+   "fallback": true,
+   "lines": 19,
+   "bytes": 14555,
+   "center": [
+    51.1139,
+    11.058
+   ]
+  },
+  {
+   "id": "kreis-16064",
+   "name": "Unstrut-Hainich-Kreis",
+   "land": "TH",
+   "fallback": true,
+   "lines": 46,
+   "bytes": 30725,
+   "center": [
+    51.2041,
+    10.4692
+   ]
+  }
+ ]
+}

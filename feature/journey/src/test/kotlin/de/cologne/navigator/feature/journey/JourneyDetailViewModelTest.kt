@@ -25,6 +25,7 @@ class JourneyDetailViewModelTest {
             SavedStateHandle(mapOf("journeyIdsJson" to route.journeyIdsJson, "index" to route.index)),
             journeys,
             tracked,
+            FakeLineRepository(),
         )
     }
 

@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.viewModelScope
 import de.cologne.navigator.core.data.JourneyRepository
+import de.cologne.navigator.core.data.LineRepository
 import de.cologne.navigator.core.data.tracking.TrackedJourneyRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +30,7 @@ class JourneyDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     journeys: JourneyRepository,
     private val tracked: TrackedJourneyRepository,
+    private val lines: LineRepository,
 ) : ViewModel() {
     private val ids = savedStateHandle.journeyIds()
     private val startIndex = savedStateHandle.journeyIndex()
@@ -63,6 +65,17 @@ class JourneyDetailViewModel @Inject constructor(
     fun initialPage(list: List<Journey>): Int = ids.getOrNull(startIndex)
         ?.let { id -> list.indexOfFirst { it.id == id } }
         ?.takeIf { it >= 0 } ?: 0
+
+    private val remembered = mutableSetOf<String>()
+
+    /**
+     * Verbindung wird gezeigt: Verläufe ihrer Linien für die Linienkarte speichern (nur Linien der gewählten Region,
+     * deren Verlauf fehlt oder alt ist; das Repository entscheidet, ob dafür Anfragen nötig sind).
+     */
+    fun onShown(journey: Journey) {
+        if (!remembered.add(journey.id)) return
+        viewModelScope.launch { runCatching { lines.rememberLegs(journey.legs.filterIsInstance<Leg.Transit>()) } }
+    }
 
     /** Verbindung zu „Meine Fahrten“ hinzufügen bzw. dort entfernen. */
     fun toggleTracked(journey: Journey) = viewModelScope.launch {

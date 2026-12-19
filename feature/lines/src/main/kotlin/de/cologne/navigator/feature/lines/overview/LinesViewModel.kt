@@ -1,6 +1,8 @@
 package de.cologne.navigator.feature.lines.overview
 
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import de.cologne.navigator.core.data.SettingsRepository
 import androidx.lifecycle.ViewModel
@@ -9,6 +11,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.cologne.navigator.core.data.AlertRepository
 import de.cologne.navigator.core.data.LineRepository
 import de.cologne.navigator.core.model.TransitLine
+import de.cologne.navigator.core.model.preciseShapes
 import de.cologne.navigator.core.model.TransportMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,6 +36,12 @@ data class LinesUiState(
     val allGroups: List<LineGroup> = emptyList(),
     /** Auf der Karte eingeblendete Linien. */
     val visibleOnMap: Set<String> = emptySet(),
+    /** Gewählte Region (Name), oben in der Übersicht. */
+    val regionName: String = "",
+    /** „Genaue Verläufe“ in dieser Region eingeschaltet. */
+    val preciseShapes: Boolean = false,
+    /** Nachladen genauer Verläufe läuft: erledigt / insgesamt; `null` = gerade nicht. */
+    val shapeProgress: Pair<Int, Int>? = null,
 ) {
     fun allVisible(mode: TransportMode): Boolean {
         val ids = allGroups.firstOrNull { it.mode == mode }?.lines?.map { it.id } ?: return false
@@ -51,9 +60,10 @@ class LinesViewModel @Inject constructor(
     private val query = MutableStateFlow("")
     private val alertIds = MutableStateFlow<Set<String>>(emptySet())
     private val showMap = MutableStateFlow(false)
-    private val mapLines = settings.settings.map { it.mapLines }
+    private val shapeProgress = MutableStateFlow<Pair<Int, Int>?>(null)
+    private val regionName = MutableStateFlow("")
 
-    val state: StateFlow<LinesUiState> = combine(all, query, alertIds, showMap, mapLines) { lines, q, withAlerts, map, chosen ->
+    private val base = combine(all, query, alertIds, showMap, settings.settings) { lines, q, withAlerts, map, s ->
         if (lines == null) return@combine LinesUiState(query = q, isLoading = true, showMap = map)
         val filtered = lines.filter { it.matches(q) }
         LinesUiState(
@@ -63,8 +73,13 @@ class LinesViewModel @Inject constructor(
             groups = lines.grouped(filtered),
             showMap = map,
             allGroups = lines.grouped(lines),
-            visibleOnMap = chosen ?: defaultMapLines(lines),
+            visibleOnMap = s.mapLines ?: defaultMapLines(lines),
+            preciseShapes = s.preciseShapes,
         )
+    }
+
+    val state: StateFlow<LinesUiState> = combine(base, regionName, shapeProgress) { s, name, progress ->
+        s.copy(regionName = name, shapeProgress = progress)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LinesUiState())
 
     private fun List<TransitLine>.grouped(subset: List<TransitLine>) = MODE_ORDER.mapNotNull { mode ->
@@ -72,7 +87,31 @@ class LinesViewModel @Inject constructor(
     }
 
     init {
-        viewModelScope.launch { all.value = runCatching { repository.lines() }.getOrDefault(emptyList()) }
+        viewModelScope.launch {
+            runCatching { repository.currentLines.collect { all.value = it } }.onFailure { all.value = emptyList() }
+        }
+        viewModelScope.launch {
+            settings.settings.map { it.region }.distinctUntilChanged().collect { id ->
+                regionName.value = runCatching { repository.regions() }.getOrDefault(emptyList()).firstOrNull { it.id == id }?.name.orEmpty()
+            }
+        }
+        // „Genaue Verläufe“: solange die Karte offen ist, fehlende oder alte Verläufe der eingeblendeten Linien holen
+        viewModelScope.launch {
+            combine(showMap, settings.settings, all) { map, s, lines -> Triple(map && s.preciseShapes, s.mapLines, lines) }
+                .map { (active, chosen, lines) ->
+                    if (!active || lines == null) emptyList() else (chosen ?: defaultMapLines(lines)).let { ids -> lines.filter { it.id in ids } }
+                }
+                .map { lines -> lines.map { it.id }.toSet() to lines }
+                .distinctUntilChanged { a, b -> a.first == b.first }
+                .collectLatest { (_, lines) ->
+                    if (lines.isEmpty()) return@collectLatest
+                    try {
+                        runCatching { repository.refreshShapes(lines) { done, total -> shapeProgress.value = (done to total).takeIf { total > 0 } } }
+                    } finally {
+                        shapeProgress.value = null
+                    }
+                }
+        }
         viewModelScope.launch {
             alertIds.value = runCatching { alerts.alerts().alerts }.getOrDefault(emptyList())
                 .flatMap { a -> a.lines.map { "${it.mode}:${it.name}" } }
@@ -111,11 +150,20 @@ class LinesViewModel @Inject constructor(
         settings.setMapLines(change(current))
     }
 
-    private companion object {
-        val MODE_ORDER = listOf(TransportMode.TRAM, TransportMode.SUBURBAN, TransportMode.BUS)
+    /** „Genaue Verläufe“ für die gewählte Region ein- oder ausschalten. */
+    fun setPreciseShapes(enabled: Boolean) = viewModelScope.launch {
+        settings.setPreciseShapes(settings.settings.first().region, enabled)
+    }
 
-        /** Ohne eigene Auswahl: alle Stadtbahnen. */
-        fun defaultMapLines(lines: List<TransitLine>) = lines.filter { it.line.mode == TransportMode.TRAM }.map { it.id }.toSet()
+    internal companion object {
+        val MODE_ORDER = listOf(TransportMode.TRAM, TransportMode.SUBURBAN, TransportMode.REGIONAL, TransportMode.BUS)
+
+        /** Ohne eigene Auswahl: alle Stadt-/U-Bahnen; gibt es keine, die S-Bahnen, sonst die Regionalzüge. */
+        fun defaultMapLines(lines: List<TransitLine>): Set<String> {
+            val mode = listOf(TransportMode.TRAM, TransportMode.SUBURBAN, TransportMode.REGIONAL)
+                .firstOrNull { m -> lines.any { it.line.mode == m } } ?: return emptySet()
+            return lines.filter { it.line.mode == mode }.map { it.id }.toSet()
+        }
     }
 }
 

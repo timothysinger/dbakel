@@ -2,6 +2,8 @@ package de.cologne.navigator.feature.lines.overview
 
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +51,7 @@ import de.cologne.navigator.core.ui.theme.DelayColors
 @Composable
 fun LinesScreen(
     onOpenLine: (String) -> Unit,
+    onPickRegion: () -> Unit = {},
     viewModel: LinesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -62,7 +65,9 @@ fun LinesScreen(
             toggleMode = viewModel::toggleMode,
             showAll = viewModel::showAllLines,
             hideAll = viewModel::hideAllLines,
+            setPreciseShapes = viewModel::setPreciseShapes,
         ),
+        onPickRegion = onPickRegion,
     )
 }
 
@@ -72,6 +77,7 @@ internal class LinesMapActions(
     val toggleMode: (TransportMode) -> Unit = {},
     val showAll: () -> Unit = {},
     val hideAll: () -> Unit = {},
+    val setPreciseShapes: (Boolean) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,8 +87,24 @@ internal fun LinesContent(
     onQueryChange: (String) -> Unit,
     onOpenLine: (String) -> Unit,
     mapActions: LinesMapActions = LinesMapActions(),
+    onPickRegion: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize()) {
+        // Gewählte Region; Antippen öffnet die Auswahl
+        if (state.regionName.isNotEmpty()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onPickRegion)
+                    .padding(start = 16.dp, end = 8.dp, top = 8.dp)
+                    .testTag("linesRegion"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(state.regionName, Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.titleSmall)
+                Text("Ändern", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp))
+            }
+        }
         // Liste oder Karte
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
             SegmentedButton(
@@ -160,6 +182,8 @@ private fun LineRow(line: TransitLine, hasAlert: Boolean, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         },
+        // Gleichnamige Linien der Region: Ort dazu
+        supportingContent = line.place?.let { place -> { Text(place) } },
         trailingContent = if (hasAlert) {
             { Icon(Icons.Default.Warning, contentDescription = "Aktuelle Meldung", tint = DelayColors.Minor) }
         } else {

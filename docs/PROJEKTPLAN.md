@@ -173,7 +173,8 @@ Abweichungen vom ursprünglichen Plan, die schon umgesetzt sind:
 - Karten mit hochziehbarer Liste (drei Stellungen), Stationsnamen beim Antippen.
 - Linienboxen öffnen überall die Linie.
 - DB-Meldungen nur als Link auf zuginfo.nrw; KVB-Meldungen in der App.
-- Linienverläufe kommen live aus einer aktuellen Fahrt (Transitous), Liniendaten fest in der App (`lines.json`).
+- Linienverläufe kommen live aus einer aktuellen Fahrt (Transitous) und werden gespeichert; Liniendaten fest in der App
+  (`regions/<id>.json`, je Verkehrsverbund bzw. Kreis ohne Verbund, deutschlandweit).
 - Startscreen: Meldungshinweis nur für Linien der nächsten Verbindung einer gespeicherten Suche (es gibt keine
   „Favoriten-Linien“); an Favoriten und „In der Nähe“ markiert ein Warnsymbol Abfahrten mit Meldung.
 - Startscreen „Wohin?“: Schnellsuche nur fürs Ziel direkt auf dem Startscreen; „Verbindung suchen“ zeigt ab
@@ -249,5 +250,8 @@ Abweichungen vom ursprünglichen Plan, die schon umgesetzt sind:
 - ~~Kachelquelle für die Karte festlegen~~ → OpenFreeMap (Positron)
 - ~~Liefert Transitous Störungsmeldungen?~~ → derzeit nicht
 - ~~Aufbau der KVB-Störungsseite untersuchen~~ → umgesetzt
-- ~~KVB-Linienfarben~~ → von Transitous, beim Import in `lines.json` gespeichert
+- ~~KVB-Linienfarben~~ → von Transitous, beim Import gespeichert (Köln); andere Regionen bekommen Farben mit den gespeicherten Verläufen
 - App-Name und Icon
+- Deutschlandweit, noch offen: Suche und Karten am Standort statt am Kölner Dom gewichten; U-Bahn als eigenes
+  Verkehrsmittel (U-Symbol nur dort, Straßenbahnen ohne); Meldungen von Transitous an Verbindungen/Abfahrten;
+  Linienboxen außerhalb der gewählten Region öffnen nicht die gleichnamige Linie der Region (Abgleich über Halte)

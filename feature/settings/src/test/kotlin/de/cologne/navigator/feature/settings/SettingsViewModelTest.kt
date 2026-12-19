@@ -68,7 +68,17 @@ class SettingsViewModelTest {
     private val a = Place("A", 50.0, 6.0, stopId = "a")
     private val b = Place("B", 50.1, 6.1, stopId = "b")
 
-    private fun viewModel() = SettingsViewModel(settings, savedRepo, favoritesRepo)
+    private val linesRepo = object : de.cologne.navigator.core.data.LineRepository {
+        override suspend fun lines() = emptyList<de.cologne.navigator.core.model.TransitLine>()
+        override suspend fun regions() = listOf(de.cologne.navigator.core.model.Region("vrs", "Rhein-Sieg (VRS)", "NW"))
+        override suspend fun line(id: String) = null
+        override suspend fun linesAt(stopName: String) = emptyList<de.cologne.navigator.core.model.TransitLine>()
+        override suspend fun liveTrip(line: de.cologne.navigator.core.model.TransitLine, direction: de.cologne.navigator.core.model.LineDirection) = null
+        override suspend fun resolveStop(stop: de.cologne.navigator.core.model.LineStop) = null
+        override suspend fun trip(tripId: String) = null
+    }
+
+    private fun viewModel() = SettingsViewModel(settings, savedRepo, favoritesRepo, linesRepo)
 
     /** `stateIn(WhileSubscribed)` braucht einen Abonnenten. */
     private fun kotlinx.coroutines.test.TestScope.subscribe(vm: SettingsViewModel) =

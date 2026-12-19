@@ -110,9 +110,10 @@ internal fun StopPickerContent(
                 segments = segments,
                 markers = markers,
                 modifier = Modifier.fillMaxSize(),
-                // Einmal einpassen, sobald Halte und Standort da sind: um den Standort, sonst ganz Köln
+                // Einmal einpassen, sobald Halte und Standort da sind: um den Standort, sonst Mitte der Region
                 fitKey = !state.isLoading && state.locationKnown,
                 fitPoints = listOfNotNull(state.here),
+                defaultCenter = state.regionCenter,
                 avoidLines = false,
                 onMapClick = { onSelect(null) },
                 onMarkerClick = { index -> state.stops.getOrNull(index)?.let(onSelect) },
