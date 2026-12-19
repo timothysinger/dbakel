@@ -14,7 +14,7 @@ import kotlinx.serialization.json.Json
 const val TRANSITOUS_BASE_URL = "https://api.transitous.org/"
 
 /** Kontakt für Betreiber der genutzten Dienste (Nutzungsbedingungen von Transitous). */
-const val CONTACT = "https://github.com/timothysinger/cologne-navigator; timsinger@gmx.net"
+const val CONTACT = "https://github.com/timothysinger/dbakel; timsinger@gmx.net"
 
 /** Kennung, mit der sich die App bei Diensten meldet: Name, Version und Kontakt. */
 val USER_AGENT = "CologneNavigator/${BuildConfig.APP_VERSION} (Android; +$CONTACT)"

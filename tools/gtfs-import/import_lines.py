@@ -25,7 +25,7 @@ import duckdb
 
 GTFS_URL = "https://download.gtfs.de/germany/free/latest.zip"
 TRANSITOUS = "https://api.transitous.org"
-USER_AGENT = "CologneNavigator/0.1.0 (line import; +https://github.com/timothysinger/cologne-navigator; timsinger@gmx.net)"
+USER_AGENT = "CologneNavigator/0.1.0 (line import; +https://github.com/timothysinger/dbakel; timsinger@gmx.net)"
 
 # Haltestellen, an denen fast alle Linien vorbeikommen: dort werden die Farben eingesammelt
 COLOR_STOPS = [
