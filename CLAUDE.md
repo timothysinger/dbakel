@@ -1,6 +1,7 @@
 # Cologne Navigator – Hinweise für die Arbeit am Projekt
 
-App-Name „KVBesser“ (Projekt, Paket und User-Agent heißen weiter „Cologne Navigator“).
+App-Name „DBakel“ (Wortspiel, früher „KVBesser“; Projekt, Paket und User-Agent heißen weiter „Cologne Navigator“).
+Keine Bahn-Optik (kein Rot, kein „DB“-Kasten), damit es klar ein Wortspiel bleibt.
 Persönliche Android-App (Kotlin, Jetpack Compose) für den ÖPNV in Köln. Nur für den Eigengebrauch.
 Plan und Stand: `docs/PROJEKTPLAN.md`. Aufbau, Bauen, Datenquellen: `README.md`.
 Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
@@ -117,8 +118,9 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   fertig gezeichnetes Bild je Linie per `badgeBitmap` – keine per `iconTextFit` gedehnte SDF-Box, die wurde riesig;
   Ebene `cn-line-badges` unter den Hindernis-Ebenen der Halte, damit sie nie auf einem Halt oder Namen liegen).
   Auf der Linienkarte sind die Linien gedämpft (`MapSegment.muted`: schmaler, leicht transparent).
-- App-Icon: vom Nutzer geliefertes Bild (Flamme + Schriftzug „KVBesser“), Quellen in `docs/icon/`, als
-  adaptives Icon in `mipmap-*/ic_launcher_foreground.png` (Hintergrund #C8010F).
+- App-Icon: Schnecke auf dem Gleis (Gleis von der Seite, Schiene auf Schwellen), Haus gelb mit Spirale, Hintergrund
+  Violett #5B3FA8. Vektor in `drawable/ic_launcher_foreground.xml` (adaptives Icon). Das frühere KI-Icon lehnte sich an
+  eine fremde App an und wurde samt Historie entfernt – nicht wieder einchecken.
 - Linienboxen mit U-Symbol (Stadtbahn) bzw. S-Symbol (S-Bahn, ohne doppeltes „S“) in der Box.
 - Hinweis ohne Echtzeit: gelb, Text „Keine Live-Daten“.
 - Startscreen und Einstellungen beginnen auf derselben Höhe wie die anderen Seiten (`consumeWindowInsets` am `NavHost`).

@@ -1,4 +1,4 @@
-# KVBesser (Projekt „Cologne Navigator“)
+# DBakel (Projekt „Cologne Navigator“)
 
 Persönliche Android-App für den ÖPNV in Köln: Verbindungen mit KVB, S-Bahn und Fußwegen,
 Live-Abfahrten, Linieninfo, Meldungen und gespeicherte Suchen.
@@ -7,12 +7,13 @@ Der Plan steht in [`docs/PROJEKTPLAN.md`](docs/PROJEKTPLAN.md).
 
 ## Nur für den Eigengebrauch
 
-KVBesser ist ein privates Hobbyprojekt. Die App wird nicht im Play Store oder anderswo angeboten,
+DBakel ist ein privates Hobbyprojekt. Die App wird nicht im Play Store oder anderswo angeboten,
 hat keine Nutzerbasis und wird nicht kommerziell genutzt. Der Quellcode ist offen, damit er
 nachvollziehbar ist und die Bedingungen der genutzten Dienste erfüllt sind – nicht als Produkt.
 
 - Keine Gewähr für Fahrplan- und Echtzeitdaten. Verbindlich sind die Angaben von KVB, VRS und DB.
-- Kein offizielles Angebot der KVB, des VRS oder der Deutschen Bahn und mit ihnen nicht verbunden.
+- Kein offizielles Angebot der KVB, des VRS oder der Deutschen Bahn AG und mit ihnen nicht verbunden.
+  Der Name „DBakel“ ist ein Wortspiel (Debakel) über das tägliche Chaos im Nahverkehr, keine Marke der Bahn.
 - Wer den Code für eine eigene App nutzt, muss sich selbst um die Bedingungen der Datenquellen kümmern
   (siehe unten), insbesondere um die von Transitous.
 
@@ -107,7 +108,7 @@ Die Quellen stehen auch in der App unter Einstellungen → „Datenquellen und L
 ### Nutzung von Transitous
 
 Transitous ist ein freiwillig betriebener Dienst für freie, nicht-kommerzielle Software
-([Nutzungsbedingungen](https://transitous.org/api/)). KVBesser hält sich daran:
+([Nutzungsbedingungen](https://transitous.org/api/)). DBakel hält sich daran:
 
 - Quellcode offen (GPL-3.0), keine kommerzielle Nutzung.
 - Wenig Last: ein Nutzer, Anfragen nur auf Knopfdruck bzw. für eigene gemerkte Fahrten.

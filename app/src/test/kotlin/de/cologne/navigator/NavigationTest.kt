@@ -102,7 +102,7 @@ class NavigationTest {
     @Test
     fun `alle fuenf Bereiche sind ueber die untere Leiste erreichbar`() {
         setContent()
-        composeRule.onNodeWithText("KVBesser").assertIsDisplayed()
+        composeRule.onNodeWithText("DBakel").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("screenshots/01_start.png")
 
         openTab(TopLevelDestination.JOURNEY)
@@ -391,7 +391,7 @@ class NavigationTest {
         composeRule.onRoot().captureRoboImage("screenshots/19_einstellungen_favoriten.png")
 
         composeRule.onNodeWithContentDescription("Zurück").performClick()
-        composeRule.onNodeWithText("KVBesser").assertIsDisplayed()
+        composeRule.onNodeWithText("DBakel").assertIsDisplayed()
     }
 
     @Test

@@ -389,7 +389,7 @@ private val SOURCES = listOf(
     Source("zuginfo.nrw", "Meldungen zu S-Bahn und Regionalverkehr (Link)", "https://www.zuginfo.nrw"),
     Source("OpenFreeMap", "Kartenkacheln, © OpenStreetMap-Mitwirkende (ODbL)", "https://openfreemap.org"),
     Source("MapLibre", "Kartenbibliothek (BSD-Lizenz)", "https://maplibre.org"),
-    Source("KVBesser", "Quellcode dieser App (GPL-3.0)", "https://github.com/timothysinger/cologne-navigator"),
+    Source("DBakel", "Quellcode dieser App (GPL-3.0)", "https://github.com/timothysinger/cologne-navigator"),
 )
 
 @Composable
@@ -413,7 +413,7 @@ private fun AboutSection() {
             )
         }
         Text(
-            "KVBesser" + (version?.let { " $it" } ?: "") + " · nur für den Eigengebrauch",
+            "DBakel" + (version?.let { " $it" } ?: "") + " · nur für den Eigengebrauch",
             Modifier.padding(16.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
