@@ -79,7 +79,7 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - **Stationsnamen auf Karten** gekürzt (`mapStopName`: ohne „Köln“, ohne Stadtteil außer bei „Bf“, „West“, „Markt“ …).
 - **Zeiten einer Verbindung** (Karte, Startscreen): `Journey.departure/arrival` inklusive Fußwege, Planzeit über
   `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.
-- **Linienkarte** (Tab „Linien“, Umschalter Liste/Karte): Verläufe aus Regionsdatei bzw. `line_shapes` (`LineDirection.geometry`),
+- **Linienkarte** (Tab „Linien“, Umschalter Karte/Liste/Meldungen, Standard Karte; `LinesView`): Verläufe aus Regionsdatei bzw. `line_shapes` (`LineDirection.geometry`),
   ohne Verlauf geradlinig durch die Halte. Endhalte dort klein (`MapMarker.compact`), aber immer sichtbar. Auswahl je Region
   in `AppSettings.mapLines` (`null` = alle Stadtbahnen, sonst S-Bahnen bzw. Regionalzüge). Gruppen über 150 Linien in der
   Auswahl erst auf Wunsch einzeln. Karten ohne Standort öffnen auf der Mitte der Region (`RouteMap(defaultCenter = …)`).
@@ -118,6 +118,9 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   (`liveTrip`), Fahrtverlauf (`trip`) und Verbindungsdetails (`rememberLegs`, nur Linien der Region ohne frischen Verlauf).
   Schalter „Genaue Verläufe“ je Region (`AppSettings.preciseShapeRegions`, Einstellungen und Linienauswahl der Karte):
   Linienkarte lädt für eingeblendete Linien nur fehlende oder ältere als 7 Tage (`refreshShapes`, 300 ms Pause).
+- **Meldungen je Verbund** (geprüft 12/2026): keine einheitliche Quelle. Transitous (`alerts` in `stoptimes`) und der Feed von
+  gtfs.de (22 MB) enthalten Meldungen nur lückenhaft (v. a. Stuttgart/BW, vieles nur Ausstattungshinweise; KVB fehlt).
+  Tab „Linien“ → „Meldungen“ zeigt `AlertsScreen` (von `app` eingesetzt), außerhalb des VRS einen Hinweis.
 - **Meldungen:** KVB von der Webseite „Betriebslage“ (windows-1252, Jsoup). DB nur als Link auf zuginfo.nrw:
   verkehrslage.db.info und zuginfo.nrw laden ihre Daten über interne, geschützte Schnittstellen – nicht anzapfen.
 - Fernverkehr ist in der Verbindungssuche standardmäßig aus (Deutschlandticket/VRS).

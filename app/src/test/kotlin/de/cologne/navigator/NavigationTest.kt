@@ -112,7 +112,7 @@ class NavigationTest {
         composeRule.onNodeWithTag("stopSearchField").assertIsDisplayed()
 
         openTab(TopLevelDestination.LINES)
-        waitFor { composeRule.onAllNodesWithTagExists("lineList") }
+        waitFor { composeRule.onAllNodesWithTagExists("linesMap") }
 
         openTab(TopLevelDestination.ALERTS)
         waitFor { composeRule.onAllNodesWithTagExists("alertList") }
@@ -242,6 +242,8 @@ class NavigationTest {
     fun `Linie ansehen, Richtung wechseln und Abfahrten eines Halts oeffnen`() {
         setContent()
         openTab(TopLevelDestination.LINES)
+        waitFor("Umschalter") { composeRule.onAllNodesWithTagExists("linesView:LIST") }
+        composeRule.onNodeWithTag("linesView:LIST").performClick()
         waitFor { composeRule.onAllNodesWithTagExists("line:TRAM:18") }
         composeRule.onRoot().captureRoboImage("screenshots/13_linien.png")
 
@@ -263,8 +265,7 @@ class NavigationTest {
     fun `Linienkarte mit Schnelleinstellungen und Auswahl einzelner Linien`() {
         setContent()
         openTab(TopLevelDestination.LINES)
-        waitFor("Linienliste") { composeRule.onAllNodesWithTagExists("lineList") }
-        composeRule.onNodeWithTag("linesViewMap").performClick()
+        // Die Karte ist die Standardansicht
         waitFor("Linienkarte") { composeRule.onAllNodesWithTagExists("linesMap") && composeRule.onAllNodesWithTagExists("pickLines") }
         composeRule.onRoot().captureRoboImage("screenshots/24_linienkarte.png")
 
@@ -280,8 +281,24 @@ class NavigationTest {
         waitFor("alle Stadtbahnen") { runBlocking { settings.settings.first().mapLines } == setOf("TRAM:1", "TRAM:18") }
 
         // Zurück zur Liste
-        composeRule.onNodeWithTag("linesViewList").performClick()
+        composeRule.onNodeWithTag("linesView:LIST").performClick()
         waitFor("Linienliste") { composeRule.onAllNodesWithTagExists("lineList") }
+    }
+
+    @Test
+    fun `Meldungen im Linien-Tab`() {
+        setContent()
+        openTab(TopLevelDestination.LINES)
+        waitFor("Umschalter") { composeRule.onAllNodesWithTagExists("linesView:ALERTS") }
+        composeRule.onNodeWithTag("linesView:ALERTS").performClick()
+        waitFor("Meldung") { composeRule.onAllNodesWithTagExists("alert:kvb:18") }
+        composeRule.onRoot().captureRoboImage("screenshots/27_linien_meldungen.png")
+
+        // Linie öffnen und zurück: Ansicht „Meldungen“ bleibt gewählt
+        composeRule.onAllNodes(hasTestTag("lineBadge:TRAM:18"))[0].performClick()
+        waitFor("Linie") { composeRule.onAllNodesWithTagExists("lineDetail") }
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor("zurück bei den Meldungen") { composeRule.onAllNodesWithTagExists("alert:kvb:18") }
     }
 
     @Test
@@ -468,7 +485,7 @@ class NavigationTest {
 
         // Markierter Tab „Linien“: Linienübersicht statt der weitergeleiteten Linie
         openTab(TopLevelDestination.LINES)
-        waitFor("Linienübersicht") { composeRule.onAllNodesWithTagExists("lineList") }
+        waitFor("Linienübersicht") { composeRule.onAllNodesWithTagExists("linesMap") }
 
         // „Abfahrten“ einmal: zuletzt gesehene Ansicht (die Linie), noch einmal: Haltestellensuche
         openTab(TopLevelDestination.DEPARTURES)

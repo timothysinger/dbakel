@@ -1,6 +1,7 @@
 package de.cologne.navigator.feature.lines
 
 import kotlinx.datetime.Instant
+import androidx.compose.runtime.Composable
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -25,8 +26,13 @@ data class TripRoute(val tripId: String)
 internal fun SavedStateHandle.lineId(): String = checkNotNull(get<String>("lineId"))
 internal fun SavedStateHandle.tripId(): String = checkNotNull(get<String>("tripId"))
 
-fun NavGraphBuilder.linesScreen(onOpenLine: (String) -> Unit, onPickRegion: () -> Unit = {}) {
-    composable<LinesRoute> { LinesScreen(onOpenLine = onOpenLine, onPickRegion = onPickRegion) }
+/** [alertsContent]: Ansicht „Meldungen“ aus `feature:alerts` (Feature-Module hängen nicht voneinander ab). */
+fun NavGraphBuilder.linesScreen(
+    onOpenLine: (String) -> Unit,
+    onPickRegion: () -> Unit = {},
+    alertsContent: @Composable () -> Unit = {},
+) {
+    composable<LinesRoute> { LinesScreen(onOpenLine = onOpenLine, onPickRegion = onPickRegion, alertsContent = alertsContent) }
 }
 
 fun NavGraphBuilder.lineDetailScreen(onBack: () -> Unit, onOpenStop: (Stop) -> Unit) {

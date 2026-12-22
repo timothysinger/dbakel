@@ -50,6 +50,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import de.cologne.navigator.feature.alerts.AlertsScreen
 import de.cologne.navigator.feature.alerts.alertsScreen
 import de.cologne.navigator.feature.departures.DepartureBoardRoute
 import de.cologne.navigator.feature.departures.departureBoardScreen
@@ -180,6 +181,7 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
             linesScreen(
                 onOpenLine = { id -> navController.navigate(LineDetailRoute(id)) },
                 onPickRegion = { navController.navigate(RegionPickerRoute) },
+                alertsContent = { AlertsScreen() },
             )
             lineDetailScreen(
                 onBack = navController::popBackStack,

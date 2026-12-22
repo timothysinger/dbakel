@@ -22,6 +22,7 @@ import de.cologne.navigator.core.model.TransportMode
 import de.cologne.navigator.feature.lines.detail.Geometry
 import de.cologne.navigator.feature.lines.detail.LineDetailEvent
 import de.cologne.navigator.feature.lines.detail.LineDetailViewModel
+import de.cologne.navigator.feature.lines.overview.LinesView
 import de.cologne.navigator.feature.lines.overview.LinesViewModel
 import de.cologne.navigator.feature.lines.trip.TripViewModel
 import kotlinx.coroutines.Dispatchers
@@ -116,7 +117,7 @@ class LinesViewModelTests {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         assertEquals("Rhein-Sieg (VRS)", vm.state.value.regionName)
 
-        vm.setShowMap(true)
+        vm.setView(LinesView.MAP)
         assertTrue("Schalter aus: nichts laden", repo.refreshed.isEmpty())
 
         vm.setPreciseShapes(true)
@@ -124,9 +125,9 @@ class LinesViewModelTests {
         assertEquals(listOf(setOf("TRAM:1", "TRAM:18")), repo.refreshed)
 
         // Liste statt Karte: nichts Neues; zurück zur Karte mit anderer Auswahl lädt deren Linien
-        vm.setShowMap(false)
+        vm.setView(LinesView.LIST)
         vm.toggleLine("SUBURBAN:S12")
-        vm.setShowMap(true)
+        vm.setView(LinesView.MAP)
         assertEquals(setOf("TRAM:1", "TRAM:18", "SUBURBAN:S12"), repo.refreshed.last())
     }
 
@@ -159,9 +160,25 @@ class LinesViewModelTests {
         vm.hideAllLines()
         assertTrue(vm.state.value.visibleOnMap.isEmpty())
 
-        vm.setShowMap(true)
-        assertTrue(vm.state.value.showMap)
     }
+
+    @Test
+    fun `Karte ist die Standardansicht, KVB-Meldungen nur im VRS`() = runTest {
+        val vm = LinesViewModel(repo, alertRepo, settings)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        assertEquals(LinesView.MAP, vm.state.value.view)
+        assertEquals(listOf(LinesView.MAP, LinesView.LIST, LinesView.ALERTS), LinesView.entries)
+        assertTrue(vm.state.value.alertsAvailable)
+        assertEquals(setOf("TRAM:18"), vm.state.value.linesWithAlerts)
+
+        vm.setView(LinesView.ALERTS)
+        assertEquals(LinesView.ALERTS, vm.state.value.view)
+
+        settings.state.value = settings.state.value.copy(region = "vbb")
+        assertEquals(false, vm.state.value.alertsAvailable)
+        assertTrue(vm.state.value.linesWithAlerts.isEmpty())
+    }
+
     @After fun tearDown() = Dispatchers.resetMain()
 
     @Test
