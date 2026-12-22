@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import de.cologne.navigator.core.model.AppSettings
 import de.cologne.navigator.core.model.GeoPoint
+import de.cologne.navigator.core.model.Region
 import de.cologne.navigator.core.model.DEFAULT_REMINDER_LEAD_MINUTES
 import de.cologne.navigator.core.model.MAX_REMINDER_LEAD_MINUTES
 import de.cologne.navigator.core.model.ThemeMode
@@ -21,7 +22,12 @@ import javax.inject.Inject
 interface SettingsRepository {
     val settings: Flow<AppSettings>
     suspend fun setThemeMode(mode: ThemeMode)
+    /** Eingeblendete Linien der Linienkarte, für die gewählte Region. */
     suspend fun setMapLines(lineIds: Set<String>)
+    suspend fun setRegion(id: String) {}
+
+    /** „Genaue Verläufe“ für eine Region ein- oder ausschalten. */
+    suspend fun setPreciseShapes(region: String, enabled: Boolean) {}
     suspend fun setReminderLeadMinutes(minutes: Int)
 
     /** Ort „Home“ festlegen; `null` entfernt ihn. */
@@ -42,7 +48,18 @@ internal class DataStoreSettingsRepository @Inject constructor(
     }
 
     override suspend fun setMapLines(lineIds: Set<String>) {
-        store.edit { it[MAP_LINES] = lineIds }
+        store.edit { it[mapLinesKey(it[REGION] ?: Region.DEFAULT_ID)] = lineIds }
+    }
+
+    override suspend fun setRegion(id: String) {
+        store.edit { it[REGION] = id }
+    }
+
+    override suspend fun setPreciseShapes(region: String, enabled: Boolean) {
+        store.edit {
+            val current = it[PRECISE_SHAPES].orEmpty()
+            it[PRECISE_SHAPES] = if (enabled) current + region else current - region
+        }
     }
 
     override suspend fun setReminderLeadMinutes(minutes: Int) {
@@ -61,16 +78,26 @@ internal class DataStoreSettingsRepository @Inject constructor(
         }
     }
 
-    private fun Preferences.toSettings() = AppSettings(
+    private fun Preferences.toSettings(): AppSettings {
+        val region = this[REGION] ?: Region.DEFAULT_ID
+        return AppSettings(
         themeMode = this[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
-        mapLines = this[MAP_LINES],
+        region = region,
+        // Auswahl von vor den Regionen galt für Köln (VRS)
+        mapLines = this[mapLinesKey(region)] ?: this[MAP_LINES].takeIf { region == Region.DEFAULT_ID },
+        preciseShapeRegions = this[PRECISE_SHAPES].orEmpty(),
         reminderLeadMinutes = this[REMINDER_LEAD] ?: DEFAULT_REMINDER_LEAD_MINUTES,
         home = this[HOME_LAT]?.let { lat -> this[HOME_LON]?.let { lon -> GeoPoint(lat, lon) } },
-    )
+        )
+    }
 
     private companion object {
         val THEME = stringPreferencesKey("theme")
         val MAP_LINES = stringSetPreferencesKey("map_lines")
+        val REGION = stringPreferencesKey("region")
+        val PRECISE_SHAPES = stringSetPreferencesKey("precise_shape_regions")
+
+        fun mapLinesKey(region: String) = stringSetPreferencesKey("map_lines_$region")
         val REMINDER_LEAD = intPreferencesKey("reminder_lead_minutes")
         val HOME_LAT = doublePreferencesKey("home_lat")
         val HOME_LON = doublePreferencesKey("home_lon")

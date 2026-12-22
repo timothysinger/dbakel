@@ -4,6 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.selection.triStateToggleable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.SmallFloatingActionButton
@@ -56,8 +59,9 @@ import de.cologne.navigator.core.ui.component.icon
 import de.cologne.navigator.core.ui.component.label
 
 /**
- * Karte aller Linien in Köln: Linien lassen sich einzeln oder gesammelt ein- und ausblenden.
- * Die Verläufe verbinden die Halte laut Fahrplan geradlinig (echte Gleisverläufe gibt es nur je Linie live).
+ * Karte aller Linien der gewählten Region: Linien lassen sich einzeln oder gesammelt ein- und ausblenden.
+ * Ohne gespeicherten Verlauf verbinden die Linien die Halte laut Fahrplan geradlinig; mit „Genaue Verläufe“ lädt
+ * die Karte fehlende oder alte Verläufe der eingeblendeten Linien von Transitous nach.
  */
 @Composable
 internal fun LinesMap(state: LinesUiState, actions: LinesMapActions) {
@@ -94,6 +98,19 @@ internal fun LinesMap(state: LinesUiState, actions: LinesMapActions) {
                 )
             }
         }
+        state.shapeProgress?.let { (done, total) ->
+            Surface(
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp).testTag("shapeProgress"),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surface,
+                shadowElevation = 4.dp,
+            ) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+                    Text("Verläufe laden … $done/$total", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+        }
         if (picking) {
             LinePicker(
                 state,
@@ -109,6 +126,7 @@ private val TransportMode.pluralLabel: String
     get() = when (this) {
         TransportMode.TRAM -> "Stadtbahnen"
         TransportMode.SUBURBAN -> "S-Bahnen"
+        TransportMode.REGIONAL -> "Regionalzüge"
         TransportMode.BUS -> "Busse"
         else -> label
     }
@@ -134,6 +152,27 @@ private fun LinePicker(state: LinesUiState, actions: LinesMapActions, onClose: (
                 IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = "Auswahl schließen") }
             }
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                item(key = "precise") {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .toggleable(value = state.preciseShapes, role = Role.Switch, onValueChange = actions.setPreciseShapes)
+                            .padding(vertical = 4.dp)
+                            .testTag("preciseShapes"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Genaue Verläufe", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Echte Streckenverläufe der eingeblendeten Linien von Transitous laden (nur fehlende oder " +
+                                    "ältere als eine Woche). Aus: Linien gerade von Halt zu Halt.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = state.preciseShapes, onCheckedChange = null, modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
                 state.allGroups.forEach { group ->
                     item(key = "pick-header-${group.mode}") {
                         val ids = group.lines.map { it.id }
@@ -162,6 +201,13 @@ private fun LinePicker(state: LinesUiState, actions: LinesMapActions, onClose: (
                         }
                     }
                     item(key = "pick-${group.mode}") {
+                        var expanded by rememberSaveable(group.mode) { mutableStateOf(group.lines.size <= COLLAPSE_ABOVE) }
+                        if (!expanded) {
+                            TextButton(onClick = { expanded = true }, modifier = Modifier.testTag("expand:${group.mode}")) {
+                                Text("${group.lines.size} ${group.mode.pluralLabel} einzeln zeigen")
+                            }
+                            return@item
+                        }
                         FlowRow(
                             Modifier.padding(start = 4.dp, top = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -173,7 +219,7 @@ private fun LinePicker(state: LinesUiState, actions: LinesMapActions, onClose: (
                                     Modifier
                                         .clickable(role = Role.Checkbox) { actions.toggleLine(line.id) }
                                         .semantics(mergeDescendants = true) {
-                                            contentDescription = "${line.line.mode.label} ${line.line.name}"
+                                            contentDescription = "${line.line.mode.label} ${line.line.name}" + line.place?.let { " ($it)" }.orEmpty()
                                             stateDescription = if (visible) "eingeblendet" else "ausgeblendet"
                                         }
                                         .alpha(if (visible) 1f else 0.3f)
@@ -189,6 +235,9 @@ private fun LinePicker(state: LinesUiState, actions: LinesMapActions, onClose: (
         }
     }
 }
+
+/** Größere Gruppen (z. B. hunderte Busse) erst auf Wunsch einzeln zeigen. */
+private const val COLLAPSE_ABOVE = 150
 
 private fun TransitLine.argb(): Long = line.color ?: (line.mode.fallbackColor().toArgb().toLong() and 0xFFFFFFFFL)
 

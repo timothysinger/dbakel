@@ -27,7 +27,7 @@ class AlertRepositoryTest {
         <li class="list-group-item linie136 bus"><h3 class="liniennummer">136</h3><b>Umleitung.</b></li></ul>
     """.trimIndent()
 
-    private val lines = """{"lines":[{"name":"18","mode":"TRAM","color":"#85D1F5","textColor":"#000000","directions":[]}]}"""
+    private val lines = """{"stops":[],"lines":[{"name":"18","mode":"TRAM","color":"#85D1F5","textColor":"#000000","directions":[]}]}"""
 
     private fun repo(): DefaultAlertRepository {
         val http = createTransitousClient(
@@ -36,7 +36,7 @@ class AlertRepositoryTest {
                 respond(page.toByteArray(Charsets.ISO_8859_1), headers = headersOf(HttpHeaders.ContentType, "text/html"))
             },
         )
-        return DefaultAlertRepository(KvbAlertsClient(http), DefaultLineRepository({ lines }, TransitousApi(http)), clock)
+        return DefaultAlertRepository(KvbAlertsClient(http), lineRepository(lines, TransitousApi(http)), clock)
     }
 
     @Test

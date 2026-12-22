@@ -245,6 +245,7 @@ class HomeViewModel @Inject constructor(
     fun selectQuickDestination(place: Place) {
         quickJob?.cancel()
         _state.update { it.copy(quickSearch = QuickSearchState(query = place.name, destination = place)) }
+        viewModelScope.launch { places.remember(place) }
     }
 
     private var prefetched: Pair<GeoPoint, Instant>? = null

@@ -74,16 +74,19 @@ Bei jedem Push baut GitHub Actions die App und stellt die APK als Download berei
 
 ## Liniendaten aktualisieren
 
-`app/src/main/assets/lines.json` enthält Linien und Haltestellenfolgen (Stadtbahn, S-Bahn, VRS-Busse in Köln).
-Sie wird aus den Fahrplandaten von gtfs.de erzeugt; die Linienfarben kommen von Transitous:
+`app/src/main/assets/regions/` enthält je Region (Verkehrsverbund oder Kreis ohne Verbund) die Linien mit
+Haltestellenfolgen, dazu `index.json`. Die Regionen stehen als Kreislisten in `tools/gtfs-import/regions.json`.
+Erzeugt werden die Dateien aus den Fahrplandaten von gtfs.de; der Kreis jeder Haltestelle kommt aus dem
+Zentralen Haltestellenverzeichnis (npm-Paket `zhv-json`), die Kreisnamen von Destatis (npm-Paket `landkreise-deutschland`):
 
 ```bash
 pip install duckdb
-python3 tools/gtfs-import/import_lines.py
-python3 tools/gtfs-import/fetch_shapes.py   # Streckenverläufe von Transitous (einige Minuten)
+curl -o latest.zip https://download.gtfs.de/germany/free/latest.zip && unzip latest.zip -d gtfs
+python3 tools/gtfs-import/import_regions.py --gtfs-dir gtfs --work-dir /tmp/regionen --label <Stand der Daten>
 ```
 
-Ohne `--gtfs-dir` lädt das Skript die Fahrplandaten (~350 MB) selbst herunter.
+Das Skript schreibt auch den Bericht `docs/regionen-entwurf.md` (Linien je Region). Farben und Streckenverläufe aus
+den bisherigen Dateien bleiben erhalten. Weitere Verläufe lädt die App bei Bedarf von Transitous und speichert sie.
 
 ## Test gegen das echte Transitous-API
 
@@ -121,4 +124,4 @@ Transitous ist ein freiwillig betriebener Dienst für freie, nicht-kommerzielle 
 
 Der Quellcode steht unter der [GNU General Public License v3.0 oder neuer](LICENSE) (GPL-3.0-or-later).
 Für die Daten gelten die Lizenzen der jeweiligen Quellen, z. B. CC BY 4.0 für die Fahrplandaten von
-gtfs.de/DELFI in `app/src/main/assets/lines.json` und die ODbL für OpenStreetMap.
+gtfs.de/DELFI in `app/src/main/assets/regions/` und die ODbL für OpenStreetMap.

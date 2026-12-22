@@ -34,6 +34,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.cologne.navigator.core.data.LocationProvider
+import de.cologne.navigator.core.data.LineRepository
 import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.map.RouteMap
 import de.cologne.navigator.core.model.GeoPoint
@@ -55,8 +56,9 @@ fun NavGraphBuilder.homeLocationScreen(onBack: () -> Unit, onSaved: () -> Unit) 
 }
 
 data class HomeLocationState(
-    /** Ausgangspunkt der Karte: bisheriges Home, sonst der Standort; `null` = ganz Köln. */
+    /** Ausgangspunkt der Karte: bisheriges Home, sonst der Standort; `null` = Mitte der Region ([regionCenter]). */
     val start: GeoPoint? = null,
+    val regionCenter: GeoPoint? = null,
     val ready: Boolean = false,
     /** Gerade unter dem Pin in der Mitte. */
     val center: GeoPoint? = null,
@@ -67,6 +69,7 @@ data class HomeLocationState(
 class HomeLocationViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val location: LocationProvider,
+    private val lines: LineRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeLocationState())
     val state: StateFlow<HomeLocationState> = _state.asStateFlow()
@@ -75,7 +78,8 @@ class HomeLocationViewModel @Inject constructor(
         viewModelScope.launch {
             val home = settings.settings.first().home
             val start = home ?: if (location.hasPermission()) runCatching { location.currentLocation() }.getOrNull() else null
-            _state.update { it.copy(start = start, center = start, ready = true, hadHome = home != null) }
+            val regionCenter = runCatching { lines.currentRegion()?.center }.getOrNull()
+            _state.update { it.copy(start = start, center = start ?: regionCenter, regionCenter = regionCenter, ready = true, hadHome = home != null) }
         }
     }
 
@@ -83,7 +87,7 @@ class HomeLocationViewModel @Inject constructor(
 
     /** Ort unter dem Pin als Home speichern. */
     fun save(onDone: () -> Unit) = viewModelScope.launch {
-        settings.setHome(_state.value.center ?: GeoPoint.COLOGNE_CENTER)
+        settings.setHome(_state.value.center ?: _state.value.regionCenter ?: GeoPoint.COLOGNE_CENTER)
         onDone()
     }
 }
@@ -109,9 +113,10 @@ fun HomeLocationScreen(onBack: () -> Unit, onSaved: () -> Unit, viewModel: HomeL
                         segments = emptyList(),
                         markers = emptyList(),
                         modifier = Modifier.fillMaxSize(),
-                        // Einmal auf den Ausgangspunkt (Zoom 15), ohne einen auf ganz Köln
+                        // Einmal auf den Ausgangspunkt (Zoom 15), ohne einen auf die Mitte der Region
                         fitKey = Unit,
                         fitPoints = listOfNotNull(state.start),
+                        defaultCenter = state.regionCenter,
                         onCameraIdle = viewModel::onCenterChanged,
                     )
                     // Fester Pin in der Mitte; die Spitze zeigt auf den gewählten Ort

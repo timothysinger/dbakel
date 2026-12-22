@@ -152,3 +152,16 @@ class FakeSettingsRepository : SettingsRepository {
     override suspend fun setReminderLeadMinutes(minutes: Int) { state.value = state.value.copy(reminderLeadMinutes = minutes) }
     override suspend fun setHome(point: GeoPoint?) { state.value = state.value.copy(home = point) }
 }
+
+class FakeLineRepository : de.cologne.navigator.core.data.LineRepository {
+    val remembered = mutableListOf<List<de.cologne.navigator.core.model.Leg.Transit>>()
+    override suspend fun lines() = emptyList<de.cologne.navigator.core.model.TransitLine>()
+    override suspend fun line(id: String) = null
+    override suspend fun linesAt(stopName: String) = emptyList<de.cologne.navigator.core.model.TransitLine>()
+    override suspend fun liveTrip(line: de.cologne.navigator.core.model.TransitLine, direction: de.cologne.navigator.core.model.LineDirection) = null
+    override suspend fun resolveStop(stop: de.cologne.navigator.core.model.LineStop) = null
+    override suspend fun trip(tripId: String) = null
+    override suspend fun rememberLegs(legs: List<de.cologne.navigator.core.model.Leg.Transit>) {
+        remembered += legs
+    }
+}

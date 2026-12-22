@@ -77,6 +77,13 @@ private class FakeLineRepository : LineRepository {
     }
     override suspend fun resolveStop(stop: LineStop) = resolved
     override suspend fun trip(tripId: String) = if (tripId == "trip-1") liveLeg(L18.line) else null
+    override suspend fun regions() = listOf(de.cologne.navigator.core.model.Region("vrs", "Rhein-Sieg (VRS)", "NW"))
+    val refreshed = mutableListOf<Set<String>>()
+    override suspend fun refreshShapes(lines: List<TransitLine>, onProgress: (done: Int, total: Int) -> Unit): Int {
+        refreshed += lines.map { it.id }.toSet()
+        onProgress(0, lines.size)
+        return 0
+    }
 }
 
 private class FakeAlertRepository : AlertRepository {
@@ -97,6 +104,30 @@ class LinesViewModelTests {
         override suspend fun setMapLines(lineIds: Set<String>) { state.value = state.value.copy(mapLines = lineIds) }
         override suspend fun setReminderLeadMinutes(minutes: Int) { state.value = state.value.copy(reminderLeadMinutes = minutes) }
         override suspend fun setHome(point: de.cologne.navigator.core.model.GeoPoint?) { state.value = state.value.copy(home = point) }
+        override suspend fun setPreciseShapes(region: String, enabled: Boolean) {
+            val s = state.value
+            state.value = s.copy(preciseShapeRegions = if (enabled) s.preciseShapeRegions + region else s.preciseShapeRegions - region)
+        }
+    }
+
+    @Test
+    fun `genaue Verlaeufe nur mit Schalter und offener Karte, fuer die eingeblendeten Linien`() = runTest {
+        val vm = LinesViewModel(repo, alertRepo, settings)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        assertEquals("Rhein-Sieg (VRS)", vm.state.value.regionName)
+
+        vm.setShowMap(true)
+        assertTrue("Schalter aus: nichts laden", repo.refreshed.isEmpty())
+
+        vm.setPreciseShapes(true)
+        assertTrue(vm.state.value.preciseShapes)
+        assertEquals(listOf(setOf("TRAM:1", "TRAM:18")), repo.refreshed)
+
+        // Liste statt Karte: nichts Neues; zurück zur Karte mit anderer Auswahl lädt deren Linien
+        vm.setShowMap(false)
+        vm.toggleLine("SUBURBAN:S12")
+        vm.setShowMap(true)
+        assertEquals(setOf("TRAM:1", "TRAM:18", "SUBURBAN:S12"), repo.refreshed.last())
     }
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())

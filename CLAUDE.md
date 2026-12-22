@@ -47,7 +47,7 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   (`HomeViewModel.quickQuery`, Standort schon beim Antippen des Felds per `prefetchLocation`), dann öffnet sich
   direkt die Ergebnisliste (wie bei gespeicherten Suchen). Feldtext über `TextFieldValue` (Cursor am Ende).
 - **Ziel auf der Karte** (Kartensymbol im Feld „Wohin?“, `StopPickerRoute` in `feature:home`): Halte aus
-  `lines.json` (Stadtbahn/S-Bahn immer klein sichtbar, Bus erst beim Zoomen, Namen ab Zoom 13), Stadtbahnnetz blass.
+  der gewählten Region (Stadtbahn/S-Bahn immer klein sichtbar, Bus erst beim Zoomen, Namen ab Zoom 13), Stadtbahnnetz blass.
   `RouteMap(onMarkerClick = …)` wählt den nächsten Halt in Fingerbreite. „Verbindung suchen“ sucht die
   Transitous-Haltestelle zur Lage (sonst Koordinaten), gibt das Ziel per `setPickedDestination` an den Startscreen
   zurück und startet dort die Schnellsuche.
@@ -79,9 +79,15 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - **Stationsnamen auf Karten** gekürzt (`mapStopName`: ohne „Köln“, ohne Stadtteil außer bei „Bf“, „West“, „Markt“ …).
 - **Zeiten einer Verbindung** (Karte, Startscreen): `Journey.departure/arrival` inklusive Fußwege, Planzeit über
   `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.
-- **Linienkarte** (Tab „Linien“, Umschalter Liste/Karte): Verläufe aus `lines.json` (`LineDirection.geometry`),
-  ohne Verlauf geradlinig durch die Halte. Endhalte dort klein (`MapMarker.compact`), aber immer sichtbar. Auswahl in `AppSettings.mapLines` (`null` = alle Stadtbahnen).
+- **Linienkarte** (Tab „Linien“, Umschalter Liste/Karte): Verläufe aus Regionsdatei bzw. `line_shapes` (`LineDirection.geometry`),
+  ohne Verlauf geradlinig durch die Halte. Endhalte dort klein (`MapMarker.compact`), aber immer sichtbar. Auswahl je Region
+  in `AppSettings.mapLines` (`null` = alle Stadtbahnen, sonst S-Bahnen bzw. Regionalzüge). Gruppen über 150 Linien in der
+  Auswahl erst auf Wunsch einzeln. Karten ohne Standort öffnen auf der Mitte der Region (`RouteMap(defaultCenter = …)`).
   `RouteMap(fitKey = …, avoidLines = false)`: einmal einpassen, keine Ausweich-Hindernisse (Leistung).
+- **Gewichtung der Suche** (`SearchWeighting.kt` in `core:data`): Transitous-`place` ist der Standort (`SearchOrigin`,
+  10 min zwischengespeichert, höchstens 1,5 s Warten, sonst alter Standort, Regionsmitte, Köln). Danach zieht
+  `rankByHistory` bekannte Orte nach oben: gewählte Orte (Room `searched_places`, `remember` in Stop-/PlaceRepository,
+  Häufigkeit verblasst über Monate), Favoriten, gespeicherte und letzte Suchen. Standort und Home werden nicht gemerkt.
 - **Abfahrtstafel zu einer Zeit:** `DepartureBoardRoute(stop, time, highlightTripId)`; aus dem Fahrtverlauf per
   Antippen eines Halts (Zeit der Fahrt dort, 2 min früher angefragt, Fahrt hervorgehoben, „Jetzt“ wechselt zurück).
 - **Feature-Module** hängen nicht voneinander ab. Gemeinsames gehört nach `core:*`; Navigation zwischen
@@ -95,10 +101,23 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   (`cn.versionName` in `gradle.properties`, gilt auch für die APK) und Kontakt (Repo-URL github.com/timothysinger/dbakel, timsinger@gmx.net).
   Weitere Bedingungen (transitous.org/api): Quellcode offen (GPL-3.0, `LICENSE`), sichtbarer Link auf
   transitous.org/sources/ (Einstellungen → Datenquellen), keine kommerzielle Nutzung, wenig Last.
-- **Linien:** `app/src/main/assets/lines.json`, erzeugt mit `tools/gtfs-import/import_lines.py`
-  (gtfs.de-Fahrplandaten + Farben von Transitous), danach `tools/gtfs-import/fetch_shapes.py`: Streckenverläufe
-  je Richtung (Feld `shape`, Polyline Genauigkeit 5) von einer echten Transitous-Fahrt, weil gtfs.de keine shapes hat. gtfs.de hat nur gekürzte Haltestellen-IDs; die
-  Transitous-Haltestelle wird bei Bedarf über die Lage ermittelt (`LineRepository.resolveStop`).
+- **Linien nach Regionen** (deutschlandweit): je Region eine Datei `app/src/main/assets/regions/<id>.json` plus
+  `index.json`, erzeugt mit `tools/gtfs-import/import_regions.py` aus gtfs.de (kompakt: Halte einmal, Richtungen als
+  Indizes). Regionen = Verkehrsverbünde als Kreislisten in `tools/gtfs-import/regions.json` (vom Nutzer geprüft);
+  Kreise ohne Verbund werden je eine Region. Kreis je Halt über das ZHV (DHID enthält den Kreisschlüssel; npm-Paket
+  `zhv-json`), weil gtfs.de nur gekürzte IDs hat und seine „agency“ oft nur Datenlieferant ist (MVV enthält z. B.
+  Landshut). Linie gehört zu einer Region ab 2 Halten dort, Züge ab 1 Halt; Fernverkehr fehlt. Bericht:
+  `tools/gtfs-import/regions.py` → `docs/regionen-entwurf.md`. Gleichnamige Linien einer Region werden räumlich
+  getrennt (`place`, ID dann `BUS:1@Essen`; Linienboxen öffnen solche nicht). U-Bahn steht in der Datei als
+  `SUBWAY`, läuft in der App vorerst als `TRAM`; Fähren werden ignoriert. Farben/Verläufe der bisherigen Dateien
+  übernimmt das Skript beim Neuerzeugen (so bleiben die einmalig geholten Kölner Verläufe erhalten).
+  Gewählte Region: `AppSettings.region` (Standard `vrs`), Auswahl `RegionPickerRoute` (Einstellungen und Linien-Tab).
+  Die Transitous-Haltestelle zu einem Halt wird bei Bedarf über die Lage ermittelt (`LineRepository.resolveStop`).
+- **Streckenverläufe** (vom Nutzer so gewünscht): Standard gerade von Halt zu Halt, keine Massenabfrage. Gespeichert
+  in Room (`line_shapes`, Schlüssel Verkehrsmittel+Name+erster+letzter Halt, regionsübergreifend) aus Liniendetail
+  (`liveTrip`), Fahrtverlauf (`trip`) und Verbindungsdetails (`rememberLegs`, nur Linien der Region ohne frischen Verlauf).
+  Schalter „Genaue Verläufe“ je Region (`AppSettings.preciseShapeRegions`, Einstellungen und Linienauswahl der Karte):
+  Linienkarte lädt für eingeblendete Linien nur fehlende oder ältere als 7 Tage (`refreshShapes`, 300 ms Pause).
 - **Meldungen:** KVB von der Webseite „Betriebslage“ (windows-1252, Jsoup). DB nur als Link auf zuginfo.nrw:
   verkehrslage.db.info und zuginfo.nrw laden ihre Daten über interne, geschützte Schnittstellen – nicht anzapfen.
 - Fernverkehr ist in der Verbindungssuche standardmäßig aus (Deutschlandticket/VRS).

@@ -4,6 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.cologne.navigator.core.data.FavoriteStopsRepository
+import de.cologne.navigator.core.data.LineRepository
+import de.cologne.navigator.core.model.Region
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.model.AppSettings
@@ -22,6 +26,8 @@ data class SettingsUiState(
     val savedSearches: List<SavedSearch> = emptyList(),
     val favorites: List<Stop> = emptyList(),
     val hasRecent: Boolean = false,
+    /** Name der gewählten Region. */
+    val regionName: String = "",
 )
 
 @HiltViewModel
@@ -29,19 +35,35 @@ class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val savedSearches: SavedSearchRepository,
     private val favorites: FavoriteStopsRepository,
+    private val lines: LineRepository,
 ) : ViewModel() {
+
+    private val regions = MutableStateFlow<List<Region>>(emptyList())
 
     val state: StateFlow<SettingsUiState> = combine(
         settings.settings,
         savedSearches.observeSaved(),
         favorites.observeFavorites(),
         savedSearches.observeRecent(limit = 1),
-    ) { s, saved, favs, recent -> SettingsUiState(s, saved, favs, recent.isNotEmpty()) }
+        regions,
+    ) { s, saved, favs, recent, all ->
+        SettingsUiState(s, saved, favs, recent.isNotEmpty(), all.firstOrNull { it.id == s.region }?.name ?: s.region)
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+
+    init {
+        viewModelScope.launch { regions.value = runCatching { lines.regions() }.getOrDefault(emptyList()) }
+    }
 
     // --- Design ---
 
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settings.setThemeMode(mode) }
+
+    // --- Region ---
+
+    fun setPreciseShapes(enabled: Boolean) = viewModelScope.launch {
+        settings.setPreciseShapes(settings.settings.first().region, enabled)
+    }
 
     // --- Meine Fahrten ---
 

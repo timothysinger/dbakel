@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import de.cologne.navigator.core.model.AppSettings
 import de.cologne.navigator.core.model.ThemeMode
+import de.cologne.navigator.core.model.preciseShapes
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -42,6 +43,30 @@ class SettingsRepositoryTest {
         assertEquals(setOf("TRAM:18", "BUS:136"), repo.settings.first().mapLines)
         repo.setMapLines(emptySet())
         assertEquals(emptySet<String>(), repo.settings.first().mapLines)
+    }
+
+    @Test
+    fun `Region, Linien der Karte je Region und genaue Verlaeufe`() = runTest {
+        val store = store()
+        // Auswahl von vor den Regionen gilt für Köln (VRS)
+        store.edit { it[androidx.datastore.preferences.core.stringSetPreferencesKey("map_lines")] = setOf("TRAM:1") }
+        val repo = DataStoreSettingsRepository(store)
+        assertEquals("vrs", repo.settings.first().region)
+        assertEquals(setOf("TRAM:1"), repo.settings.first().mapLines)
+
+        repo.setRegion("vrr")
+        assertEquals("vrr", repo.settings.first().region)
+        assertEquals(null, repo.settings.first().mapLines)
+        repo.setMapLines(setOf("TRAM:U18"))
+        repo.setPreciseShapes("vrr", true)
+        assertEquals(setOf("TRAM:U18"), repo.settings.first().mapLines)
+        assertEquals(true, repo.settings.first().preciseShapes)
+
+        repo.setRegion("vrs")
+        assertEquals(setOf("TRAM:1"), repo.settings.first().mapLines)
+        assertEquals(false, repo.settings.first().preciseShapes)
+        repo.setPreciseShapes("vrr", false)
+        assertEquals(emptySet<String>(), repo.settings.first().preciseShapeRegions)
     }
 
     @Test

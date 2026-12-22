@@ -10,7 +10,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** IDs aller Linien der Linienübersicht, damit Linienboxen wissen, ob sie antippbar sind. */
+/**
+ * IDs aller Linien der Linienübersicht (gewählte Region), damit Linienboxen wissen, ob sie antippbar sind.
+ * Gleichnamige Linien der Region (ID mit Ort) fehlen: eine Linienbox weiß nicht, welche gemeint ist.
+ */
 @HiltViewModel
 class KnownLinesViewModel @Inject constructor(repository: LineRepository) : ViewModel() {
     private val _ids = MutableStateFlow<Set<String>>(emptySet())
@@ -18,7 +21,7 @@ class KnownLinesViewModel @Inject constructor(repository: LineRepository) : View
 
     init {
         viewModelScope.launch {
-            _ids.value = runCatching { repository.lines().map { it.id }.toSet() }.getOrDefault(emptySet())
+            runCatching { repository.currentLines.collect { lines -> _ids.value = lines.map { it.id }.filter { '@' !in it }.toSet() } }
         }
     }
 }

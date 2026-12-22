@@ -6,7 +6,6 @@ import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * Sucht mit dem echten Transitous-API aktuelle Fahrten für einige Linien.
@@ -16,10 +15,7 @@ class LiveLinesTest {
     @Test
     fun `aktuelle Fahrten fuer Stadtbahn, S-Bahn und Bus`() = runBlocking {
         assumeTrue(System.getenv("TRANSITOUS_LIVE") == "1")
-        val repo = DefaultLineRepository(
-            { File("../../app/src/main/assets/lines.json").readText() },
-            TransitousApi(createTransitousClient(OkHttp.create())),
-        )
+        val repo = lineRepository(realRegion("vrs"), TransitousApi(createTransitousClient(OkHttp.create())))
         for (id in listOf("TRAM:1", "TRAM:18", "TRAM:5", "SUBURBAN:S12", "BUS:136")) {
             val line = repo.line(id)!!
             line.directions.forEach { d ->

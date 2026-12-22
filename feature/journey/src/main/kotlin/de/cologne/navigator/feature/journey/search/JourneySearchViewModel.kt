@@ -207,6 +207,7 @@ class JourneySearchViewModel @Inject constructor(
         suggestJob?.cancel()
         nearbyJob?.cancel()
         _form.update { it.withPlace(field, place).copy(picker = null) }
+        viewModelScope.launch { places.remember(place) }
     }
 
     /** Aktuellen Standort für das offene Feld übernehmen; vorher ggf. Berechtigung im Screen anfragen. */

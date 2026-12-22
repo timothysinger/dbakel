@@ -69,6 +69,8 @@ import de.cologne.navigator.feature.lines.tripScreen
 import de.cologne.navigator.feature.settings.SettingsRoute
 import de.cologne.navigator.feature.settings.HomeLocationRoute
 import de.cologne.navigator.feature.settings.homeLocationScreen
+import de.cologne.navigator.feature.settings.RegionPickerRoute
+import de.cologne.navigator.feature.settings.regionPickerScreen
 import de.cologne.navigator.feature.settings.settingsScreen
 
 @Composable
@@ -101,7 +103,8 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     val showBottomBar = currentDestination?.hasRoute(SettingsRoute::class) != true &&
-        currentDestination?.hasRoute(HomeLocationRoute::class) != true
+        currentDestination?.hasRoute(HomeLocationRoute::class) != true &&
+        currentDestination?.hasRoute(RegionPickerRoute::class) != true
 
     Scaffold(
         bottomBar = {
@@ -174,7 +177,10 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                 onOpenTrip = { tripId -> navController.navigate(TripRoute(tripId)) },
                 onRouteHere = { query -> navController.navigate(JourneyResultsRoute(query)) },
             )
-            linesScreen(onOpenLine = { id -> navController.navigate(LineDetailRoute(id)) })
+            linesScreen(
+                onOpenLine = { id -> navController.navigate(LineDetailRoute(id)) },
+                onPickRegion = { navController.navigate(RegionPickerRoute) },
+            )
             lineDetailScreen(
                 onBack = navController::popBackStack,
                 onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) },
@@ -185,7 +191,12 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                 onOpenStop = { stop, time, tripId -> navController.navigate(DepartureBoardRoute(stop, time, tripId)) },
             )
             alertsScreen()
-            settingsScreen(onBack = navController::popBackStack, onEditHome = { navController.navigate(HomeLocationRoute) })
+            settingsScreen(
+                onBack = navController::popBackStack,
+                onEditHome = { navController.navigate(HomeLocationRoute) },
+                onPickRegion = { navController.navigate(RegionPickerRoute) },
+            )
+            regionPickerScreen(onBack = navController::popBackStack, onPicked = navController::popBackStack)
             homeLocationScreen(onBack = navController::popBackStack, onSaved = navController::popBackStack)
         }
     }

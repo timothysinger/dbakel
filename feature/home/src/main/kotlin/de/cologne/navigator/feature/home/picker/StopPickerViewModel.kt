@@ -35,6 +35,8 @@ data class StopPickerUiState(
     /** Stadtbahnnetz zur Orientierung. */
     val railLines: List<TransitLine> = emptyList(),
     val here: GeoPoint? = null,
+    /** Mitte der gewählten Region: Ausgangspunkt ohne Standort. */
+    val regionCenter: GeoPoint? = null,
     /** Ist der Standort ermittelt (oder steht fest, dass es keinen gibt)? Dann wird die Karte eingepasst. */
     val locationKnown: Boolean = false,
     val selected: PickerStop? = null,
@@ -59,6 +61,7 @@ class StopPickerViewModel @Inject constructor(
                     isLoading = false,
                     stops = all.toPickerStops(),
                     railLines = all.filter { l -> l.line.mode == TransportMode.TRAM },
+                    regionCenter = runCatching { lines.currentRegion()?.center }.getOrNull(),
                 )
             }
         }
