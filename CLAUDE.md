@@ -55,8 +55,10 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   zurück und startet dort die Schnellsuche.
   Dieselbe Karte in der Ortsauswahl von „Route“ („Auf der Karte wählen“, `JourneyStopPickerRoute(from)`): trägt den Halt per
   `setPickedPlace` in das offene Feld ein, ohne gleich zu suchen.
-- **Uhrzeit der Suche** (`DateTimeDialog`): Ziffernblatt (Material `TimePicker`), umschaltbar auf Eintippen (`TimeInput`);
-  unter 600 dp Höhe nur Eintippen. UI-Tests nur mit dem Ziffernblatt (Textfelder in Dialogen hängen unter Robolectric).
+  Und in der Abfahrtssuche (Kartensymbol im Suchfeld, `DepartureStopPickerRoute`): öffnet direkt die Abfahrtstafel; ohne
+  Transitous-Haltestelle steht der Grund auf der Karte (`confirmStop`).
+- **Uhrzeit der Suche** (`DateTimeDialog`): nur Ziffernblatt (Material `TimePicker`), im Querformat die Zeit daneben.
+  Eintippen wurde auf Wunsch entfernt.
 - **Home** (`AppSettings.home`, nur Koordinaten): `Place.Kind.HOME`, Name „Home“. Festlegen auf `HomeLocationRoute`
   (`feature:settings`, Karte mit festem Pin in der Mitte, `RouteMap(onCameraIdle = …)`), erreichbar aus den Einstellungen,
   aus der Ortsauswahl von „Route“ und dem Home-Knopf im Feld „Wohin?“, solange nichts festgelegt ist. Danach wird Home

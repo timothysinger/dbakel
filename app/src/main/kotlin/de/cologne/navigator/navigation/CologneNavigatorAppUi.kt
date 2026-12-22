@@ -4,6 +4,8 @@ import de.cologne.navigator.feature.journey.setJourneyPrefill
 import de.cologne.navigator.feature.journey.setShownJourney
 import de.cologne.navigator.feature.home.setPickedDestination
 import de.cologne.navigator.feature.home.stopPickerScreen
+import de.cologne.navigator.feature.home.DepartureStopPickerRoute
+import de.cologne.navigator.feature.home.departureStopPickerScreen
 import de.cologne.navigator.feature.home.JourneyStopPickerRoute
 import de.cologne.navigator.feature.home.StopPickerRoute
 import de.cologne.navigator.feature.home.journeyStopPickerScreen
@@ -192,7 +194,17 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                 // Zurück in der Ergebnisliste zur zuletzt gezeigten Verbindung scrollen
                 onShowJourney = { id -> navController.previousBackStackEntry?.setShownJourney(id) },
             )
-            departuresScreen(onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) })
+            departuresScreen(
+                onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) },
+                onPickOnMap = { navController.navigate(DepartureStopPickerRoute) },
+            )
+            departureStopPickerScreen(
+                onBack = navController::popBackStack,
+                // Die Karte schließt sich dabei: Zurück aus der Abfahrtstafel führt zur Haltestellensuche
+                onOpenStop = { stop ->
+                    navController.navigate(DepartureBoardRoute(stop)) { popUpTo<DepartureStopPickerRoute> { inclusive = true } }
+                },
+            )
             departureBoardScreen(
                 onBack = navController::popBackStack,
                 onOpenTrip = { tripId -> navController.navigate(TripRoute(tripId)) },

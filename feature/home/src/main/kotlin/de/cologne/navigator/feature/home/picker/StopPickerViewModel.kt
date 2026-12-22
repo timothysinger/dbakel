@@ -6,11 +6,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.cologne.navigator.core.data.LineRepository
 import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.StopMapRepository
+import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.model.GeoBounds
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.LineStop
 import de.cologne.navigator.core.model.MapStop
 import de.cologne.navigator.core.model.Place
+import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.TransitLine
 import de.cologne.navigator.core.model.TransportMode
 import de.cologne.navigator.core.model.toPlace
@@ -36,6 +38,8 @@ data class StopPickerUiState(
     val selected: MapStop? = null,
     /** Transitous-Haltestelle zur Auswahl wird gesucht. */
     val confirming: Boolean = false,
+    /** Warum zum gewählten Halt keine Abfahrtstafel geöffnet werden kann. */
+    val error: String? = null,
 )
 
 @HiltViewModel
@@ -43,6 +47,7 @@ class StopPickerViewModel @Inject constructor(
     private val lines: LineRepository,
     private val stopMap: StopMapRepository,
     private val location: LocationProvider,
+    private val stopSearch: StopRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(StopPickerUiState())
@@ -83,7 +88,7 @@ class StopPickerViewModel @Inject constructor(
         }
     }
 
-    fun select(stop: MapStop?) = _state.update { it.copy(selected = stop) }
+    fun select(stop: MapStop?) = _state.update { it.copy(selected = stop, error = null) }
 
     /**
      * Gewählten Halt als Ziel: Transitous-Haltestelle zur Lage suchen (wie bei den Linienseiten);
@@ -96,6 +101,26 @@ class StopPickerViewModel @Inject constructor(
         _state.update { it.copy(confirming = false) }
         return resolved?.toPlace()?.copy(name = stop.name)
             ?: Place(stop.name, stop.location.lat, stop.location.lon)
+    }
+
+    /**
+     * Gewählten Halt für die Abfahrtstafel. Die braucht eine Transitous-Haltestelle; gibt es keine, steht der Grund
+     * in [StopPickerUiState.error].
+     */
+    suspend fun confirmStop(): Stop? {
+        val stop = _state.value.selected ?: return null
+        _state.update { it.copy(confirming = true, error = null) }
+        val result = runCatching { lines.resolveStop(LineStop(stop.name, stop.location.lat, stop.location.lon)) }
+        val found = result.getOrNull()?.copy(name = stop.name)
+        // Wie bei der Textsuche: in späteren Suchen weiter oben
+        if (found != null) runCatching { stopSearch.remember(found) }
+        val error = when {
+            found != null -> null
+            result.isFailure -> "Die Haltestelle konnte nicht abgerufen werden. Bitte noch einmal versuchen."
+            else -> "Zu dieser Haltestelle gibt es keine Abfahrtsdaten."
+        }
+        _state.update { it.copy(confirming = false, error = error.takeIf { _ -> it.selected == stop }) }
+        return found
     }
 
     internal companion object {

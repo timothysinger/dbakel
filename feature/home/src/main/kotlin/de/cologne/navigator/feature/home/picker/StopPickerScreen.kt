@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DepartureBoard
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -32,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -43,18 +45,21 @@ import de.cologne.navigator.core.model.GeoBounds
 import de.cologne.navigator.core.model.Line
 import de.cologne.navigator.core.model.MapStop
 import de.cologne.navigator.core.model.Place
+import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.TransportMode
 import de.cologne.navigator.core.ui.component.LineBadge
 import de.cologne.navigator.core.ui.component.fallbackColor
 import kotlinx.coroutines.launch
 
 /** Wofür der Halt gewählt wird; bestimmt nur die Texte. */
-enum class StopPickerPurpose(val title: String, val confirm: String) {
+enum class StopPickerPurpose(val title: String, val confirm: String, val icon: ImageVector) {
     /** Ziel der Schnellsuche auf dem Startscreen, danach wird sofort gesucht. */
-    QUICK_SEARCH("Ziel wählen", "Verbindung suchen"),
+    QUICK_SEARCH("Ziel wählen", "Verbindung suchen", Icons.Default.Search),
     /** Start oder Ziel in der Suchmaske von „Route“. */
-    FROM("Start wählen", "Als Start übernehmen"),
-    TO("Ziel wählen", "Als Ziel übernehmen"),
+    FROM("Start wählen", "Als Start übernehmen", Icons.Default.Check),
+    TO("Ziel wählen", "Als Ziel übernehmen", Icons.Default.Check),
+    /** Haltestellensuche im Bereich „Abfahrten“, danach öffnet sich die Abfahrtstafel. */
+    DEPARTURES("Haltestelle wählen", "Abfahrten anzeigen", Icons.Default.DepartureBoard),
 }
 
 /** Halt auf der Karte wählen: antippen, dann bestätigen. */
@@ -74,6 +79,25 @@ fun StopPickerScreen(
         onSelect = viewModel::select,
         onViewportChange = viewModel::onViewportChange,
         onConfirm = { scope.launch { viewModel.confirm()?.let(onPicked) } },
+    )
+}
+
+/** Halt auf der Karte wählen und seine Abfahrten öffnen. */
+@Composable
+fun DepartureStopPickerScreen(
+    onBack: () -> Unit,
+    onOpenStop: (Stop) -> Unit,
+    viewModel: StopPickerViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    StopPickerContent(
+        state = state,
+        purpose = StopPickerPurpose.DEPARTURES,
+        onBack = onBack,
+        onSelect = viewModel::select,
+        onViewportChange = viewModel::onViewportChange,
+        onConfirm = { scope.launch { viewModel.confirmStop()?.let(onOpenStop) } },
     )
 }
 
@@ -158,7 +182,7 @@ internal fun StopPickerContent(
                     )
                 }
             } else {
-                SelectedStopCard(selected, purpose, state.confirming, onConfirm, Modifier.align(Alignment.BottomCenter))
+                SelectedStopCard(selected, purpose, state.confirming, state.error, onConfirm, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -166,7 +190,7 @@ internal fun StopPickerContent(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SelectedStopCard(stop: MapStop, purpose: StopPickerPurpose, confirming: Boolean, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
+private fun SelectedStopCard(stop: MapStop, purpose: StopPickerPurpose, confirming: Boolean, error: String?, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth().testTag("pickedStop"),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -178,6 +202,7 @@ private fun SelectedStopCard(stop: MapStop, purpose: StopPickerPurpose, confirmi
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 stop.lines.forEach { LineBadge(it, openable = false) }
             }
+            if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             Button(
                 onClick = onConfirm,
                 enabled = !confirming,
@@ -186,8 +211,7 @@ private fun SelectedStopCard(stop: MapStop, purpose: StopPickerPurpose, confirmi
                 if (confirming) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 } else {
-                    val icon = if (purpose == StopPickerPurpose.QUICK_SEARCH) Icons.Default.Search else Icons.Default.Check
-                    Icon(icon, contentDescription = null)
+                    Icon(purpose.icon, contentDescription = null)
                 }
                 Text(purpose.confirm, Modifier.padding(start = 8.dp))
             }

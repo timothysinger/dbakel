@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -52,6 +53,8 @@ import de.cologne.navigator.core.ui.format.formatDistance
 @Composable
 fun StopSearchScreen(
     onOpenStop: (Stop) -> Unit,
+    /** Haltestelle auf der Karte wählen. */
+    onPickOnMap: () -> Unit,
     viewModel: StopSearchViewModel = hiltViewModel(),
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
@@ -80,6 +83,7 @@ fun StopSearchScreen(
         },
         onRefreshNearby = viewModel::loadNearby,
         onRetrySearch = viewModel::retrySearch,
+        onPickOnMap = onPickOnMap,
     )
 }
 
@@ -95,6 +99,7 @@ internal fun StopSearchContent(
     onRefreshNearby: () -> Unit,
     modifier: Modifier = Modifier,
     onRetrySearch: () -> Unit = {},
+    onPickOnMap: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize()) {
         OutlinedTextField(
@@ -107,9 +112,14 @@ internal fun StopSearchContent(
             placeholder = { Text("Haltestelle suchen") },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Default.Clear, contentDescription = "Suche löschen")
+                Row {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { onQueryChange("") }) {
+                            Icon(Icons.Default.Clear, contentDescription = "Suche löschen")
+                        }
+                    }
+                    IconButton(onClick = onPickOnMap, modifier = Modifier.testTag("pickStopOnMap")) {
+                        Icon(Icons.Default.Map, contentDescription = "Auf der Karte wählen")
                     }
                 }
             },

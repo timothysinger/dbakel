@@ -486,6 +486,17 @@ class NavigationTest {
     }
 
     @Test
+    fun `Karte in der Abfahrtssuche, Zurueck fuehrt wieder zur Suche`() {
+        setContent()
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onNodeWithTag("pickStopOnMap").performClick()
+        waitFor("Kartenseite") { composeRule.onAllNodesWithTagExists("stopPicker") }
+        composeRule.onNodeWithText("Haltestelle wählen").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor("Haltestellensuche") { composeRule.onAllNodesWithTagExists("stopSearchField") }
+    }
+
+    @Test
     fun `Uhrzeit der Suche auf dem Ziffernblatt`() {
         setContent()
         openTab(TopLevelDestination.JOURNEY)
