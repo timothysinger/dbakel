@@ -231,7 +231,14 @@ object FakeDataModule {
     @Provides
     @Singleton
     fun stopMap(): StopMapRepository = object : StopMapRepository {
-        override suspend fun stops(bounds: GeoBounds, withBus: Boolean) = emptyList<MapStop>()
+        override suspend fun stops(bounds: GeoBounds, withBus: Boolean) = listOf(
+            // Mehr Linien, als in eine Zeile passen
+            MapStop(
+                TEST_NEUMARKT.name, GeoPoint(TEST_NEUMARKT.lat, TEST_NEUMARKT.lon),
+                listOf("1", "3", "4", "7", "9", "16", "18").map { Line(it, TransportMode.TRAM, 0xFFE1081C, 0xFFFFFFFF) } +
+                    Line("S12", TransportMode.SUBURBAN) + listOf("136", "146").map { Line(it, TransportMode.BUS) },
+            ),
+        ).filter { it.location in bounds }
     }
 
     @Provides

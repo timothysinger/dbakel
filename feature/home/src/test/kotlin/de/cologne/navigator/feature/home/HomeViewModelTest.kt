@@ -2,7 +2,7 @@ package de.cologne.navigator.feature.home
 
 import de.cologne.navigator.core.data.AlertRepository
 import de.cologne.navigator.core.data.AlertsSnapshot
-import de.cologne.navigator.core.data.DepartureRepository
+import de.cologne.navigator.core.data.StopMapRepository
 import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.data.JourneyRepository
 import de.cologne.navigator.core.data.LocationProvider
@@ -10,7 +10,9 @@ import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.model.AlertSource
-import de.cologne.navigator.core.model.Departure
+import de.cologne.navigator.core.model.GeoBounds
+import de.cologne.navigator.core.model.MapStop
+import de.cologne.navigator.core.model.location
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Journey
 import de.cologne.navigator.core.data.tracking.TrackedJourney
@@ -74,9 +76,6 @@ private fun journey(id: String, inMinutes: Int, line: Line, cancelled: Boolean =
     )
 }
 
-private fun departure(line: Line, inMinutes: Int) =
-    Departure("t$inMinutes", line, "Ziel", NOW + inMinutes.minutes, NOW + inMinutes.minutes, true, false, null)
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
 
@@ -109,14 +108,18 @@ class HomeViewModelTest {
         override suspend fun rename(stopId: String, name: String) = Unit
         override suspend fun reorder(stopIds: List<String>) = Unit
     }
-    private val departures = object : DepartureRepository {
-        override suspend fun departures(stopId: String, time: kotlinx.datetime.Instant?): List<Departure> =
-            if (stopId == "kaputt") error("offline")
-            else listOf(departure(L18, -5), departure(L18, 2), departure(L3, 4), departure(L18, 9), departure(L3, 12))
+    private var nearbyRequests = 0
+    private val stopMap = object : StopMapRepository {
+        override suspend fun stops(bounds: GeoBounds, withBus: Boolean) =
+            listOf(MapStop("Köln Neumarkt", NEUMARKT.location, listOf(L3, L18, Line("136", TransportMode.BUS), Line("S12", TransportMode.SUBURBAN))))
+                .filter { it.location in bounds }
     }
     private val stops = object : StopRepository {
         override suspend fun search(query: String) = emptyList<Stop>()
-        override suspend fun nearby(point: GeoPoint) = listOf(HBF, NEUMARKT)
+        override suspend fun nearby(point: GeoPoint): List<Stop> {
+            nearbyRequests++
+            return listOf(HBF, NEUMARKT)
+        }
     }
     private val journeys = object : JourneyRepository {
         override suspend fun search(query: JourneyQuery, cursor: String?): JourneyPage {
@@ -164,7 +167,7 @@ class HomeViewModelTest {
         override suspend fun setHome(point: GeoPoint?) { settingsState.value = settingsState.value.copy(home = point) }
     }
 
-    private fun viewModel() = HomeViewModel(savedRepo, favoritesRepo, departures, stops, journeys, alerts, location, clock, places, tracked, settings)
+    private fun viewModel() = HomeViewModel(savedRepo, favoritesRepo, stopMap, stops, journeys, alerts, location, clock, places, tracked, settings)
 
     @Test
     fun `Schnellsuche schlaegt Ziele vor, ohne Standort abzufragen`() = runTest(main.dispatcher) {
@@ -282,27 +285,19 @@ class HomeViewModelTest {
         val hints = vm.state.value.alertHints
         assertEquals(listOf("kvb:18"), hints.map { it.first.id })
         assertEquals("Zur Arbeit", hints.single().second)
-        assertTrue("TRAM:7" in vm.state.value.linesWithAlerts)
     }
 
     @Test
-    fun `Favoriten zeigen die naechsten drei Abfahrten, Fehler pro Haltestelle`() = runTest(main.dispatcher) {
-        favoriteStops.value = listOf(NEUMARKT, Stop("kaputt", "Kaputt", 50.0, 6.0))
+    fun `Favoriten zeigen alle Linien ohne Abfrage, S-Bahn zuerst`() = runTest(main.dispatcher) {
+        favoriteStops.value = listOf(NEUMARKT, HBF)
         val vm = viewModel()
-        vm.refresh()
-        val (neumarkt, kaputt) = vm.state.value.favorites
-        val loaded = neumarkt.departures as DeparturesPreview.Loaded
-        // Bereits abgefahrene fallen weg
-        assertEquals(listOf(2, 4, 9), loaded.departures.map { ((it.scheduledTime - NOW).inWholeMinutes).toInt() })
-        assertEquals(DeparturesPreview.Unavailable, kaputt.departures)
-    }
+        assertEquals(listOf("S12", "3", "18", "136"), vm.state.value.favorites.first().lines!!.map { it.name })
+        assertEquals("unbekannter Halt", emptyList<Line>(), vm.state.value.favorites.last().lines)
 
-    @Test
-    fun `neuer Favorit laedt seine Abfahrten sofort`() = runTest(main.dispatcher) {
-        val vm = viewModel()
-        vm.refresh()
-        favoriteStops.value = listOf(NEUMARKT)
-        assertTrue(vm.state.value.favorites.single().departures is DeparturesPreview.Loaded)
+        // Umbenannt: Zuordnung über die Lage; später hinzugefügt: Linien sofort da
+        favoriteStops.value = listOf(HBF, NEUMARKT.copy(id = "neu", name = "Arbeit"))
+        assertEquals(4, vm.state.value.favorites.last().lines!!.size)
+        assertTrue(queries.isEmpty())
     }
 
     @Test
@@ -316,7 +311,17 @@ class HomeViewModelTest {
         vm.refresh()
         val nearby = vm.state.value.nearby as NearbySection.Loaded
         assertEquals(listOf("Köln Neumarkt", "Köln Hbf"), nearby.stops.map { it.stop.name })
-        assertEquals(2, (nearby.stops.first().departures as DeparturesPreview.Loaded).departures.size)
+        assertEquals(listOf("S12", "3", "18", "136"), nearby.stops.first().lines!!.map { it.name })
+
+        // Kaum bewegt: keine neue Abfrage; weiter weg oder von Hand aktualisiert: neu
+        assertEquals(1, nearbyRequests)
+        vm.refresh()
+        assertEquals(1, nearbyRequests)
+        vm.refresh(userInitiated = true)
+        assertEquals(2, nearbyRequests)
+        here = GeoPoint(50.943, 6.9587)
+        vm.refresh()
+        assertEquals(3, nearbyRequests)
     }
 
     @Test

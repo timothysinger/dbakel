@@ -1,6 +1,7 @@
 package de.cologne.navigator.core.data
 
 import de.cologne.navigator.core.model.GeoBounds
+import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.TransportMode
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -42,6 +43,18 @@ class StopMapRepositoryTest {
         listOf("Köln Neumarkt", "Essen Hbf").forEach { assertTrue(it, it in names) }
         assertTrue("Berlin", repo.stops(GeoBounds(52.50, 13.35, 52.54, 13.43), withBus = true).any { !it.rail })
         assertTrue("München", repo.stops(GeoBounds(48.12, 11.54, 48.16, 11.60), withBus = false).isNotEmpty())
+    }
+
+    @Test
+    fun `Linien eines Halts, S-Bahn vor Stadtbahn vor Bus`() = runTest {
+        val neumarkt = GeoPoint(50.9358, 6.9477)
+        assertEquals(listOf("1", "3", "4", "7", "9", "16", "18", "136", "146"), repo.linesAt("Köln Neumarkt", neumarkt).map { it.name })
+        // Umbenannter Favorit: nächster Halt
+        assertEquals(repo.linesAt("Köln Neumarkt", neumarkt), repo.linesAt("Arbeit", neumarkt))
+        val chorweiler = repo.linesAt("Köln Chorweiler", GeoPoint(51.0215, 6.8975)).map { it.mode }
+        assertEquals(listOf(TransportMode.SUBURBAN, TransportMode.TRAM, TransportMode.BUS), chorweiler.distinct())
+        // In der Nordsee: nichts in der Nähe
+        assertTrue(repo.linesAt("Nirgendwo", GeoPoint(54.5, 7.0)).isEmpty())
     }
 
     @Test

@@ -147,6 +147,10 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   Violett #5B3FA8. Vektor in `drawable/ic_launcher_foreground.xml` (adaptives Icon). Das frühere KI-Icon lehnte sich an
   eine fremde App an und wurde samt Historie entfernt – nicht wieder einchecken.
 - Linienboxen mit U-Symbol (Stadtbahn) bzw. S-Symbol (S-Bahn, ohne doppeltes „S“) in der Box.
+- Startscreen: gespeicherte Suchen nur mit Namen (ohne Start/Ziel) und nächster Verbindung. „Abfahrten (Favoriten)“ und
+  „Abfahrten (In der Nähe)“ ohne Abfahrtsabfragen: nur Name und Linien (S-Bahn, Stadtbahn, Regionalzug, Bus) in genau einer Zeile,
+  der Rest als „+N“ (`LineBadgeRow`, nicht antippbar). Linien offline über `StopMapRepository.linesAt`; „In der Nähe“ fragt
+  Transitous nur nach 50 m Bewegung oder beim Aktualisieren von Hand neu.
 - Hinweis ohne Echtzeit: gelb, Text „Keine Live-Daten“.
 - Startscreen und Einstellungen beginnen auf derselben Höhe wie die anderen Seiten (`consumeWindowInsets` am `NavHost`).
 - Nicht gewünscht: Aufzugsdaten, KVB-Rad, Standard-Optionen der Suche in den Einstellungen (Optionen nur in der Suche).

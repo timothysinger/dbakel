@@ -27,6 +27,7 @@ import de.cologne.navigator.core.data.NetworkMonitor
 import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.ThemeMode
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollToNode
 import kotlinx.coroutines.flow.first
@@ -418,10 +419,10 @@ class NavigationTest {
         }
         setContent()
         waitFor("Karte der gespeicherten Suche") { composeRule.onAllNodesWithTagExists("homeSaved:$SAVED_NAME") }
-        // Nächste Verbindung und Abfahrten am Favoriten sind geladen
-        waitFor("Abfahrten am Favoriten") {
+        // Nächste Verbindung und Linien am Favoriten sind geladen
+        waitFor("Linien am Favoriten") {
             runCatching { composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeFavorite:Köln Neumarkt")) }.isSuccess &&
-                composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark")
+                composeRule.onAllNodes(hasContentDescription("Linien: S-Bahn S12", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onRoot().captureRoboImage("screenshots/17_start_mit_daten.png")
 
@@ -547,7 +548,7 @@ class NavigationTest {
         // Bei großer Schrift liegt der Favorit unterhalb des sichtbaren Bereichs
         waitFor("Favorit nach Scrollen") {
             runCatching { composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeFavorite:Köln Neumarkt")) }.isSuccess &&
-                composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark")
+                composeRule.onAllNodes(hasContentDescription("Linien: S-Bahn S12", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onRoot().captureRoboImage("screenshots/21b_start_grosse_schrift_favorit.png")
         composeRule.onNodeWithTag("homeFavorite:Köln Neumarkt").performClick()

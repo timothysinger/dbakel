@@ -4,16 +4,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.cologne.navigator.core.data.AlertRepository
-import de.cologne.navigator.core.data.DepartureRepository
 import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.data.JourneyRepository
 import de.cologne.navigator.core.data.LocationProvider
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
+import de.cologne.navigator.core.data.StopMapRepository
 import de.cologne.navigator.core.data.StopRepository
 import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.data.tracking.TrackedJourneyRepository
-import de.cologne.navigator.core.model.Departure
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Journey
 import de.cologne.navigator.core.model.JourneyQuery
@@ -32,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -40,7 +40,6 @@ import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 /** Nächste Verbindung einer gespeicherten Suche. */
 sealed interface ConnectionPreview {
@@ -59,15 +58,10 @@ data class SavedSearchCard(
     val alerts: List<ServiceAlert> = emptyList(),
 )
 
-sealed interface DeparturesPreview {
-    data object Loading : DeparturesPreview
-    data object Unavailable : DeparturesPreview
-    data class Loaded(val departures: List<Departure>) : DeparturesPreview
-}
-
 data class StopCard(
     val stop: Stop,
-    val departures: DeparturesPreview = DeparturesPreview.Loading,
+    /** Linien an der Haltestelle aus den Daten der App; `null`, solange sie gelesen werden. */
+    val lines: List<Line>? = null,
     val distanceMeters: Double? = null,
 )
 
@@ -100,8 +94,6 @@ data class HomeUiState(
     val myTrips: List<Journey> = emptyList(),
     val favorites: List<StopCard> = emptyList(),
     val nearby: NearbySection = NearbySection.NoPermission,
-    /** Linien mit aktueller Meldung (IDs wie `TRAM:18`). */
-    val linesWithAlerts: Set<String> = emptySet(),
     val isRefreshing: Boolean = false,
     /** Wird gerade der Standort für eine gespeicherte Suche ermittelt? */
     val locating: Boolean = false,
@@ -122,7 +114,7 @@ data class HomeUiState(
 class HomeViewModel @Inject constructor(
     private val savedSearches: SavedSearchRepository,
     private val favorites: FavoriteStopsRepository,
-    private val departures: DepartureRepository,
+    private val stopMap: StopMapRepository,
     private val stops: StopRepository,
     private val journeys: JourneyRepository,
     private val alerts: AlertRepository,
@@ -140,7 +132,6 @@ class HomeViewModel @Inject constructor(
 
     private var alertIds: Map<String, List<ServiceAlert>> = emptyMap()
     private var savedJob: Job? = null
-    private var favoritesJob: Job? = null
     private var nearbyJob: Job? = null
 
     /** Erstes Laden ist angestoßen; danach lädt jede neue Karte ihre Daten sofort. */
@@ -165,12 +156,15 @@ class HomeViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            favorites.observeFavorites().distinctUntilChanged().collect { list ->
+            favorites.observeFavorites().distinctUntilChanged().collectLatest { list ->
                 _state.update { s ->
                     val old = s.favorites.associateBy { it.stop.id }
                     s.copy(favorites = list.map { stop -> old[stop.id]?.copy(stop = stop) ?: StopCard(stop) })
                 }
-                if (started) loadFavoriteDepartures(onlyMissing = true)
+                _state.value.favorites.filter { it.lines == null }.forEach { card ->
+                    val lines = linesAt(card.stop)
+                    _state.update { s -> s.copy(favorites = s.favorites.map { if (it.stop.id == card.stop.id) it.copy(lines = lines) else it }) }
+                }
             }
         }
     }
@@ -196,8 +190,7 @@ class HomeViewModel @Inject constructor(
             coroutineScope {
                 launch { loadAlerts(force = userInitiated) }
                 launch { loadSavedPreviews(onlyMissing = false)?.join() }
-                launch { loadFavoriteDepartures(onlyMissing = false)?.join() }
-                if (location.hasPermission()) launch { loadNearby().join() }
+                if (location.hasPermission()) launch { loadNearby(force = userInitiated).join() }
             }
             _state.update { it.copy(isRefreshing = false, lastUpdated = clock.now()) }
         }
@@ -208,7 +201,6 @@ class HomeViewModel @Inject constructor(
         alertIds = list.flatMap { a -> a.lines.map { it.id to a } }.groupBy({ it.first }, { it.second })
         _state.update { s ->
             s.copy(
-                linesWithAlerts = alertIds.keys,
                 savedSearches = s.savedSearches.map { it.copy(alerts = alertsFor(it.preview)) },
             )
         }
@@ -339,34 +331,19 @@ class HomeViewModel @Inject constructor(
 
     fun hasLocationPermission() = location.hasPermission()
 
-    // --- Favoriten ---
-
-    private fun loadFavoriteDepartures(onlyMissing: Boolean): Job? {
-        val cards = _state.value.favorites.filter { !onlyMissing || it.departures == DeparturesPreview.Loading }
-        if (cards.isEmpty()) return null
-        if (!onlyMissing) favoritesJob?.cancel()
-        return viewModelScope.launch {
-            cards.map { card ->
-                async {
-                    val preview = departuresAt(card.stop, FAVORITE_DEPARTURES)
-                    _state.update { s ->
-                        s.copy(favorites = s.favorites.map { if (it.stop.id == card.stop.id) it.copy(departures = preview) else it })
-                    }
-                }
-            }.awaitAll()
-        }.also { favoritesJob = it }
-    }
-
-    private suspend fun departuresAt(stop: Stop, count: Int): DeparturesPreview {
-        val list = runCatching { departures.departures(stop.id) }.getOrNull() ?: return DeparturesPreview.Unavailable
-        val now = clock.now()
-        return DeparturesPreview.Loaded(list.filter { it.estimatedTime >= now - 30.seconds }.take(count))
-    }
+    /** Linien an einer Haltestelle, ohne Netz. */
+    private suspend fun linesAt(stop: Stop): List<Line> = stopMap.linesAt(stop.name, stop.location)
 
     // --- In der Nähe ---
 
-    /** Nach erteilter Standortberechtigung oder zum Aktualisieren aufrufen. */
-    fun loadNearby(): Job {
+    /** Standort, für den „In der Nähe“ zuletzt ermittelt wurde. */
+    private var nearbyPoint: GeoPoint? = null
+
+    /**
+     * Nach erteilter Standortberechtigung oder zum Aktualisieren aufrufen. Wer sich kaum bewegt hat, behält die
+     * Liste ohne neue Abfrage, außer mit [force].
+     */
+    fun loadNearby(force: Boolean = false): Job {
         nearbyJob?.cancel()
         return viewModelScope.launch {
             if (!location.hasPermission()) {
@@ -375,35 +352,29 @@ class HomeViewModel @Inject constructor(
             }
             if (_state.value.nearby !is NearbySection.Loaded) _state.update { it.copy(nearby = NearbySection.Loading) }
             val here = location.currentLocation()
+            val unmoved = here != null && nearbyPoint?.let { it.distanceTo(here) < NEARBY_MOVED_METERS } == true
+            if (!force && unmoved && _state.value.nearby is NearbySection.Loaded) return@launch
             val found = here?.let { point ->
                 runCatching { stops.nearby(point) }.getOrNull()
                     ?.map { StopCard(it, distanceMeters = point.distanceTo(it.location)) }
                     ?.sortedBy { it.distanceMeters }
                     ?.take(MAX_NEARBY)
+                    ?.map { it.copy(lines = linesAt(it.stop)) }
             }
             if (found == null) {
                 _state.update { it.copy(nearby = NearbySection.Unavailable) }
                 return@launch
             }
+            nearbyPoint = here
             _state.update { it.copy(nearby = NearbySection.Loaded(found)) }
-            found.map { card ->
-                async {
-                    val preview = departuresAt(card.stop, NEARBY_DEPARTURES)
-                    _state.update { s ->
-                        val loaded = s.nearby as? NearbySection.Loaded ?: return@update s
-                        s.copy(nearby = NearbySection.Loaded(loaded.stops.map { if (it.stop.id == card.stop.id) it.copy(departures = preview) else it }))
-                    }
-                }
-            }.awaitAll()
         }.also { nearbyJob = it }
     }
 
     internal companion object {
         const val SEARCH_DEBOUNCE_MS = 300L
         const val MIN_QUERY_LENGTH = 2
-        const val FAVORITE_DEPARTURES = 3
-        const val NEARBY_DEPARTURES = 2
         const val MAX_NEARBY = 3
+        const val NEARBY_MOVED_METERS = 50.0
         val STALE_AFTER = 1.minutes
         val LOCATION_MAX_AGE = 2.minutes
     }

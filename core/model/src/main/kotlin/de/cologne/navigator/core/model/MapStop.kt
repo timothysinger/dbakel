@@ -19,6 +19,9 @@ data class GeoBounds(val south: Double, val west: Double, val north: Double, val
     operator fun contains(p: GeoPoint) = p.lat in south..north && p.lon in west..east
     operator fun contains(b: GeoBounds) = b.south >= south && b.north <= north && b.west >= west && b.east <= east
 
+    /** Auf jeder Seite um so viel Grad größer. */
+    fun padded(degrees: Double) = GeoBounds(south - degrees, west - degrees, north + degrees, east + degrees)
+
     /** Auf jeder Seite um diesen Anteil größer, damit beim Verschieben schon etwas da ist. */
     fun expanded(share: Double): GeoBounds {
         val dLat = (north - south) * share

@@ -97,7 +97,7 @@ Navigation über eine untere Leiste mit fünf Bereichen: **Start · Route · Abf
 ### 4.1 Start
 Der Einstieg für den Alltag, alles mit einem Tippen erreichbar.
 - **Gespeicherte Suchen** als Karten, z. B. „Zuhause → Arbeit“. Ein Tippen startet die Suche mit „Jetzt“ als Zeit; jede Karte zeigt schon die nächste Abfahrt.
-- **Favoriten-Haltestellen** mit den nächsten 2–3 Abfahrten direkt in der Karte
+- **Favoriten-Haltestellen** mit ihren Linien in einer Zeile (auf Wunsch ohne Abfahrten)
 - **In der Nähe**: die 3–5 nächsten Haltestellen per GPS mit Entfernung und nächsten Abfahrten
 - **Meldungs-Hinweis** oben, falls eine Störung eine gespeicherte Strecke oder Favoriten-Linie betrifft
 - Suchfeld „Wohin?“ springt direkt in die Verbindungssuche
@@ -176,7 +176,7 @@ Abweichungen vom ursprünglichen Plan, die schon umgesetzt sind:
 - Linienverläufe kommen live aus einer aktuellen Fahrt (Transitous) und werden gespeichert; Liniendaten fest in der App
   (`regions/<id>.json`, je Verkehrsverbund bzw. Kreis ohne Verbund, deutschlandweit).
 - Startscreen: Meldungshinweis nur für Linien der nächsten Verbindung einer gespeicherten Suche (es gibt keine
-  „Favoriten-Linien“); an Favoriten und „In der Nähe“ markiert ein Warnsymbol Abfahrten mit Meldung.
+  „Favoriten-Linien“); Favoriten und „In der Nähe“ zeigen nur noch Linien, ohne Meldungssymbol.
 - Startscreen „Wohin?“: Schnellsuche nur fürs Ziel direkt auf dem Startscreen; „Verbindung suchen“ zeigt ab
   dem aktuellen Standort direkt die Ergebnisliste (Tab „Route“ markiert), ohne die Suchmaske.
 - Einstellungen ohne Standard-Optionen für die Suche (auf Wunsch des Nutzers): Die Optionen stehen nur in der

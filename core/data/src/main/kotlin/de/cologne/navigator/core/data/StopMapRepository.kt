@@ -6,6 +6,7 @@ import de.cologne.navigator.core.model.GeoBounds
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Line
 import de.cologne.navigator.core.model.MapStop
+import de.cologne.navigator.core.model.TransportMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -25,6 +26,25 @@ import kotlin.math.floor
 interface StopMapRepository {
     /** Halte in [bounds]: alle mit Bahnverkehr, reine Bushalte nur [withBus] (dafür muss der Ausschnitt klein sein). */
     suspend fun stops(bounds: GeoBounds, withBus: Boolean): List<MapStop>
+
+    /**
+     * Alle Linien an einer Haltestelle, sortiert: S-Bahn, Stadtbahn, Regionalzug, Bus. Zugeordnet wird über den Namen
+     * in der Nähe, sonst (umbenannte Favoriten, andere Schreibweise) der nächste Halt. Leer, wenn keiner passt.
+     */
+    suspend fun linesAt(name: String, location: GeoPoint): List<Line> {
+        val near = stops(GeoBounds(location.lat, location.lon, location.lat, location.lon).padded(SAME_NAME_DEGREES), withBus = true)
+        val matches = near.filter { it.name == name }.ifEmpty {
+            listOfNotNull(near.minByOrNull { it.location.distanceTo(location) }?.takeIf { it.location.distanceTo(location) <= NEAREST_METERS })
+        }
+        return matches.flatMap { it.lines }.distinctBy { it.mode to it.name }.sortedBy { LINE_ORDER.indexOf(it.mode) }
+    }
+
+    private companion object {
+        /** Gut 400 m nach Norden und Süden, etwa 300 m nach Osten und Westen. */
+        const val SAME_NAME_DEGREES = 0.004
+        const val NEAREST_METERS = 150.0
+        val LINE_ORDER = listOf(TransportMode.SUBURBAN, TransportMode.TRAM, TransportMode.REGIONAL, TransportMode.BUS)
+    }
 }
 
 /** Dateien aus `assets/stops` (erzeugt von `tools/gtfs-import/build_stops.py`); `null`, wenn es die Kachel nicht gibt. */
