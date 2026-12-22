@@ -1,5 +1,8 @@
 package de.cologne.navigator.feature.departures.board
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.PaddingValues
+import de.cologne.navigator.core.ui.component.groupedItem
 import de.cologne.navigator.core.model.JourneyQuery
 import androidx.compose.material.icons.filled.Directions
 import kotlinx.coroutines.launch
@@ -26,7 +29,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -38,7 +40,6 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -199,7 +200,7 @@ internal fun DepartureBoardContent(
                     CircularProgressIndicator()
                 }
                 state.departures.isEmpty() -> EmptyState(hasError = state.hasError, onRetry = onRefresh)
-                else -> LazyColumn(Modifier.fillMaxSize().testTag("departureList")) {
+                else -> LazyColumn(Modifier.fillMaxSize().testTag("departureList"), contentPadding = PaddingValues(top = 4.dp, bottom = 24.dp)) {
                     if (state.locationError) {
                         item {
                             Text(
@@ -214,15 +215,16 @@ internal fun DepartureBoardContent(
                     if (state.availableModes.size > 1) {
                         item { ModeFilter(state.availableModes, state.selectedModes, onToggleMode) }
                     }
-                    items(state.visibleDepartures, key = { it.tripId + it.scheduledTime }) { departure ->
+                    itemsIndexed(state.visibleDepartures, key = { _, it -> it.tripId + it.scheduledTime }) { index, departure ->
                         DepartureRow(
                             departure,
                             now,
+                            index = index,
+                            count = state.visibleDepartures.size,
                             hasAlert = "${departure.line.mode}:${departure.line.name}" in state.linesWithAlerts,
                             onClick = { onOpenTrip(departure.tripId) },
                             highlighted = departure.tripId == state.highlightTripId,
                         )
-                        HorizontalDivider(Modifier.padding(start = 96.dp))
                     }
                 }
             }
@@ -254,7 +256,7 @@ private fun ModeFilter(
     onToggle: (TransportMode) -> Unit,
 ) {
     LazyRow(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(modes) { mode ->
@@ -272,6 +274,9 @@ private fun ModeFilter(
 internal fun DepartureRow(
     departure: Departure,
     now: Instant,
+    /** Stelle in der Liste, für die runden Ecken der Gruppe. */
+    index: Int = 0,
+    count: Int = 1,
     hasAlert: Boolean = false,
     onClick: () -> Unit = {},
     /** Die Fahrt, von der aus die Tafel geöffnet wurde. */
@@ -294,19 +299,20 @@ internal fun DepartureRow(
 
     Row(
         modifier = Modifier
-            .fillMaxWidth()
+            .groupedItem(index, count)
             .then(if (highlighted) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier)
             .clickable(onClick = onClick)
             .testTag("departure:${departure.line.name}:${departure.headsign}")
             .semantics(mergeDescendants = true) { contentDescription = description }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LineBadge(departure.line, Modifier.widthIn(min = 80.dp))
+        LineBadge(departure.line, Modifier.widthIn(min = 60.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(
                 departure.headsign,
                 style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textDecoration = if (departure.isCancelled) TextDecoration.LineThrough else null,
@@ -332,8 +338,7 @@ internal fun DepartureRow(
                 Text(
                     relativeDeparture(departure.estimatedTime, now),
                     color = timeColor,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMedium,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

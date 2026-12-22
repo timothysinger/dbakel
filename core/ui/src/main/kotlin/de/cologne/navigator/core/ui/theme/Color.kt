@@ -1,19 +1,33 @@
 package de.cologne.navigator.core.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
-/** Rot im Stil des Kölner ÖPNV, Primärfarbe der App. */
-internal val CologneRed = Color(0xFFE2001A)
-internal val CologneRedDark = Color(0xFFFF5A5F)
+/**
+ * Farben des App-Icons. [Violet] ist die Primärfarbe und steht im hellen wie im dunklen Design auf gefüllten
+ * Flächen (Kopf des Startscreens, Hauptknöpfe, gewählter Tab), darauf immer [OnViolet].
+ */
+object BrandColors {
+    /** Hintergrund des Icons (`ic_launcher_background`). */
+    val Violet = Color(0xFF5B3FA8)
+    val OnViolet = Color.White
+    /** Schneckenhaus. */
+    val Yellow = Color(0xFFFFC233)
+    val OnYellow = Color(0xFF2B1D00)
+}
 
 /** `true`, wenn das aktuelle Farbschema dunkel ist. */
 @Composable
 @ReadOnlyComposable
 fun isDarkScheme(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+/** Fläche von Karten, Listengruppen und Sheets; hebt sich vom getönten Hintergrund ab. */
+val ColorScheme.card: Color
+    get() = if (background.luminance() < 0.5f) surfaceContainer else surfaceContainerLowest
 
 /**
  * Farben für Echtzeit-Angaben, im hellen und dunklen Design jeweils mit mindestens 4,5 : 1 Kontrast

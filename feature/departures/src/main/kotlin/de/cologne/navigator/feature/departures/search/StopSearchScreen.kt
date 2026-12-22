@@ -1,5 +1,15 @@
 package de.cologne.navigator.feature.departures.search
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.statusBarsPadding
+import de.cologne.navigator.core.ui.component.ScreenTitle
+import de.cologne.navigator.core.ui.component.groupedItem
+import de.cologne.navigator.core.ui.component.IconBadge
+import de.cologne.navigator.core.ui.component.SearchField
+import de.cologne.navigator.core.ui.component.groupedListColors
 import androidx.compose.runtime.getValue
 import de.cologne.navigator.core.ui.component.StatusMessage
 import de.cologne.navigator.core.ui.component.ErrorMessage
@@ -17,29 +27,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -101,18 +104,18 @@ internal fun StopSearchContent(
     onRetrySearch: () -> Unit = {},
     onPickOnMap: () -> Unit = {},
 ) {
-    Column(modifier.fillMaxSize()) {
-        OutlinedTextField(
+    Column(modifier.fillMaxSize().statusBarsPadding()) {
+        ScreenTitle("Wann fährt’s?")
+        SearchField(
             value = query,
             onValueChange = onQueryChange,
+            placeholder = "Haltestelle suchen",
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
                 .testTag("stopSearchField"),
-            placeholder = { Text("Haltestelle suchen") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             trailingIcon = {
-                Row {
+                Row(Modifier.padding(end = 4.dp)) {
                     if (query.isNotEmpty()) {
                         IconButton(onClick = { onQueryChange("") }) {
                             Icon(Icons.Default.Clear, contentDescription = "Suche löschen")
@@ -123,11 +126,9 @@ internal fun StopSearchContent(
                     }
                 }
             },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         )
 
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             when (search) {
                 SearchState.Idle -> {
                     favoritesSection(favorites, onOpenStop)
@@ -141,8 +142,8 @@ internal fun StopSearchContent(
                     if (search.stops.isEmpty()) {
                         item { StatusMessage("Keine Haltestelle gefunden", detail = "Bitte den Namen anders schreiben, z. B. „Neumarkt“ statt „Neum.“.") }
                     }
-                    items(search.stops, key = { it.id }) { stop ->
-                        StopRow(stop = stop, onClick = { onOpenStop(stop) })
+                    itemsIndexed(search.stops, key = { _, it -> it.id }) { index, stop ->
+                        StopRow(stop = stop, index = index, count = search.stops.size, onClick = { onOpenStop(stop) })
                     }
                 }
             }
@@ -153,11 +154,13 @@ internal fun StopSearchContent(
 private fun LazyListScope.favoritesSection(favorites: List<Stop>, onOpenStop: (Stop) -> Unit) {
     if (favorites.isEmpty()) return
     item { SectionHeader("Favoriten") }
-    items(favorites, key = { "fav-" + it.id }) { stop ->
+    itemsIndexed(favorites, key = { _, it -> "fav-" + it.id }) { index, stop ->
         StopRow(
             stop = stop,
+            index = index,
+            count = favorites.size,
             onClick = { onOpenStop(stop) },
-            leading = { Icon(Icons.Default.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            leading = { IconBadge(Icons.Default.Star) },
         )
     }
 }
@@ -171,13 +174,13 @@ private fun LazyListScope.nearbySection(
     item { SectionHeader("In der Nähe") }
     when (nearby) {
         NearbyState.NoPermission -> item {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     "Mit deinem Standort zeigt die App die nächsten Haltestellen.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedButton(onClick = onRequestLocation) {
+                FilledTonalButton(onClick = onRequestLocation) {
                     Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text("Standort verwenden", Modifier.padding(start = 8.dp))
                 }
@@ -195,9 +198,11 @@ private fun LazyListScope.nearbySection(
                 TextButton(onClick = onRefresh) { Text("Erneut") }
             }
         }
-        is NearbyState.Loaded -> items(nearby.stops, key = { "near-" + it.stop.id }) { item ->
+        is NearbyState.Loaded -> itemsIndexed(nearby.stops, key = { _, it -> "near-" + it.stop.id }) { index, item ->
             StopRow(
                 stop = item.stop,
+                index = index,
+                count = nearby.stops.size,
                 onClick = { onOpenStop(item.stop) },
                 trailing = { Text(formatDistance(item.distanceMeters), style = MaterialTheme.typography.labelMedium) },
             )
@@ -208,20 +213,22 @@ private fun LazyListScope.nearbySection(
 @Composable
 private fun StopRow(
     stop: Stop,
+    index: Int,
+    count: Int,
     onClick: () -> Unit,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     ListItem(
-        headlineContent = { Text(stop.name) },
+        colors = groupedListColors(),
+        headlineContent = { Text(stop.name, fontWeight = FontWeight.SemiBold) },
         supportingContent = if (stop.modes.isEmpty()) null else {
             { ModeIcons(stop.modes) }
         },
         leadingContent = leading,
         trailingContent = trailing,
-        modifier = Modifier.clickable(onClick = onClick).testTag("stop:${stop.name}"),
+        modifier = Modifier.groupedItem(index, count).clickable(onClick = onClick).testTag("stop:${stop.name}"),
     )
-    HorizontalDivider(Modifier.padding(start = 16.dp))
 }
 
 @Composable

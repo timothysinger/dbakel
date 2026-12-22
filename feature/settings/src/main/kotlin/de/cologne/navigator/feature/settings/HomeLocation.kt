@@ -1,5 +1,7 @@
 package de.cologne.navigator.feature.settings
 
+import de.cologne.navigator.core.ui.component.PrimaryButton
+import de.cologne.navigator.core.ui.theme.card
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Place
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -128,14 +129,14 @@ fun HomeLocationScreen(onBack: () -> Unit, onSaved: () -> Unit, viewModel: HomeL
                     )
                 }
             }
-            Surface(tonalElevation = 3.dp) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Surface(color = MaterialTheme.colorScheme.card) {
+                Column(Modifier.fillMaxWidth().padding(20.dp)) {
                     Text(
                         "Karte verschieben, bis der Pin auf deinem Zuhause steht.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Button(
+                    PrimaryButton(
                         onClick = { viewModel.save(onSaved) },
                         enabled = state.ready,
                         modifier = Modifier.fillMaxWidth().padding(top = 12.dp).testTag("saveHome"),

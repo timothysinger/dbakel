@@ -1,0 +1,4 @@
+<resources>
+    <!-- Hintergrund beim Start der App, wie `background` im Farbschema (Theme.kt) -->
+    <color name="window_background">#F6F3FC</color>
+</resources>

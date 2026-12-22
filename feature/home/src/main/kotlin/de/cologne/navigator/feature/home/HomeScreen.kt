@@ -1,5 +1,27 @@
 package de.cologne.navigator.feature.home
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TopAppBarDefaults
+import de.cologne.navigator.core.ui.theme.BrandColors
+import de.cologne.navigator.core.ui.component.groupedListColors
+import de.cologne.navigator.core.ui.component.groupedItem
+import de.cologne.navigator.core.ui.component.Pill
+import de.cologne.navigator.core.ui.component.IconBadge
+import de.cologne.navigator.core.ui.component.PrimaryButton
+import de.cologne.navigator.core.ui.component.SearchField
+import de.cologne.navigator.core.ui.component.AppCard
+import de.cologne.navigator.core.ui.R as CoreUiR
 import androidx.compose.material.icons.filled.Map
 import de.cologne.navigator.core.model.GeoPoint
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -10,14 +32,10 @@ import androidx.compose.ui.text.input.TextFieldValue
 import de.cologne.navigator.core.ui.component.StatusMessage
 import de.cologne.navigator.core.ui.component.ErrorMessage
 import de.cologne.navigator.core.model.Place
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.Button
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.DirectionsTransit
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -42,7 +60,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Close
@@ -56,7 +73,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -275,7 +291,13 @@ internal fun HomeContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("DBakel") },
+                title = { Text("DBakel", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold) },
+                // Geht ohne Kante in den violetten Kopf mit der Schnellsuche über
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = BrandColors.Violet,
+                    titleContentColor = BrandColors.OnViolet,
+                    actionIconContentColor = BrandColors.OnViolet,
+                ),
                 actions = {
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, contentDescription = "Einstellungen")
@@ -292,7 +314,7 @@ internal fun HomeContent(
         ) {
             LazyColumn(
                 Modifier.fillMaxSize().testTag("home"),
-                contentPadding = PaddingValues(bottom = 16.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
             ) {
                 quickSearchSection(state.quickSearch, quickSearch, state.locating)
                 if (state.locating) item { StatusLine("Standort wird ermittelt …", progress = true) }
@@ -331,35 +353,57 @@ private fun LazyListScope.quickSearchSection(state: QuickSearchState, actions: Q
         // Eigener Feldzustand, damit der Cursor nach Auswahl eines Vorschlags am Ende steht
         var field by remember { mutableStateOf(TextFieldValue(state.query, TextRange(state.query.length))) }
         if (field.text != state.query) field = TextFieldValue(state.query, TextRange(state.query.length))
-        OutlinedTextField(
-            value = field,
-            onValueChange = {
-                field = it
-                if (it.text != state.query) actions.onQueryChange(it.text)
-            },
-            modifier = Modifier
+        Column(
+            Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp)
-                .onFocusChanged { if (it.isFocused) actions.onFocus() }
-                .testTag("whereTo"),
-            placeholder = { Text("Wohin?") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = {
-                Row {
-                    if (state.query.isNotEmpty()) {
-                        IconButton(onClick = actions.onClear) { Icon(Icons.Default.Clear, contentDescription = "Ziel löschen") }
+                .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                .background(BrandColors.Violet)
+                .padding(top = 4.dp, bottom = 16.dp),
+        ) {
+            SearchField(
+                value = field,
+                onValueChange = {
+                    field = it
+                    if (it.text != state.query) actions.onQueryChange(it.text)
+                },
+                placeholder = "Wohin?",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .onFocusChanged { if (it.isFocused) actions.onFocus() }
+                    .testTag("whereTo"),
+                trailingIcon = {
+                    Row(Modifier.padding(end = 4.dp)) {
+                        if (state.query.isNotEmpty()) {
+                            IconButton(onClick = actions.onClear) { Icon(Icons.Default.Clear, contentDescription = "Ziel löschen") }
+                        }
+                        IconButton(onClick = actions.onHome, modifier = Modifier.testTag("quickHome")) {
+                            Icon(Icons.Default.Home, contentDescription = "Nach Home")
+                        }
+                        IconButton(onClick = actions.onPickOnMap, modifier = Modifier.testTag("pickOnMap")) {
+                            Icon(Icons.Default.Map, contentDescription = "Auf der Karte wählen")
+                        }
                     }
-                    IconButton(onClick = actions.onHome, modifier = Modifier.testTag("quickHome")) {
-                        Icon(Icons.Default.Home, contentDescription = "Nach Home")
-                    }
-                    IconButton(onClick = actions.onPickOnMap, modifier = Modifier.testTag("pickOnMap")) {
-                        Icon(Icons.Default.Map, contentDescription = "Auf der Karte wählen")
-                    }
+                },
+            )
+            // Beim Tippen Platz für die Vorschläge direkt unter dem Feld lassen
+            if (state.query.isEmpty() || state.destination != null) {
+                PrimaryButton(
+                    onClick = actions.onSearch,
+                    enabled = state.destination != null && !locating,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BrandColors.Yellow,
+                        contentColor = BrandColors.OnYellow,
+                        disabledContainerColor = BrandColors.OnViolet.copy(alpha = 0.14f),
+                        disabledContentColor = BrandColors.OnViolet.copy(alpha = 0.7f),
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp).testTag("quickSearchButton"),
+                ) {
+                    Text("Verbindung suchen")
                 }
-            },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        )
+                SnailOnRail(Modifier.padding(top = 14.dp))
+            }
+        }
     }
     if (state.destination == null) {
         when (val s = state.suggestions) {
@@ -374,14 +418,14 @@ private fun LazyListScope.quickSearchSection(state: QuickSearchState, actions: Q
                 if (s.places.isEmpty()) {
                     item { StatusMessage("Nichts gefunden", detail = "Haltestelle, Adresse oder Ort anders schreiben.") }
                 }
-                items(s.places.take(MAX_SUGGESTIONS), key = { "quick-${it.kind}-${it.apiValue}-${it.name}" }) { place ->
+                val places = s.places.take(MAX_SUGGESTIONS)
+                if (places.isNotEmpty()) item { Spacer(Modifier.height(12.dp)) }
+                itemsIndexed(places, key = { _, it -> "quick-${it.kind}-${it.apiValue}-${it.name}" }) { index, place ->
                     ListItem(
-                        modifier = Modifier.clickable { actions.onSelect(place) }.testTag("quickPlace:${place.name}"),
+                        colors = groupedListColors(),
+                        modifier = Modifier.groupedItem(index, places.size).clickable { actions.onSelect(place) }.testTag("quickPlace:${place.name}"),
                         leadingContent = {
-                            Icon(
-                                if (place.kind == Place.Kind.STOP) Icons.Default.DirectionsTransit else Icons.Default.LocationOn,
-                                contentDescription = null,
-                            )
+                            IconBadge(if (place.kind == Place.Kind.STOP) Icons.Default.DirectionsTransit else Icons.Default.LocationOn)
                         },
                         headlineContent = { Text(place.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = place.area?.let { area -> { Text(area, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
@@ -390,14 +434,26 @@ private fun LazyListScope.quickSearchSection(state: QuickSearchState, actions: Q
             }
         }
     }
-    item {
-        Button(
-            onClick = actions.onSearch,
-            enabled = state.destination != null && !locating,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("quickSearchButton"),
-        ) {
-            Icon(Icons.Default.Search, contentDescription = null)
-            Text("Verbindung suchen", Modifier.padding(start = 8.dp))
+}
+
+/** Schnecke auf dem Gleis wie im App-Icon, nur Zierde. */
+@Composable
+private fun SnailOnRail(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        Image(
+            painterResource(CoreUiR.drawable.snail),
+            contentDescription = null,
+            modifier = Modifier.align(Alignment.End).padding(end = 36.dp).size(width = 60.dp, height = 32.dp),
+        )
+        Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+            val rail = 2.5.dp.toPx()
+            drawRect(BrandColors.OnViolet, size = Size(size.width, rail))
+            val sleeper = Size(6.dp.toPx(), size.height - rail)
+            var x = 4.dp.toPx()
+            while (x < size.width) {
+                drawRect(BrandColors.OnViolet.copy(alpha = 0.5f), topLeft = Offset(x, rail), size = sleeper)
+                x += 12.dp.toPx()
+            }
         }
     }
 }
@@ -406,7 +462,7 @@ private const val MAX_SUGGESTIONS = 6
 
 @Composable
 private fun StatusLine(text: String, progress: Boolean = false, error: Boolean = false) {
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (progress) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
         Text(
             text,
@@ -421,7 +477,7 @@ private fun StatusLine(text: String, progress: Boolean = false, error: Boolean =
 private fun AlertHint(title: String, searchName: String, onClick: () -> Unit) {
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("alertHint"),
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).testTag("alertHint"),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -436,8 +492,8 @@ private fun AlertHint(title: String, searchName: String, onClick: () -> Unit) {
 
 @Composable
 private fun IntroCard() {
-    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("homeIntro")) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    AppCard(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).testTag("homeIntro")) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Alles mit einem Tippen", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Speichere eine Suche über den Stern in den Verbindungen, z. B. „Zuhause → Arbeit“. " +
@@ -466,22 +522,22 @@ private fun LazyListScope.myTripsSection(
 
 @Composable
 private fun MyTripItem(journey: Journey, now: Instant, onClick: () -> Unit, onUntrack: () -> Unit) {
-    Card(
+    AppCard(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
             .testTag("myTrip:${journey.id}"),
     ) {
         Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 16.dp, end = 4.dp)) {
-            Column(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                    IconBadge(Icons.Default.NotificationsActive)
                     Text(
                         "${journey.legs.first().from.name} → ${journey.legs.last().to.name}",
-                        Modifier.padding(start = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
+                        Modifier.padding(start = 12.dp),
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -507,19 +563,19 @@ private fun LazyListScope.savedSection(cards: List<SavedSearchCard>, now: Instan
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SavedSearchItem(card: SavedSearchCard, now: Instant, onClick: () -> Unit) {
-    Card(
+    AppCard(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
             .testTag("homeSaved:${card.search.name}"),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                IconBadge(Icons.Default.Star)
                 Text(
                     card.search.name,
-                    Modifier.weight(1f).padding(start = 8.dp),
+                    Modifier.weight(1f).padding(start = 12.dp),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -558,20 +614,17 @@ private fun NextConnection(journey: Journey, now: Instant) {
     }
     Column(
         Modifier.semantics(mergeDescendants = true) { contentDescription = description },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                relativeDeparture(journey.departure, now),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = delayColor(journey.firstDepartureDelay),
-            )
-            Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Pill(relativeDeparture(journey.departure, now), delayColor(journey.firstDepartureDelay), Modifier.align(Alignment.CenterVertically))
             // Mit Fußweg zur ersten Haltestelle: Zeit, zu der man losgehen muss
-            TimeWithDelay(journey.scheduledDeparture, journey.departure, first?.isRealtime == true, style = MaterialTheme.typography.bodyMedium)
-            Text("→ ${journey.arrival.toClock()}", style = MaterialTheme.typography.bodyMedium)
-            Text("· ${formatDuration(journey.duration)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TimeWithDelay(journey.scheduledDeparture, journey.departure, first?.isRealtime == true, Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodyMedium)
+            Text("→ ${journey.arrival.toClock()}", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+            Text(formatDuration(journey.duration), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             journey.transitLegs.forEachIndexed { index, leg ->
@@ -594,8 +647,8 @@ private fun NextConnection(journey: Journey, now: Instant) {
 private fun LazyListScope.favoritesSection(cards: List<StopCard>, onOpen: (Stop) -> Unit) {
     if (cards.isEmpty()) return
     item { SectionHeader("Abfahrten (Favoriten)") }
-    items(cards, key = { "fav-" + it.stop.id }) { card ->
-        StopItem(card, favorite = true, onClick = { onOpen(card.stop) })
+    itemsIndexed(cards, key = { _, it -> "fav-" + it.stop.id }) { index, card ->
+        StopItem(card, index, cards.size, favorite = true, onClick = { onOpen(card.stop) })
     }
 }
 
@@ -608,7 +661,7 @@ private fun LazyListScope.nearbySection(
     item { SectionHeader("Abfahrten (In der Nähe)") }
     when (nearby) {
         NearbySection.NoPermission -> item {
-            OutlinedButton(onClick = onRequestLocation, modifier = Modifier.padding(horizontal = 16.dp).testTag("homeNearbyPermission")) {
+            FilledTonalButton(onClick = onRequestLocation, modifier = Modifier.padding(horizontal = 16.dp).testTag("homeNearbyPermission")) {
                 Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text("Haltestellen in der Nähe anzeigen", Modifier.padding(start = 8.dp))
             }
@@ -638,8 +691,8 @@ private fun LazyListScope.nearbySection(
                     )
                 }
             }
-            items(nearby.stops, key = { "near-" + it.stop.id }) { card ->
-                StopItem(card, favorite = false, onClick = { onOpen(card.stop) })
+            itemsIndexed(nearby.stops, key = { _, it -> "near-" + it.stop.id }) { index, card ->
+                StopItem(card, index, nearby.stops.size, favorite = false, onClick = { onOpen(card.stop) })
             }
         }
     }
@@ -647,39 +700,38 @@ private fun LazyListScope.nearbySection(
 
 /** Haltestelle mit ihren Linien in einer Zeile; Antippen öffnet die Abfahrtstafel. */
 @Composable
-private fun StopItem(card: StopCard, favorite: Boolean, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .testTag((if (favorite) "homeFavorite:" else "homeNearby:") + card.stop.name),
+private fun StopItem(card: StopCard, index: Int, count: Int, favorite: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .groupedItem(index, count)
+            .clickable(onClick = onClick)
+            .testTag((if (favorite) "homeFavorite:" else "homeNearby:") + card.stop.name)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                card.stop.name,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            card.distanceMeters?.let {
                 Text(
-                    card.stop.name,
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    formatDistance(it),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { contentDescription = "${formatDistance(it)} entfernt" },
                 )
-                card.distanceMeters?.let {
-                    Text(
-                        formatDistance(it),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.semantics { contentDescription = "${formatDistance(it)} entfernt" },
-                    )
-                }
             }
-            val lines = card.lines
-            when {
-                // Aus den Dateien der App, dauert nur einen Moment
-                lines == null -> Unit
-                lines.isEmpty() -> PreviewText("Antippen für die Abfahrten")
-                else -> LineBadgeRow(lines, Modifier.fillMaxWidth())
-            }
+        }
+        val lines = card.lines
+        when {
+            // Aus den Dateien der App, dauert nur einen Moment
+            lines == null -> Unit
+            lines.isEmpty() -> PreviewText("Antippen für die Abfahrten")
+            else -> LineBadgeRow(lines, Modifier.fillMaxWidth())
         }
     }
 }

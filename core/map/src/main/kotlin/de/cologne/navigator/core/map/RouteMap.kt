@@ -1,5 +1,6 @@
 package de.cologne.navigator.core.map
 
+import de.cologne.navigator.core.ui.theme.card
 import de.cologne.navigator.core.model.mapStopName
 import de.cologne.navigator.core.model.GeoBounds
 import kotlinx.coroutines.Dispatchers
@@ -233,8 +234,8 @@ fun RouteMap(
         SmallFloatingActionButton(
             onClick = { currentRecenter() },
             modifier = Modifier.align(recenterAlignment).padding(12.dp).testTag("mapRecenter"),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
+            containerColor = MaterialTheme.colorScheme.card,
+            contentColor = MaterialTheme.colorScheme.primary,
         ) {
             Icon(Icons.Default.CenterFocusStrong, contentDescription = "Karte zentrieren")
         }

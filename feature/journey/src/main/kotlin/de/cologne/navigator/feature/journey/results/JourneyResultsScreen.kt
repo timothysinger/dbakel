@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.journey.results
 
+import androidx.compose.material3.FilledTonalButton
 import de.cologne.navigator.core.model.JourneyQuery
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.setValue
@@ -36,7 +37,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -201,8 +201,8 @@ private fun JourneyList(
     LazyColumn(
         Modifier.fillMaxSize().testTag("journeyList"),
         state = listState,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (state.earlierCursor != null) {
             item { PagingButton("Früher", state.loadingEarlier, onEarlier) }
@@ -229,7 +229,7 @@ private fun JourneyList(
 
 @Composable
 private fun PagingButton(label: String, loading: Boolean, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = !loading, modifier = Modifier.fillMaxWidth().testTag("paging:$label")) {
+    FilledTonalButton(onClick = onClick, enabled = !loading, modifier = Modifier.fillMaxWidth().testTag("paging:$label")) {
         if (loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Text(label)
     }
 }

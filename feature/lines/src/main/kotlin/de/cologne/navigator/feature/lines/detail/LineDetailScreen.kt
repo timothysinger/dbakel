@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.lines.detail
 
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,13 +11,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
@@ -26,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -152,7 +149,7 @@ private fun LineDetailBody(
             )
         }
         items(state.alerts, key = { "alert-" + it.id }) { alert ->
-            AlertCard(alert, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), showLines = alert.lines.size > 1)
+            AlertCard(alert, Modifier.padding(horizontal = 16.dp, vertical = 4.dp), showLines = alert.lines.size > 1, containerColor = MaterialTheme.colorScheme.surface)
         }
         // Hinweis nur, wenn auch die App-Datei keinen Verlauf kennt
         if (state.geometry is Geometry.Straight && direction.geometry.size < 2) {
@@ -207,8 +204,8 @@ private const val MAX_TRANSFER_BADGES = 8
 @Composable
 private fun DirectionSwitcher(headsign: String, origin: String?, canSwitch: Boolean, onSwitch: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -217,7 +214,6 @@ private fun DirectionSwitcher(headsign: String, origin: String?, canSwitch: Bool
                 Text(
                     "nach ${headsign.short()}",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.testTag("directionHeadsign"),
@@ -227,7 +223,7 @@ private fun DirectionSwitcher(headsign: String, origin: String?, canSwitch: Bool
                 }
             }
             if (canSwitch) {
-                FilledTonalIconButton(onClick = onSwitch, modifier = Modifier.testTag("directionToggle")) {
+                FilledIconButton(onClick = onSwitch, modifier = Modifier.testTag("directionToggle")) {
                     Icon(Icons.Default.SwapVert, contentDescription = "Richtung wechseln")
                 }
             }

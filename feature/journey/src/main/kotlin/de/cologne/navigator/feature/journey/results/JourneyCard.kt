@@ -1,6 +1,7 @@
 package de.cologne.navigator.feature.journey.results
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import de.cologne.navigator.core.ui.theme.isDarkScheme
+import de.cologne.navigator.core.ui.component.AppCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -17,7 +18,6 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.cologne.navigator.core.model.Journey
 import de.cologne.navigator.core.model.Leg
@@ -55,16 +54,16 @@ internal fun JourneyCard(journey: Journey, onClick: () -> Unit, modifier: Modifi
         notices.forEach { append(". ${it.text}") }
     }
 
-    Card(onClick = onClick, modifier = modifier.fillMaxWidth().semantics { contentDescription = description }.testTag("journeyCard")) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    AppCard(onClick = onClick, modifier = modifier.fillMaxWidth().semantics { contentDescription = description }.testTag("journeyCard")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Mit Fußweg zur ersten bzw. von der letzten Haltestelle: Beginn und Ende der ganzen Verbindung
-                TimeWithDelay(journey.scheduledDeparture, journey.departure, first?.isRealtime == true, cancelled = journey.isCancelled)
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.padding(horizontal = 8.dp).size(16.dp))
-                TimeWithDelay(journey.scheduledArrival, journey.arrival, last?.isRealtime == true)
+                TimeWithDelay(journey.scheduledDeparture, journey.departure, first?.isRealtime == true, style = MaterialTheme.typography.titleLarge, cancelled = journey.isCancelled)
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.padding(horizontal = 6.dp).size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                TimeWithDelay(journey.scheduledArrival, journey.arrival, last?.isRealtime == true, style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(formatDuration(journey.duration), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(formatDuration(journey.duration), style = MaterialTheme.typography.titleSmall)
                     Text(
                         when (journey.transfers) { 0 -> "direkt"; 1 -> "1 Umstieg"; else -> "${journey.transfers} Umstiege" },
                         style = MaterialTheme.typography.bodySmall,
@@ -126,7 +125,7 @@ internal fun journeyNotices(journey: Journey): List<JourneyNotice> = buildList {
 
 @Composable
 internal fun NoticeRow(notice: JourneyNotice, modifier: Modifier = Modifier) {
-    val dark = isSystemInDarkTheme()
+    val dark = isDarkScheme()
     val iconColor = when {
         notice.isWarning -> DelayColors.Major
         dark -> NoticeColors.IconDark
