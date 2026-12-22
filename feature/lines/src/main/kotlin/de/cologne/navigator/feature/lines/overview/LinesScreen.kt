@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,8 +54,17 @@ fun LinesScreen(
     onPickRegion: () -> Unit = {},
     /** Ansicht „Meldungen“; kommt aus `feature:alerts` und wird von `app` eingesetzt. */
     alertsContent: @Composable () -> Unit = {},
+    /** Gleich die Meldungen der KVB zeigen (Hinweis auf dem Startscreen angetippt). */
+    openAlerts: Boolean = false,
+    onAlertsOpened: () -> Unit = {},
     viewModel: LinesViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(openAlerts) {
+        if (openAlerts) {
+            viewModel.showKvbAlerts()
+            onAlertsOpened()
+        }
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LinesContent(
         state,
@@ -69,6 +79,7 @@ fun LinesScreen(
         ),
         onPickRegion = onPickRegion,
         onSelectView = viewModel::setView,
+        onShowKvbAlerts = viewModel::showKvbAlerts,
         alertsContent = alertsContent,
     )
 }
@@ -90,6 +101,7 @@ internal fun LinesContent(
     mapActions: LinesMapActions = LinesMapActions(),
     onPickRegion: () -> Unit = {},
     onSelectView: (LinesView) -> Unit = {},
+    onShowKvbAlerts: () -> Unit = {},
     alertsContent: @Composable () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -123,13 +135,15 @@ internal fun LinesContent(
         when (state.view) {
             LinesView.MAP -> if (state.isLoading) LoadingIndicator() else LinesMap(state, mapActions)
             LinesView.LIST -> LinesList(state, onQueryChange, onOpenLine)
-            LinesView.ALERTS -> if (state.alertsAvailable) {
+            LinesView.ALERTS -> if (state.showKvbAlerts) {
                 alertsContent()
             } else {
                 StatusMessage(
                     "Noch keine Meldungen für diese Region",
                     Modifier.testTag("noAlertsForRegion"),
                     detail = "Meldungen gibt es in der App bisher nur für die KVB in der Region Rhein-Sieg (VRS).",
+                    actionLabel = "Meldungen der KVB zeigen",
+                    onAction = onShowKvbAlerts,
                 )
             }
         }

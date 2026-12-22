@@ -8,6 +8,10 @@ import de.cologne.navigator.core.data.DepartureRepository
 import de.cologne.navigator.core.data.FavoriteStopsRepository
 import de.cologne.navigator.core.data.FusedLocationProvider
 import de.cologne.navigator.core.data.AlertRepository
+import de.cologne.navigator.core.data.AssetStopTilesSource
+import de.cologne.navigator.core.data.DefaultStopMapRepository
+import de.cologne.navigator.core.data.StopMapRepository
+import de.cologne.navigator.core.data.StopTilesSource
 import de.cologne.navigator.core.data.AssetLinesSource
 import de.cologne.navigator.core.data.DefaultAlertRepository
 import de.cologne.navigator.core.data.DefaultLineRepository
@@ -55,6 +59,8 @@ abstract class DataModule {
     @Binds internal abstract fun lines(impl: DefaultLineRepository): LineRepository
     @Binds internal abstract fun alerts(impl: DefaultAlertRepository): AlertRepository
     @Binds internal abstract fun linesSource(impl: AssetLinesSource): LinesSource
+    @Binds internal abstract fun stopMap(impl: DefaultStopMapRepository): StopMapRepository
+    @Binds internal abstract fun stopTiles(impl: AssetStopTilesSource): StopTilesSource
     @Binds internal abstract fun lineShapes(impl: RoomLineShapeStore): LineShapeStore
     @Binds internal abstract fun searchHistory(impl: RoomSearchHistoryStore): SearchHistoryStore
     @Binds internal abstract fun settings(impl: DataStoreSettingsRepository): SettingsRepository

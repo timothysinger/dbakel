@@ -47,8 +47,10 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   (`HomeViewModel.quickQuery`, Standort schon beim Antippen des Felds per `prefetchLocation`), dann öffnet sich
   direkt die Ergebnisliste (wie bei gespeicherten Suchen). Feldtext über `TextFieldValue` (Cursor am Ende).
 - **Ziel auf der Karte** (Kartensymbol im Feld „Wohin?“, `StopPickerRoute` in `feature:home`): Halte aus
-  der gewählten Region (Stadtbahn/S-Bahn immer klein sichtbar, Bus erst beim Zoomen, Namen ab Zoom 13), Stadtbahnnetz blass.
-  `RouteMap(onMarkerClick = …)` wählt den nächsten Halt in Fingerbreite. „Verbindung suchen“ sucht die
+  ganz Deutschland, unabhängig von der Region (vom Nutzer so gewünscht): `StopMapRepository`, Dateien `assets/stops` aus `tools/gtfs-import/build_stops.py`
+  (Bahnhalte in einer Datei, Bushalte in Kacheln von 0,25°). Geladen wird nur der sichtbare Ausschnitt (`RouteMap(onViewportChange = …)`):
+  Bahnhalte immer klein sichtbar, Bushalte und Namen erst ab Zoom 12. Blass das Stadtbahnnetz der gewählten Region.
+  `RouteMap(onMarkerClick = …)` wählt den nächsten Halt in Fingerbreite (über `MapMarker.id`). „Verbindung suchen“ sucht die
   Transitous-Haltestelle zur Lage (sonst Koordinaten), gibt das Ziel per `setPickedDestination` an den Startscreen
   zurück und startet dort die Schnellsuche.
 - **Home** (`AppSettings.home`, nur Koordinaten): `Place.Kind.HOME`, Name „Home“. Festlegen auf `HomeLocationRoute`
@@ -83,7 +85,7 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   ohne Verlauf geradlinig durch die Halte. Endhalte dort klein (`MapMarker.compact`), aber immer sichtbar. Auswahl je Region
   in `AppSettings.mapLines` (`null` = alle Stadtbahnen, sonst S-Bahnen bzw. Regionalzüge). Gruppen über 150 Linien in der
   Auswahl erst auf Wunsch einzeln. Karten ohne Standort öffnen auf der Mitte der Region (`RouteMap(defaultCenter = …)`).
-  `RouteMap(fitKey = …, avoidLines = false)`: einmal einpassen, keine Ausweich-Hindernisse (Leistung).
+  `RouteMap(fitKey = regionId, avoidLines = false)`: je Region einmal einpassen, nach Regionswechsel neu (alte Linien zählen dann nicht mehr), keine Ausweich-Hindernisse (Leistung).
 - **Gewichtung der Suche** (`SearchWeighting.kt` in `core:data`): Transitous-`place` ist der Standort (`SearchOrigin`,
   10 min zwischengespeichert, höchstens 1,5 s Warten, sonst alter Standort, Regionsmitte, Köln). Danach zieht
   `rankByHistory` bekannte Orte nach oben: gewählte Orte (Room `searched_places`, `remember` in Stop-/PlaceRepository,
@@ -120,14 +122,15 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   Linienkarte lädt für eingeblendete Linien nur fehlende oder ältere als 7 Tage (`refreshShapes`, 300 ms Pause).
 - **Meldungen je Verbund** (geprüft 12/2026): keine einheitliche Quelle. Transitous (`alerts` in `stoptimes`) und der Feed von
   gtfs.de (22 MB) enthalten Meldungen nur lückenhaft (v. a. Stuttgart/BW, vieles nur Ausstattungshinweise; KVB fehlt).
-  Tab „Linien“ → „Meldungen“ zeigt `AlertsScreen` (von `app` eingesetzt), außerhalb des VRS einen Hinweis.
+  Tab „Linien“ → „Meldungen“ zeigt `AlertsScreen` (von `app` eingesetzt), außerhalb des VRS einen Hinweis mit Knopf für die KVB.
+  Der Hinweis auf dem Startscreen führt dorthin (`openLineAlerts`).
 - **Meldungen:** KVB von der Webseite „Betriebslage“ (windows-1252, Jsoup). DB nur als Link auf zuginfo.nrw:
   verkehrslage.db.info und zuginfo.nrw laden ihre Daten über interne, geschützte Schnittstellen – nicht anzapfen.
 - Fernverkehr ist in der Verbindungssuche standardmäßig aus (Deutschlandticket/VRS).
 
 ## Vom Nutzer gewünschte Gestaltung (nicht zurückdrehen)
 
-- Untere Leiste: Start, Route, Abfahrten, Linien, Infos (einzeilig).
+- Untere Leiste: Start, Route, Abfahrten, Linien (einzeilig). „Infos“ wurde auf Wunsch entfernt, Meldungen stehen unter „Linien“.
 - Karten in Verbindung, Linie und Fahrtverlauf: Liste als Sheet mit drei Stellungen (120 dp Karte /
   260 dp Karte / 120 dp Liste), Tippen auf die Karte setzt nur zurück, wenn die Karte kleiner als in der
   Ausgangsstellung ist; Griff 40 × 5 dp. Nur der Griff verschiebt die Liste, Wischen in der Liste scrollt nur

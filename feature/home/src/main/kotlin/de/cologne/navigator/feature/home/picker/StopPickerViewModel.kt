@@ -5,13 +5,16 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.cologne.navigator.core.data.LineRepository
 import de.cologne.navigator.core.data.LocationProvider
+import de.cologne.navigator.core.data.StopMapRepository
+import de.cologne.navigator.core.model.GeoBounds
 import de.cologne.navigator.core.model.GeoPoint
-import de.cologne.navigator.core.model.Line
 import de.cologne.navigator.core.model.LineStop
+import de.cologne.navigator.core.model.MapStop
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.TransitLine
 import de.cologne.navigator.core.model.TransportMode
 import de.cologne.navigator.core.model.toPlace
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,27 +22,18 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Haltestelle auf der Karte der Zielauswahl (aus den Liniendaten der App, ohne Netz). */
-data class PickerStop(
-    val name: String,
-    val location: GeoPoint,
-    /** Stadtbahn oder S-Bahn hält hier: auch weit herausgezoomt sichtbar. */
-    val rail: Boolean,
-    /** Linien an diesem Halt, sortiert wie in der Linienübersicht. */
-    val lines: List<Line>,
-)
-
 data class StopPickerUiState(
     val isLoading: Boolean = true,
-    val stops: List<PickerStop> = emptyList(),
-    /** Stadtbahnnetz zur Orientierung. */
+    /** Halte im sichtbaren Ausschnitt (mit Rand), aus ganz Deutschland. */
+    val stops: List<MapStop> = emptyList(),
+    /** Stadtbahnnetz der gewählten Region zur Orientierung. */
     val railLines: List<TransitLine> = emptyList(),
     val here: GeoPoint? = null,
     /** Mitte der gewählten Region: Ausgangspunkt ohne Standort. */
     val regionCenter: GeoPoint? = null,
     /** Ist der Standort ermittelt (oder steht fest, dass es keinen gibt)? Dann wird die Karte eingepasst. */
     val locationKnown: Boolean = false,
-    val selected: PickerStop? = null,
+    val selected: MapStop? = null,
     /** Transitous-Haltestelle zur Auswahl wird gesucht. */
     val confirming: Boolean = false,
 )
@@ -47,6 +41,7 @@ data class StopPickerUiState(
 @HiltViewModel
 class StopPickerViewModel @Inject constructor(
     private val lines: LineRepository,
+    private val stopMap: StopMapRepository,
     private val location: LocationProvider,
 ) : ViewModel() {
 
@@ -59,7 +54,6 @@ class StopPickerViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     isLoading = false,
-                    stops = all.toPickerStops(),
                     railLines = all.filter { l -> l.line.mode == TransportMode.TRAM },
                     regionCenter = runCatching { lines.currentRegion()?.center }.getOrNull(),
                 )
@@ -71,7 +65,25 @@ class StopPickerViewModel @Inject constructor(
         }
     }
 
-    fun select(stop: PickerStop?) = _state.update { it.copy(selected = stop) }
+    private var loading: Job? = null
+    private var loadedArea: GeoBounds? = null
+    private var loadedWithBus = false
+
+    /** Karte bewegt: Halte des Ausschnitts laden; reine Bushalte erst ab [BUS_MIN_ZOOM]. */
+    fun onViewportChange(bounds: GeoBounds, zoom: Double) {
+        val withBus = zoom >= BUS_MIN_ZOOM
+        if (withBus == loadedWithBus && loadedArea?.contains(bounds) == true) return
+        val area = bounds.expanded(0.5)
+        loadedArea = area
+        loadedWithBus = withBus
+        loading?.cancel()
+        loading = viewModelScope.launch {
+            val stops = stopMap.stops(area, withBus)
+            _state.update { it.copy(stops = stops) }
+        }
+    }
+
+    fun select(stop: MapStop?) = _state.update { it.copy(selected = stop) }
 
     /**
      * Gewählten Halt als Ziel: Transitous-Haltestelle zur Lage suchen (wie bei den Linienseiten);
@@ -85,23 +97,9 @@ class StopPickerViewModel @Inject constructor(
         return resolved?.toPlace()?.copy(name = stop.name)
             ?: Place(stop.name, stop.location.lat, stop.location.lon)
     }
-}
 
-/** Jeder Halt einmal (nach Name), mit allen Linien dort; Stadtbahn/S-Bahn-Halte gelten als „rail“. */
-internal fun List<TransitLine>.toPickerStops(): List<PickerStop> {
-    val byName = linkedMapOf<String, Pair<LineStop, MutableList<Line>>>()
-    forEach { line ->
-        line.directions.flatMap { it.stops }.forEach { stop ->
-            val entry = byName.getOrPut(stop.name) { stop to mutableListOf() }
-            if (entry.second.none { it == line.line }) entry.second += line.line
-        }
-    }
-    return byName.values.map { (stop, stopLines) ->
-        PickerStop(
-            name = stop.name,
-            location = stop.location,
-            rail = stopLines.any { it.mode == TransportMode.TRAM || it.mode == TransportMode.SUBURBAN },
-            lines = stopLines,
-        )
+    internal companion object {
+        /** Etwa ein Stadtviertel bis Stadtteil im Bild; darunter wären es zu viele Punkte. */
+        const val BUS_MIN_ZOOM = 12.0
     }
 }

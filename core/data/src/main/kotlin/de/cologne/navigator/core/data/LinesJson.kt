@@ -60,10 +60,10 @@ internal data class RegionDto(
     val center: List<Double>? = null,
 )
 
-private val json = Json { ignoreUnknownKeys = true }
+internal val regionJson = Json { ignoreUnknownKeys = true }
 
 internal fun parseRegionIndex(text: String): List<Region> =
-    json.decodeFromString(RegionIndexDto.serializer(), text).regions.map {
+    regionJson.decodeFromString(RegionIndexDto.serializer(), text).regions.map {
         Region(
             id = it.id,
             name = it.name,
@@ -75,14 +75,14 @@ internal fun parseRegionIndex(text: String): List<Region> =
     }
 
 /** Verkehrsmittel der Datei; U-Bahnen laufen in der App (noch) als Stadtbahn, Fähren fehlen. */
-private fun modeOf(mode: String): TransportMode? = when (mode) {
+internal fun modeOf(mode: String): TransportMode? = when (mode) {
     "SUBWAY" -> TransportMode.TRAM
     "FERRY" -> null
     else -> runCatching { TransportMode.valueOf(mode) }.getOrNull()
 }
 
 internal fun parseLines(text: String): List<TransitLine> {
-    val file = json.decodeFromString(RegionFileDto.serializer(), text)
+    val file = regionJson.decodeFromString(RegionFileDto.serializer(), text)
     val stops = file.stops.map { s -> LineStop(s[0].jsonPrimitive.content, s[1].jsonPrimitive.double, s[2].jsonPrimitive.double) }
     val parsed = file.lines.mapNotNull { dto ->
         val mode = modeOf(dto.mode) ?: return@mapNotNull null
@@ -104,5 +104,5 @@ internal fun parseLines(text: String): List<TransitLine> {
     }.distinctBy { it.id }
 }
 
-private fun String?.toArgb(): Long? =
+internal fun String?.toArgb(): Long? =
     this?.removePrefix("#")?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { 0xFF000000 or it }

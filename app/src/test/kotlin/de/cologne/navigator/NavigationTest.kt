@@ -100,7 +100,7 @@ class NavigationTest {
         composeRule.onNodeWithText(destination.label, useUnmergedTree = true).performClick()
 
     @Test
-    fun `alle fuenf Bereiche sind ueber die untere Leiste erreichbar`() {
+    fun `alle vier Bereiche sind ueber die untere Leiste erreichbar`() {
         setContent()
         composeRule.onNodeWithText("DBakel").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("screenshots/01_start.png")
@@ -113,9 +113,6 @@ class NavigationTest {
 
         openTab(TopLevelDestination.LINES)
         waitFor { composeRule.onAllNodesWithTagExists("linesMap") }
-
-        openTab(TopLevelDestination.ALERTS)
-        waitFor { composeRule.onAllNodesWithTagExists("alertList") }
     }
 
     @Test
@@ -368,7 +365,9 @@ class NavigationTest {
     @Test
     fun `Meldungen filtern, aufklappen und Linie oeffnen`() {
         setContent()
-        openTab(TopLevelDestination.ALERTS)
+        openTab(TopLevelDestination.LINES)
+        waitFor("Umschalter") { composeRule.onAllNodesWithTagExists("linesView:ALERTS") }
+        composeRule.onNodeWithTag("linesView:ALERTS").performClick()
         waitFor { composeRule.onAllNodesWithTagExists("alert:kvb:18") }
         composeRule.onRoot().captureRoboImage("screenshots/16_meldungen.png")
 

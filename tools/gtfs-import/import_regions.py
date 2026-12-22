@@ -28,6 +28,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_stops  # noqa: E402
 import regions as R  # noqa: E402
 
 MODE_ORDER = {"SUBWAY": 0, "TRAM": 1, "SUBURBAN": 2, "REGIONAL": 3, "BUS": 4, "FERRY": 5}
@@ -217,6 +218,8 @@ def main():
         json.dump({"generated": generated, "regions": index}, f, ensure_ascii=False, indent=1)
     total = sum(e["bytes"] for e in index)
     log(f"{len(index)} Regionen, zusammen {total // 1024 // 1024} MB")
+    # Haltestellen für die Karte „Ziel wählen“ aus denselben Daten
+    build_stops.build(args.out_dir, os.path.join(os.path.dirname(os.path.normpath(args.out_dir)), "stops"))
 
 
 if __name__ == "__main__":

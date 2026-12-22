@@ -6,9 +6,7 @@ import androidx.compose.material.icons.filled.DepartureBoard
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Timeline
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.graphics.vector.ImageVector
-import de.cologne.navigator.feature.alerts.AlertsRoute
 import de.cologne.navigator.feature.departures.DepartureBoardRoute
 import de.cologne.navigator.feature.departures.DeparturesRoute
 import de.cologne.navigator.feature.home.HomeRoute
@@ -20,7 +18,7 @@ import de.cologne.navigator.feature.lines.LinesRoute
 import de.cologne.navigator.feature.lines.TripRoute
 import kotlin.reflect.KClass
 
-/** Die fünf Bereiche der unteren Navigationsleiste. */
+/** Die vier Bereiche der unteren Navigationsleiste. */
 enum class TopLevelDestination(
     val label: String,
     val icon: ImageVector,
@@ -42,5 +40,4 @@ enum class TopLevelDestination(
         listOf(DeparturesRoute::class, DepartureBoardRoute::class, TripRoute::class),
     ),
     LINES("Linien", Icons.Default.Timeline, LinesRoute, listOf(LinesRoute::class, LineDetailRoute::class)),
-    ALERTS("Infos", Icons.Default.Warning, AlertsRoute, listOf(AlertsRoute::class)),
 }

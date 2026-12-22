@@ -1,5 +1,10 @@
 package de.cologne.navigator.feature.lines.overview
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -10,6 +15,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.cologne.navigator.core.data.AlertRepository
 import de.cologne.navigator.core.data.LineRepository
+import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Region
 import de.cologne.navigator.core.model.TransitLine
 import de.cologne.navigator.core.model.preciseShapes
@@ -17,7 +23,6 @@ import de.cologne.navigator.core.model.TransportMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -36,14 +41,18 @@ data class LinesUiState(
     val linesWithAlerts: Set<String> = emptySet(),
     /** Gewählte Ansicht; beim Öffnen des Tabs die Karte. */
     val view: LinesView = LinesView.MAP,
-    /** Für die gewählte Region gibt es Meldungen (bisher nur die der KVB, also nur im VRS). */
-    val alertsAvailable: Boolean = true,
+    /** Meldungen der KVB zeigen: in ihrer Region (VRS) immer, sonst nur auf Wunsch. */
+    val showKvbAlerts: Boolean = true,
     /** Alle Linien (ungefiltert) für Karte und Auswahl, sortiert wie die Liste. */
     val allGroups: List<LineGroup> = emptyList(),
     /** Auf der Karte eingeblendete Linien. */
     val visibleOnMap: Set<String> = emptySet(),
     /** Gewählte Region (Name), oben in der Übersicht. */
     val regionName: String = "",
+    /** Region, aus der die Linien stammen: Ändert sie sich, wird die Karte neu eingepasst. */
+    val regionId: String = "",
+    /** Mitte der Region, falls auf der Karte keine Linie eingeblendet ist (z. B. reine Busregion). */
+    val regionCenter: GeoPoint? = null,
     /** „Genaue Verläufe“ in dieser Region eingeschaltet. */
     val preciseShapes: Boolean = false,
     /** Nachladen genauer Verläufe läuft: erledigt / insgesamt; `null` = gerade nicht. */
@@ -55,6 +64,13 @@ data class LinesUiState(
     }
 }
 
+/** Linien einer Region; [lines] ist `null`, solange sie geladen werden. */
+private data class LoadedRegion(val id: String, val region: Region?, val lines: List<TransitLine>?)
+
+/** Gewählte Ansicht; [kvbAlerts]: KVB-Meldungen auch außerhalb des VRS zeigen. */
+private data class ViewChoice(val view: LinesView = LinesView.MAP, val kvbAlerts: Boolean = false)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class LinesViewModel @Inject constructor(
     repository: LineRepository,
@@ -62,34 +78,39 @@ class LinesViewModel @Inject constructor(
     private val settings: SettingsRepository,
 ) : ViewModel() {
 
-    private val all = MutableStateFlow<List<TransitLine>?>(null)
+    private val loaded = MutableStateFlow<LoadedRegion?>(null)
     private val query = MutableStateFlow("")
     private val alertIds = MutableStateFlow<Set<String>>(emptySet())
-    private val view = MutableStateFlow(LinesView.MAP)
+    private val choice = MutableStateFlow(ViewChoice())
     private val shapeProgress = MutableStateFlow<Pair<Int, Int>?>(null)
-    private val regionName = MutableStateFlow("")
 
-    private val base = combine(all, query, alertIds, view, settings.settings) { lines, q, withAlerts, v, s ->
-        val alertsAvailable = s.region == Region.DEFAULT_ID
-        if (lines == null) return@combine LinesUiState(query = q, isLoading = true, view = v, alertsAvailable = alertsAvailable)
-        val filtered = lines.filter { it.matches(q) }
-        LinesUiState(
+    private val base = combine(loaded, query, alertIds, choice, settings.settings) { data, q, withAlerts, c, s ->
+        val inVrs = s.region == Region.DEFAULT_ID
+        // Nach einem Regionswechsel zählen die Linien der alten Region nicht mehr
+        val current = data?.takeIf { it.id == s.region }
+        val head = LinesUiState(
             query = q,
+            view = c.view,
+            showKvbAlerts = inVrs || c.kvbAlerts,
+            regionName = current?.region?.name.orEmpty(),
+            regionId = s.region,
+            regionCenter = current?.region?.center,
+        )
+        val lines = current?.lines ?: return@combine head
+        val filtered = lines.filter { it.matches(q) }
+        head.copy(
             isLoading = false,
             // Linie 1 der KVB ist nicht Linie 1 einer anderen Region
-            linesWithAlerts = if (alertsAvailable) withAlerts else emptySet(),
-            alertsAvailable = alertsAvailable,
+            linesWithAlerts = if (inVrs) withAlerts else emptySet(),
             groups = lines.grouped(filtered),
-            view = v,
             allGroups = lines.grouped(lines),
             visibleOnMap = s.mapLines ?: defaultMapLines(lines),
             preciseShapes = s.preciseShapes,
         )
     }
 
-    val state: StateFlow<LinesUiState> = combine(base, regionName, shapeProgress) { s, name, progress ->
-        s.copy(regionName = name, shapeProgress = progress)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LinesUiState())
+    val state: StateFlow<LinesUiState> = combine(base, shapeProgress) { s, progress -> s.copy(shapeProgress = progress) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LinesUiState())
 
     private fun List<TransitLine>.grouped(subset: List<TransitLine>) = MODE_ORDER.mapNotNull { mode ->
         subset.filter { it.line.mode == mode }.takeIf { it.isNotEmpty() }?.let { LineGroup(mode, it) }
@@ -97,16 +118,19 @@ class LinesViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            runCatching { repository.currentLines.collect { all.value = it } }.onFailure { all.value = emptyList() }
-        }
-        viewModelScope.launch {
-            settings.settings.map { it.region }.distinctUntilChanged().collect { id ->
-                regionName.value = runCatching { repository.regions() }.getOrDefault(emptyList()).firstOrNull { it.id == id }?.name.orEmpty()
-            }
+            settings.settings.map { it.region }.distinctUntilChanged().flatMapLatest { id ->
+                flow {
+                    val region = runCatching { repository.regions() }.getOrDefault(emptyList()).firstOrNull { it.id == id }
+                    emit(LoadedRegion(id, region, lines = null))
+                    emitAll(repository.currentLines.catch { emit(emptyList()) }.map { LoadedRegion(id, region, it) })
+                }
+            }.collect { loaded.value = it }
         }
         // „Genaue Verläufe“: solange die Karte offen ist, fehlende oder alte Verläufe der eingeblendeten Linien holen
         viewModelScope.launch {
-            combine(view, settings.settings, all) { v, s, lines -> Triple(v == LinesView.MAP && s.preciseShapes, s.mapLines, lines) }
+            combine(choice, settings.settings, loaded) { c, s, data ->
+                Triple(c.view == LinesView.MAP && s.preciseShapes, s.mapLines, data?.takeIf { it.id == s.region }?.lines)
+            }
                 .map { (active, chosen, lines) ->
                     if (!active || lines == null) emptyList() else (chosen ?: defaultMapLines(lines)).let { ids -> lines.filter { it.id in ids } }
                 }
@@ -133,7 +157,12 @@ class LinesViewModel @Inject constructor(
     }
 
     fun setView(selected: LinesView) {
-        view.value = selected
+        choice.value = ViewChoice(selected)
+    }
+
+    /** Meldungen der KVB zeigen, egal welche Region gewählt ist (z. B. für den Hinweis auf dem Startscreen). */
+    fun showKvbAlerts() {
+        choice.value = ViewChoice(LinesView.ALERTS, kvbAlerts = true)
     }
 
     // --- Karte ---
@@ -147,14 +176,14 @@ class LinesViewModel @Inject constructor(
         if (visible.containsAll(ids)) visible - ids else visible + ids
     }
 
-    fun showAllLines() = updateVisible { all.value.orEmpty().map { it.id }.toSet() }
+    fun showAllLines() = updateVisible { loaded.value?.lines.orEmpty().map { it.id }.toSet() }
 
     fun hideAllLines() = updateVisible { emptySet() }
 
-    private fun linesOf(mode: TransportMode) = all.value.orEmpty().filter { it.line.mode == mode }.map { it.id }.toSet()
+    private fun linesOf(mode: TransportMode) = loaded.value?.lines.orEmpty().filter { it.line.mode == mode }.map { it.id }.toSet()
 
     private fun updateVisible(change: (Set<String>) -> Set<String>) = viewModelScope.launch {
-        val lines = all.value ?: return@launch
+        val lines = loaded.value?.lines ?: return@launch
         val current = settings.settings.first().mapLines ?: defaultMapLines(lines)
         settings.setMapLines(change(current))
     }

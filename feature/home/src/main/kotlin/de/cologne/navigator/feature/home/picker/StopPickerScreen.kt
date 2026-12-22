@@ -38,7 +38,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.cologne.navigator.core.map.MapMarker
 import de.cologne.navigator.core.map.MapSegment
 import de.cologne.navigator.core.map.RouteMap
+import de.cologne.navigator.core.model.GeoBounds
 import de.cologne.navigator.core.model.Line
+import de.cologne.navigator.core.model.MapStop
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.TransportMode
 import de.cologne.navigator.core.ui.component.LineBadge
@@ -58,6 +60,7 @@ fun StopPickerScreen(
         state = state,
         onBack = onBack,
         onSelect = viewModel::select,
+        onViewportChange = viewModel::onViewportChange,
         onConfirm = { scope.launch { viewModel.confirm()?.let(onPicked) } },
     )
 }
@@ -67,8 +70,9 @@ fun StopPickerScreen(
 internal fun StopPickerContent(
     state: StopPickerUiState,
     onBack: () -> Unit,
-    onSelect: (PickerStop?) -> Unit,
+    onSelect: (MapStop?) -> Unit,
     onConfirm: () -> Unit,
+    onViewportChange: (GeoBounds, Double) -> Unit = { _, _ -> },
 ) {
     Scaffold(
         topBar = {
@@ -91,18 +95,20 @@ internal fun StopPickerContent(
                 }
             }
             val markers = remember(state.stops, state.selected, state.here) {
-                // Index i in dieser Liste = state.stops[i]; der Standort kommt ans Ende
-                state.stops.map { stop ->
-                    val selected = stop == state.selected
+                // Der gewählte Halt bleibt auch außerhalb des geladenen Ausschnitts sichtbar
+                val chosen = state.selected
+                (state.stops.filter { it.id != chosen?.id } + listOfNotNull(chosen)).map { stop ->
+                    val selected = stop == chosen
                     MapMarker(
                         point = stop.location,
                         color = stop.color(),
-                        // Stadtbahn/S-Bahn immer klein sichtbar, Bushalte erst beim Hineinzoomen; Namen erst bei Zoom
+                        // Bahnhalte immer klein sichtbar, Bushalte erst beim Hineinzoomen; Namen erst bei Zoom
                         subtle = !stop.rail && !selected,
                         compact = stop.rail && !selected,
                         lateLabel = !selected,
                         emphasized = selected,
                         name = stop.name,
+                        id = stop.id,
                     )
                 } + listOfNotNull(state.here?.let { MapMarker(it, 0xFF1A73E8, kind = MapMarker.Kind.ORIGIN) })
             }
@@ -110,13 +116,14 @@ internal fun StopPickerContent(
                 segments = segments,
                 markers = markers,
                 modifier = Modifier.fillMaxSize(),
-                // Einmal einpassen, sobald Halte und Standort da sind: um den Standort, sonst Mitte der Region
+                // Einmal einpassen, sobald Region und Standort bekannt sind: um den Standort, sonst Mitte der Region
                 fitKey = !state.isLoading && state.locationKnown,
                 fitPoints = listOfNotNull(state.here),
                 defaultCenter = state.regionCenter,
                 avoidLines = false,
                 onMapClick = { onSelect(null) },
-                onMarkerClick = { index -> state.stops.getOrNull(index)?.let(onSelect) },
+                onMarkerClick = { id -> state.stops.firstOrNull { it.id == id }?.let(onSelect) },
+                onViewportChange = onViewportChange,
             )
             if (state.isLoading) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
@@ -145,7 +152,7 @@ internal fun StopPickerContent(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SelectedStopCard(stop: PickerStop, confirming: Boolean, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
+private fun SelectedStopCard(stop: MapStop, confirming: Boolean, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth().testTag("pickedStop"),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -175,7 +182,7 @@ private fun SelectedStopCard(stop: PickerStop, confirming: Boolean, onConfirm: (
 
 private fun Line.argb(): Long = color ?: (mode.fallbackColor().toArgb().toLong() and 0xFFFFFFFFL)
 
-/** Farbe des Punkts: erste Stadtbahn/S-Bahn am Halt, sonst die erste Linie. */
-private fun PickerStop.color(): Long =
-    (lines.firstOrNull { it.mode == TransportMode.TRAM || it.mode == TransportMode.SUBURBAN } ?: lines.firstOrNull())?.argb()
+/** Farbe des Punkts: erste Bahn am Halt, sonst die erste Linie. */
+private fun MapStop.color(): Long =
+    (lines.firstOrNull { it.mode != TransportMode.BUS } ?: lines.firstOrNull())?.argb()
         ?: 0xFF455A64
