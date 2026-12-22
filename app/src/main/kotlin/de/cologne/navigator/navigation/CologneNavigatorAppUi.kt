@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.ScaffoldDefaults
-import de.cologne.navigator.core.ui.theme.SystemBarIcons
 import de.cologne.navigator.core.ui.theme.BrandColors
 import de.cologne.navigator.core.ui.theme.card
 import de.cologne.navigator.feature.journey.setJourneyPrefill
