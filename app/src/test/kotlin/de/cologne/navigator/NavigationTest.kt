@@ -593,6 +593,7 @@ class NavigationTest {
     @Test
     fun `Abfahrtstafel im Dark Mode`() {
         setContent(dark = true)
+        composeRule.onRoot().captureRoboImage("screenshots/01b_start_dark.png")
         openTab(TopLevelDestination.DEPARTURES)
         composeRule.onNodeWithTag("stopSearchField").performTextInput("Neumarkt")
         waitFor { composeRule.onAllNodesWithTagExists("stop:Köln Neumarkt") }

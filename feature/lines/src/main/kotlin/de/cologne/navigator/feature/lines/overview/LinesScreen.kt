@@ -1,5 +1,7 @@
 package de.cologne.navigator.feature.lines.overview
 
+import de.cologne.navigator.core.ui.theme.card
+import de.cologne.navigator.core.ui.theme.BrandColors
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -134,6 +136,13 @@ internal fun LinesContent(
                     shape = SegmentedButtonDefaults.itemShape(index, LinesView.entries.size),
                     // Kein Symbol: „Meldungen“ bleibt so auch auf schmalen Displays einzeilig
                     icon = {},
+                    colors = SegmentedButtonDefaults.colors(
+                        activeContainerColor = BrandColors.Violet,
+                        activeContentColor = BrandColors.OnViolet,
+                        inactiveContainerColor = MaterialTheme.colorScheme.card,
+                        activeBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        inactiveBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    ),
                     modifier = Modifier.testTag("linesView:$view"),
                 ) { Text(view.label, maxLines = 1, softWrap = false) }
             }
@@ -207,7 +216,7 @@ private fun LineRow(line: TransitLine, index: Int, count: Int, hasAlert: Boolean
     ListItem(
         colors = groupedListColors(),
         modifier = Modifier.groupedItem(index, count).clickable(onClick = onClick).testTag("line:${line.id}"),
-        leadingContent = { LineBadge(line.line, Modifier.widthIn(min = 80.dp)) },
+        leadingContent = { LineBadge(line.line, Modifier.widthIn(min = 60.dp)) },
         headlineContent = {
             val terminals = line.terminals
             Text(

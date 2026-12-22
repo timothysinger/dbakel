@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.home
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
@@ -355,7 +356,8 @@ private fun LazyListScope.quickSearchSection(state: QuickSearchState, actions: Q
         Column(
             Modifier
                 .fillMaxWidth()
-                .background(BrandColors.Violet, RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+                .background(BrandColors.Violet)
                 .padding(top = 4.dp, bottom = 16.dp),
         ) {
             SearchField(

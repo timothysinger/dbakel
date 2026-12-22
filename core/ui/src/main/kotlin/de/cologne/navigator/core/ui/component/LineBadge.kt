@@ -1,5 +1,6 @@
 package de.cologne.navigator.core.ui.component
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.cologne.navigator.core.model.Line
 import de.cologne.navigator.core.model.TransportMode
 
@@ -92,7 +92,9 @@ private fun ModeSymbol(letter: String, background: Color, shape: Shape) {
         Modifier.size(17.dp).background(Color.White, shape).padding(1.dp).background(background, shape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(letter, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 11.sp)
+        // Wächst nicht mit der Schriftgröße des Systems, sonst passt der Buchstabe nicht mehr ins Symbol
+        val size = with(LocalDensity.current) { 11.dp.toSp() }
+        Text(letter, color = Color.White, fontWeight = FontWeight.Bold, fontSize = size, lineHeight = size)
     }
 }
 

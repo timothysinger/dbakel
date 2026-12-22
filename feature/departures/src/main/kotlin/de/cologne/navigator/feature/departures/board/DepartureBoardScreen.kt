@@ -307,7 +307,7 @@ internal fun DepartureRow(
             .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LineBadge(departure.line, Modifier.widthIn(min = 80.dp))
+        LineBadge(departure.line, Modifier.widthIn(min = 60.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(
                 departure.headsign,

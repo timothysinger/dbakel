@@ -1,5 +1,7 @@
 package de.cologne.navigator.feature.settings
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.FilledTonalButton
 import de.cologne.navigator.core.ui.component.IconBadge
 import de.cologne.navigator.core.ui.component.groupedItem
@@ -294,6 +296,8 @@ private fun MyTripsSection(leadMinutes: Int, onSelect: (Int) -> Unit) {
                 onValueChangeFinished = { onSelect(value.roundToInt()) },
                 valueRange = 0f..MAX_REMINDER_LEAD_MINUTES.toFloat(),
                 steps = MAX_REMINDER_LEAD_MINUTES - 1,
+                // 29 Punkte wären unruhig; eingerastet wird trotzdem auf ganze Minuten
+                colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
                 modifier = Modifier.testTag("reminderLead").semantics {
                     stateDescription = if (minutes == 0) "zur Abfahrt" else "$minutes Minuten vorher"
                 },

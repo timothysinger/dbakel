@@ -272,7 +272,7 @@ private fun TransitSection(leg: Leg.Transit) {
     val color = leg.line.color?.let { Color(it) } ?: leg.line.mode.fallbackColor()
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            LineBadge(leg.line, Modifier.widthIn(min = 80.dp))
+            LineBadge(leg.line, Modifier.widthIn(min = 60.dp))
             Column(Modifier.padding(start = 12.dp)) {
                 Text("${leg.line.mode.label} nach ${leg.headsign}", style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (leg.isCancelled) Text("fällt aus", color = DelayColors.Major, fontWeight = FontWeight.Bold)
