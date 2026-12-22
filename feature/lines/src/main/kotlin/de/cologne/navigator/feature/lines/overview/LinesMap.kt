@@ -77,8 +77,9 @@ internal fun LinesMap(state: LinesUiState, actions: LinesMapActions) {
             segments = segments,
             markers = markers,
             modifier = Modifier.fillMaxSize(),
-            // Einmal einpassen, sobald die Linien geladen sind; Ein- und Ausblenden lässt den Ausschnitt stehen
-            fitKey = state.allGroups.isNotEmpty(),
+            // Je Region einmal einpassen; Ein- und Ausblenden lässt den Ausschnitt stehen
+            fitKey = state.regionId,
+            defaultCenter = state.regionCenter,
             avoidLines = false,
         )
         // Ein kleiner Knopf statt einer Leiste: die Karte bleibt frei

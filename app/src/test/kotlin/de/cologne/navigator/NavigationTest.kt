@@ -27,7 +27,9 @@ import de.cologne.navigator.core.data.NetworkMonitor
 import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.ThemeMode
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
 import kotlinx.coroutines.flow.first
 import de.cologne.navigator.core.model.Route
@@ -100,7 +102,7 @@ class NavigationTest {
         composeRule.onNodeWithText(destination.label, useUnmergedTree = true).performClick()
 
     @Test
-    fun `alle fuenf Bereiche sind ueber die untere Leiste erreichbar`() {
+    fun `alle vier Bereiche sind ueber die untere Leiste erreichbar`() {
         setContent()
         composeRule.onNodeWithText("DBakel").assertIsDisplayed()
         composeRule.onRoot().captureRoboImage("screenshots/01_start.png")
@@ -112,10 +114,7 @@ class NavigationTest {
         composeRule.onNodeWithTag("stopSearchField").assertIsDisplayed()
 
         openTab(TopLevelDestination.LINES)
-        waitFor { composeRule.onAllNodesWithTagExists("lineList") }
-
-        openTab(TopLevelDestination.ALERTS)
-        waitFor { composeRule.onAllNodesWithTagExists("alertList") }
+        waitFor { composeRule.onAllNodesWithTagExists("linesMap") }
     }
 
     @Test
@@ -242,6 +241,8 @@ class NavigationTest {
     fun `Linie ansehen, Richtung wechseln und Abfahrten eines Halts oeffnen`() {
         setContent()
         openTab(TopLevelDestination.LINES)
+        waitFor("Umschalter") { composeRule.onAllNodesWithTagExists("linesView:LIST") }
+        composeRule.onNodeWithTag("linesView:LIST").performClick()
         waitFor { composeRule.onAllNodesWithTagExists("line:TRAM:18") }
         composeRule.onRoot().captureRoboImage("screenshots/13_linien.png")
 
@@ -263,8 +264,7 @@ class NavigationTest {
     fun `Linienkarte mit Schnelleinstellungen und Auswahl einzelner Linien`() {
         setContent()
         openTab(TopLevelDestination.LINES)
-        waitFor("Linienliste") { composeRule.onAllNodesWithTagExists("lineList") }
-        composeRule.onNodeWithTag("linesViewMap").performClick()
+        // Die Karte ist die Standardansicht
         waitFor("Linienkarte") { composeRule.onAllNodesWithTagExists("linesMap") && composeRule.onAllNodesWithTagExists("pickLines") }
         composeRule.onRoot().captureRoboImage("screenshots/24_linienkarte.png")
 
@@ -280,8 +280,24 @@ class NavigationTest {
         waitFor("alle Stadtbahnen") { runBlocking { settings.settings.first().mapLines } == setOf("TRAM:1", "TRAM:18") }
 
         // Zurück zur Liste
-        composeRule.onNodeWithTag("linesViewList").performClick()
+        composeRule.onNodeWithTag("linesView:LIST").performClick()
         waitFor("Linienliste") { composeRule.onAllNodesWithTagExists("lineList") }
+    }
+
+    @Test
+    fun `Meldungen im Linien-Tab`() {
+        setContent()
+        openTab(TopLevelDestination.LINES)
+        waitFor("Umschalter") { composeRule.onAllNodesWithTagExists("linesView:ALERTS") }
+        composeRule.onNodeWithTag("linesView:ALERTS").performClick()
+        waitFor("Meldung") { composeRule.onAllNodesWithTagExists("alert:kvb:18") }
+        composeRule.onRoot().captureRoboImage("screenshots/27_linien_meldungen.png")
+
+        // Linie öffnen und zurück: Ansicht „Meldungen“ bleibt gewählt
+        composeRule.onAllNodes(hasTestTag("lineBadge:TRAM:18"))[0].performClick()
+        waitFor("Linie") { composeRule.onAllNodesWithTagExists("lineDetail") }
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor("zurück bei den Meldungen") { composeRule.onAllNodesWithTagExists("alert:kvb:18") }
     }
 
     @Test
@@ -351,7 +367,9 @@ class NavigationTest {
     @Test
     fun `Meldungen filtern, aufklappen und Linie oeffnen`() {
         setContent()
-        openTab(TopLevelDestination.ALERTS)
+        openTab(TopLevelDestination.LINES)
+        waitFor("Umschalter") { composeRule.onAllNodesWithTagExists("linesView:ALERTS") }
+        composeRule.onNodeWithTag("linesView:ALERTS").performClick()
         waitFor { composeRule.onAllNodesWithTagExists("alert:kvb:18") }
         composeRule.onRoot().captureRoboImage("screenshots/16_meldungen.png")
 
@@ -402,10 +420,10 @@ class NavigationTest {
         }
         setContent()
         waitFor("Karte der gespeicherten Suche") { composeRule.onAllNodesWithTagExists("homeSaved:$SAVED_NAME") }
-        // Nächste Verbindung und Abfahrten am Favoriten sind geladen
-        waitFor("Abfahrten am Favoriten") {
+        // Nächste Verbindung und Linien am Favoriten sind geladen
+        waitFor("Linien am Favoriten") {
             runCatching { composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeFavorite:Köln Neumarkt")) }.isSuccess &&
-                composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark")
+                composeRule.onAllNodes(hasContentDescription("Linien: S-Bahn S12", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onRoot().captureRoboImage("screenshots/17_start_mit_daten.png")
 
@@ -456,6 +474,39 @@ class NavigationTest {
     }
 
     @Test
+    fun `Karte in der Ortsauswahl von Route, Zurueck fuehrt wieder in die Ortsauswahl`() {
+        setContent()
+        openTab(TopLevelDestination.JOURNEY)
+        composeRule.onNodeWithTag("fromField").performClick()
+        composeRule.onNodeWithTag("pickPlaceOnMap").performClick()
+        waitFor("Kartenseite") { composeRule.onAllNodesWithTagExists("stopPicker") }
+        composeRule.onNodeWithText("Start wählen").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor("Ortsauswahl") { composeRule.onAllNodesWithTagExists("pickPlaceOnMap") }
+    }
+
+    @Test
+    fun `Karte in der Abfahrtssuche, Zurueck fuehrt wieder zur Suche`() {
+        setContent()
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onNodeWithTag("pickStopOnMap").performClick()
+        waitFor("Kartenseite") { composeRule.onAllNodesWithTagExists("stopPicker") }
+        composeRule.onNodeWithText("Haltestelle wählen").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor("Haltestellensuche") { composeRule.onAllNodesWithTagExists("stopSearchField") }
+    }
+
+    @Test
+    fun `Uhrzeit der Suche auf dem Ziffernblatt`() {
+        setContent()
+        openTab(TopLevelDestination.JOURNEY)
+        composeRule.onNodeWithText("Abfahrt").performClick()
+        waitFor("Ziffernblatt") { composeRule.onAllNodesWithTagExists("clock") }
+        composeRule.onNodeWithText("Übernehmen").performClick()
+        waitFor("Zeit im Formular") { composeRule.onAllNodes(hasText("Abfahrt ", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
     fun `Tab erneut antippen fuehrt zur Standardansicht des Tabs`() {
         setContent()
         openTab(TopLevelDestination.DEPARTURES)
@@ -468,7 +519,7 @@ class NavigationTest {
 
         // Markierter Tab „Linien“: Linienübersicht statt der weitergeleiteten Linie
         openTab(TopLevelDestination.LINES)
-        waitFor("Linienübersicht") { composeRule.onAllNodesWithTagExists("lineList") }
+        waitFor("Linienübersicht") { composeRule.onAllNodesWithTagExists("linesMap") }
 
         // „Abfahrten“ einmal: zuletzt gesehene Ansicht (die Linie), noch einmal: Haltestellensuche
         openTab(TopLevelDestination.DEPARTURES)
@@ -531,7 +582,7 @@ class NavigationTest {
         // Bei großer Schrift liegt der Favorit unterhalb des sichtbaren Bereichs
         waitFor("Favorit nach Scrollen") {
             runCatching { composeRule.onNodeWithTag("home").performScrollToNode(hasTestTag("homeFavorite:Köln Neumarkt")) }.isSuccess &&
-                composeRule.onAllNodesWithTextExists("Köln Klettenberg Klettenbergpark")
+                composeRule.onAllNodes(hasContentDescription("Linien: S-Bahn S12", substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onRoot().captureRoboImage("screenshots/21b_start_grosse_schrift_favorit.png")
         composeRule.onNodeWithTag("homeFavorite:Köln Neumarkt").performClick()

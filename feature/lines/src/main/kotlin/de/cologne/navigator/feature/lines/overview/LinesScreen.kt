@@ -17,8 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SegmentedButton
@@ -34,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +44,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.cologne.navigator.core.model.TransitLine
 import de.cologne.navigator.core.ui.component.LineBadge
+import de.cologne.navigator.core.ui.component.StatusMessage
 import de.cologne.navigator.core.ui.component.label
 import de.cologne.navigator.core.ui.theme.DelayColors
 
@@ -52,15 +52,25 @@ import de.cologne.navigator.core.ui.theme.DelayColors
 fun LinesScreen(
     onOpenLine: (String) -> Unit,
     onPickRegion: () -> Unit = {},
+    /** Ansicht „Meldungen“; kommt aus `feature:alerts` und wird von `app` eingesetzt. */
+    alertsContent: @Composable () -> Unit = {},
+    /** Gleich die Meldungen der KVB zeigen (Hinweis auf dem Startscreen angetippt). */
+    openAlerts: Boolean = false,
+    onAlertsOpened: () -> Unit = {},
     viewModel: LinesViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(openAlerts) {
+        if (openAlerts) {
+            viewModel.showKvbAlerts()
+            onAlertsOpened()
+        }
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LinesContent(
         state,
         viewModel::onQueryChange,
         onOpenLine,
         mapActions = LinesMapActions(
-            setShowMap = viewModel::setShowMap,
             toggleLine = viewModel::toggleLine,
             toggleMode = viewModel::toggleMode,
             showAll = viewModel::showAllLines,
@@ -68,11 +78,13 @@ fun LinesScreen(
             setPreciseShapes = viewModel::setPreciseShapes,
         ),
         onPickRegion = onPickRegion,
+        onSelectView = viewModel::setView,
+        onShowKvbAlerts = viewModel::showKvbAlerts,
+        alertsContent = alertsContent,
     )
 }
 
 internal class LinesMapActions(
-    val setShowMap: (Boolean) -> Unit = {},
     val toggleLine: (String) -> Unit = {},
     val toggleMode: (TransportMode) -> Unit = {},
     val showAll: () -> Unit = {},
@@ -88,6 +100,9 @@ internal fun LinesContent(
     onOpenLine: (String) -> Unit,
     mapActions: LinesMapActions = LinesMapActions(),
     onPickRegion: () -> Unit = {},
+    onSelectView: (LinesView) -> Unit = {},
+    onShowKvbAlerts: () -> Unit = {},
+    alertsContent: @Composable () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize()) {
         // Gewählte Region; Antippen öffnet die Auswahl
@@ -105,31 +120,51 @@ internal fun LinesContent(
                 Text("Ändern", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp))
             }
         }
-        // Liste oder Karte
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-            SegmentedButton(
-                selected = !state.showMap,
-                onClick = { mapActions.setShowMap(false) },
-                shape = SegmentedButtonDefaults.itemShape(0, 2),
-                icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("linesViewList"),
-            ) { Text("Liste") }
-            SegmentedButton(
-                selected = state.showMap,
-                onClick = { mapActions.setShowMap(true) },
-                shape = SegmentedButtonDefaults.itemShape(1, 2),
-                icon = { Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                modifier = Modifier.testTag("linesViewMap"),
-            ) { Text("Karte") }
-        }
-        if (state.showMap) {
-            if (state.isLoading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            } else {
-                LinesMap(state, mapActions)
+            LinesView.entries.forEachIndexed { index, view ->
+                SegmentedButton(
+                    selected = state.view == view,
+                    onClick = { onSelectView(view) },
+                    shape = SegmentedButtonDefaults.itemShape(index, LinesView.entries.size),
+                    // Kein Symbol: „Meldungen“ bleibt so auch auf schmalen Displays einzeilig
+                    icon = {},
+                    modifier = Modifier.testTag("linesView:$view"),
+                ) { Text(view.label, maxLines = 1, softWrap = false) }
             }
-            return@Column
         }
+        when (state.view) {
+            LinesView.MAP -> if (state.isLoading) LoadingIndicator() else LinesMap(state, mapActions)
+            LinesView.LIST -> LinesList(state, onQueryChange, onOpenLine)
+            LinesView.ALERTS -> if (state.showKvbAlerts) {
+                alertsContent()
+            } else {
+                StatusMessage(
+                    "Noch keine Meldungen für diese Region",
+                    Modifier.testTag("noAlertsForRegion"),
+                    detail = "Meldungen gibt es in der App bisher nur für die KVB in der Region Rhein-Sieg (VRS).",
+                    actionLabel = "Meldungen der KVB zeigen",
+                    onAction = onShowKvbAlerts,
+                )
+            }
+        }
+    }
+}
+
+private val LinesView.label: String
+    get() = when (this) {
+        LinesView.MAP -> "Karte"
+        LinesView.LIST -> "Liste"
+        LinesView.ALERTS -> "Meldungen"
+    }
+
+@Composable
+private fun LoadingIndicator() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+}
+
+@Composable
+private fun LinesList(state: LinesUiState, onQueryChange: (String) -> Unit, onOpenLine: (String) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = state.query,
             onValueChange = onQueryChange,
@@ -145,8 +180,8 @@ internal fun LinesContent(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         )
         if (state.isLoading) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            return
+            LoadingIndicator()
+            return@Column
         }
         LazyColumn(Modifier.fillMaxSize().testTag("lineList")) {
             if (state.groups.isEmpty()) {

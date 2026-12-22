@@ -4,7 +4,12 @@ import de.cologne.navigator.feature.journey.setJourneyPrefill
 import de.cologne.navigator.feature.journey.setShownJourney
 import de.cologne.navigator.feature.home.setPickedDestination
 import de.cologne.navigator.feature.home.stopPickerScreen
+import de.cologne.navigator.feature.home.DepartureStopPickerRoute
+import de.cologne.navigator.feature.home.departureStopPickerScreen
+import de.cologne.navigator.feature.home.JourneyStopPickerRoute
 import de.cologne.navigator.feature.home.StopPickerRoute
+import de.cologne.navigator.feature.home.journeyStopPickerScreen
+import de.cologne.navigator.feature.journey.setPickedPlace
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Row
@@ -50,7 +55,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import de.cologne.navigator.feature.alerts.alertsScreen
+import de.cologne.navigator.feature.alerts.AlertsScreen
 import de.cologne.navigator.feature.departures.DepartureBoardRoute
 import de.cologne.navigator.feature.departures.departureBoardScreen
 import de.cologne.navigator.feature.departures.departuresScreen
@@ -62,6 +67,8 @@ import de.cologne.navigator.feature.journey.journeyDetailScreen
 import de.cologne.navigator.feature.journey.journeyResultsScreen
 import de.cologne.navigator.feature.journey.journeyScreen
 import de.cologne.navigator.feature.lines.LineDetailRoute
+import de.cologne.navigator.feature.lines.LinesRoute
+import de.cologne.navigator.feature.lines.openLineAlerts
 import de.cologne.navigator.feature.lines.TripRoute
 import de.cologne.navigator.feature.lines.lineDetailScreen
 import de.cologne.navigator.feature.lines.linesScreen
@@ -138,7 +145,14 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                 onOpenJourney = { ids, index -> navController.navigate(JourneyDetailRoute(ids, index)) },
                 onRunSearch = { query -> navController.navigate(JourneyResultsRoute(query)) },
                 onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) },
-                onOpenAlerts = { navController.onTabSelected(TopLevelDestination.ALERTS) },
+                onOpenAlerts = {
+                    // Tab „Linien“ mit der Ansicht „Meldungen“
+                    navController.navigate(LinesRoute) {
+                        popUpTo(navController.graph.findStartDestination().id)
+                        launchSingleTop = true
+                    }
+                    navController.currentBackStackEntry?.openLineAlerts()
+                },
                 onPickOnMap = { navController.navigate(StopPickerRoute) },
                 onConfigureHome = { navController.navigate(HomeLocationRoute) },
             )
@@ -150,7 +164,16 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                     navController.popBackStack()
                 },
             )
+            journeyStopPickerScreen(
+                onBack = navController::popBackStack,
+                onPicked = { place ->
+                    // Zurück zur Suchmaske; die trägt den Ort in das Feld ein, dessen Auswahl offen war
+                    navController.previousBackStackEntry?.setPickedPlace(place)
+                    navController.popBackStack()
+                },
+            )
             journeyScreen(
+                onPickOnMap = { from -> navController.navigate(JourneyStopPickerRoute(from)) },
                 onSearch = { query -> navController.navigate(JourneyResultsRoute(query)) },
                 onConfigureHome = { navController.navigate(HomeLocationRoute) },
             )
@@ -171,7 +194,17 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                 // Zurück in der Ergebnisliste zur zuletzt gezeigten Verbindung scrollen
                 onShowJourney = { id -> navController.previousBackStackEntry?.setShownJourney(id) },
             )
-            departuresScreen(onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) })
+            departuresScreen(
+                onOpenStop = { stop -> navController.navigate(DepartureBoardRoute(stop)) },
+                onPickOnMap = { navController.navigate(DepartureStopPickerRoute) },
+            )
+            departureStopPickerScreen(
+                onBack = navController::popBackStack,
+                // Die Karte schließt sich dabei: Zurück aus der Abfahrtstafel führt zur Haltestellensuche
+                onOpenStop = { stop ->
+                    navController.navigate(DepartureBoardRoute(stop)) { popUpTo<DepartureStopPickerRoute> { inclusive = true } }
+                },
+            )
             departureBoardScreen(
                 onBack = navController::popBackStack,
                 onOpenTrip = { tripId -> navController.navigate(TripRoute(tripId)) },
@@ -180,6 +213,7 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
             linesScreen(
                 onOpenLine = { id -> navController.navigate(LineDetailRoute(id)) },
                 onPickRegion = { navController.navigate(RegionPickerRoute) },
+                alertsContent = { AlertsScreen() },
             )
             lineDetailScreen(
                 onBack = navController::popBackStack,
@@ -190,7 +224,6 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                 onOpenLine = { id -> navController.navigate(LineDetailRoute(id)) },
                 onOpenStop = { stop, time, tripId -> navController.navigate(DepartureBoardRoute(stop, time, tripId)) },
             )
-            alertsScreen()
             settingsScreen(
                 onBack = navController::popBackStack,
                 onEditHome = { navController.navigate(HomeLocationRoute) },

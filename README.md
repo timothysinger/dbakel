@@ -75,7 +75,9 @@ Bei jedem Push baut GitHub Actions die App und stellt die APK als Download berei
 ## Liniendaten aktualisieren
 
 `app/src/main/assets/regions/` enthält je Region (Verkehrsverbund oder Kreis ohne Verbund) die Linien mit
-Haltestellenfolgen, dazu `index.json`. Die Regionen stehen als Kreislisten in `tools/gtfs-import/regions.json`.
+Haltestellenfolgen, dazu `index.json`. `app/src/main/assets/stops/` fasst daraus alle
+Haltestellen Deutschlands für die Karte „Ziel wählen“ zusammen (`tools/gtfs-import/build_stops.py`, läuft beim Import mit).
+Die Regionen stehen als Kreislisten in `tools/gtfs-import/regions.json`.
 Erzeugt werden die Dateien aus den Fahrplandaten von gtfs.de; der Kreis jeder Haltestelle kommt aus dem
 Zentralen Haltestellenverzeichnis (npm-Paket `zhv-json`), die Kreisnamen von Destatis (npm-Paket `landkreise-deutschland`):
 

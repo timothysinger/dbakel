@@ -16,18 +16,22 @@ import de.cologne.navigator.core.model.LegStop
 import de.cologne.navigator.core.model.Line
 import de.cologne.navigator.core.model.LineDirection
 import de.cologne.navigator.core.model.LineStop
+import de.cologne.navigator.core.model.Region
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.TransitLine
 import de.cologne.navigator.core.model.TransportMode
 import de.cologne.navigator.feature.lines.detail.Geometry
 import de.cologne.navigator.feature.lines.detail.LineDetailEvent
 import de.cologne.navigator.feature.lines.detail.LineDetailViewModel
+import de.cologne.navigator.feature.lines.overview.LinesView
 import de.cologne.navigator.feature.lines.overview.LinesViewModel
 import de.cologne.navigator.feature.lines.trip.TripViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -77,7 +81,15 @@ private class FakeLineRepository : LineRepository {
     }
     override suspend fun resolveStop(stop: LineStop) = resolved
     override suspend fun trip(tripId: String) = if (tripId == "trip-1") liveLeg(L18.line) else null
-    override suspend fun regions() = listOf(de.cologne.navigator.core.model.Region("vrs", "Rhein-Sieg (VRS)", "NW"))
+    override suspend fun regions() = listOf(
+        Region("vrs", "Rhein-Sieg (VRS)", "NW", center = GeoPoint(50.9, 7.0)),
+        Region("vbb", "Berlin-Brandenburg (VBB)", "BE", center = GeoPoint(52.5, 13.4)),
+    )
+
+    /** Linien von „vbb“; solange `null`, laden sie noch. */
+    val berlin = MutableStateFlow<List<TransitLine>?>(listOf(B136))
+    var region: () -> String = { "vrs" }
+    override val currentLines get() = if (region() == "vbb") berlin.filterNotNull() else flowOf(all)
     val refreshed = mutableListOf<Set<String>>()
     override suspend fun refreshShapes(lines: List<TransitLine>, onProgress: (done: Int, total: Int) -> Unit): Int {
         refreshed += lines.map { it.id }.toSet()
@@ -116,7 +128,7 @@ class LinesViewModelTests {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
         assertEquals("Rhein-Sieg (VRS)", vm.state.value.regionName)
 
-        vm.setShowMap(true)
+        vm.setView(LinesView.MAP)
         assertTrue("Schalter aus: nichts laden", repo.refreshed.isEmpty())
 
         vm.setPreciseShapes(true)
@@ -124,9 +136,9 @@ class LinesViewModelTests {
         assertEquals(listOf(setOf("TRAM:1", "TRAM:18")), repo.refreshed)
 
         // Liste statt Karte: nichts Neues; zurück zur Karte mit anderer Auswahl lädt deren Linien
-        vm.setShowMap(false)
+        vm.setView(LinesView.LIST)
         vm.toggleLine("SUBURBAN:S12")
-        vm.setShowMap(true)
+        vm.setView(LinesView.MAP)
         assertEquals(setOf("TRAM:1", "TRAM:18", "SUBURBAN:S12"), repo.refreshed.last())
     }
 
@@ -159,9 +171,50 @@ class LinesViewModelTests {
         vm.hideAllLines()
         assertTrue(vm.state.value.visibleOnMap.isEmpty())
 
-        vm.setShowMap(true)
-        assertTrue(vm.state.value.showMap)
     }
+
+    @Test
+    fun `Karte ist die Standardansicht, KVB-Meldungen nur im VRS`() = runTest {
+        val vm = LinesViewModel(repo, alertRepo, settings)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        assertEquals(LinesView.MAP, vm.state.value.view)
+        assertEquals(listOf(LinesView.MAP, LinesView.LIST, LinesView.ALERTS), LinesView.entries)
+        assertTrue(vm.state.value.showKvbAlerts)
+        assertEquals(setOf("TRAM:18"), vm.state.value.linesWithAlerts)
+
+        vm.setView(LinesView.ALERTS)
+        assertEquals(LinesView.ALERTS, vm.state.value.view)
+
+        settings.state.value = settings.state.value.copy(region = "vbb")
+        assertEquals(false, vm.state.value.showKvbAlerts)
+        assertTrue(vm.state.value.linesWithAlerts.isEmpty())
+        // Auf Wunsch (oder über den Hinweis auf dem Startscreen) trotzdem
+        vm.showKvbAlerts()
+        assertEquals(LinesView.ALERTS, vm.state.value.view)
+        assertTrue(vm.state.value.showKvbAlerts)
+    }
+
+    @Test
+    fun `Regionswechsel laedt die Linien neu, nie mit denen der alten Region`() = runTest {
+        repo.region = { settings.state.value.region }
+        repo.berlin.value = null
+        val vm = LinesViewModel(repo, alertRepo, settings)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        assertEquals("vrs", vm.state.value.regionId)
+        assertEquals(GeoPoint(50.9, 7.0), vm.state.value.regionCenter)
+
+        settings.state.value = settings.state.value.copy(region = "vbb")
+        assertTrue("bis die neuen Linien da sind", vm.state.value.isLoading)
+        assertTrue(vm.state.value.allGroups.isEmpty())
+
+        repo.berlin.value = listOf(B136)
+        val s = vm.state.value
+        assertEquals("vbb", s.regionId)
+        assertEquals("Berlin-Brandenburg (VBB)", s.regionName)
+        assertEquals(GeoPoint(52.5, 13.4), s.regionCenter)
+        assertEquals(listOf("BUS:136"), s.allGroups.flatMap { it.lines }.map { it.id })
+    }
+
     @After fun tearDown() = Dispatchers.resetMain()
 
     @Test

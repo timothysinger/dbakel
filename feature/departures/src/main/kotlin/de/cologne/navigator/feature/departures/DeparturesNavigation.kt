@@ -50,9 +50,9 @@ internal fun SavedStateHandle.boardTime(): Instant? = get<String>("timeIso")?.le
 
 internal fun SavedStateHandle.boardHighlightTrip(): String? = get<String>("highlightTripId")
 
-fun NavGraphBuilder.departuresScreen(onOpenStop: (Stop) -> Unit) {
+fun NavGraphBuilder.departuresScreen(onOpenStop: (Stop) -> Unit, onPickOnMap: () -> Unit) {
     composable<DeparturesRoute> {
-        StopSearchScreen(onOpenStop = onOpenStop)
+        StopSearchScreen(onOpenStop = onOpenStop, onPickOnMap = onPickOnMap)
     }
 }
 

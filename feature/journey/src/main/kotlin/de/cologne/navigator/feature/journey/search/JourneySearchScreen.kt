@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.TripOrigin
@@ -92,9 +93,19 @@ fun JourneySearchScreen(
     prefill: JourneyQuery? = null,
     /** „Home“ ist noch nicht festgelegt: Karte zum Festlegen öffnen. */
     onConfigureHome: () -> Unit = {},
+    /** Karte zur Ortsauswahl öffnen; `true` = Start, `false` = Ziel. */
+    onPickOnMap: (Boolean) -> Unit = {},
+    /** Auf der Karte gewählter Ort; geht in das Feld, dessen Ortsauswahl offen ist. */
+    pickedPlace: Place? = null,
+    onPickedConsumed: () -> Unit = {},
     viewModel: JourneySearchViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(prefill) { prefill?.let(viewModel::fillFrom) }
+    LaunchedEffect(pickedPlace) {
+        val place = pickedPlace ?: return@LaunchedEffect
+        onPickedConsumed()
+        viewModel.selectPlace(place)
+    }
     val form by viewModel.form.collectAsStateWithLifecycle()
     val saved by viewModel.saved.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
@@ -133,6 +144,7 @@ fun JourneySearchScreen(
             favorites = favorites,
             homeSet = home != null,
             onHome = { if (!viewModel.selectHome()) onConfigureHome() },
+            onPickOnMap = { onPickOnMap(picker.field == PlaceField.FROM) },
             onQueryChange = viewModel::onPickerQueryChange,
             onSelect = viewModel::selectPlace,
             onCurrentLocation = {
@@ -425,6 +437,7 @@ private fun PlacePicker(
     favorites: List<Place>,
     homeSet: Boolean,
     onHome: () -> Unit,
+    onPickOnMap: () -> Unit,
     onQueryChange: (String) -> Unit,
     onSelect: (Place) -> Unit,
     onCurrentLocation: () -> Unit,
@@ -467,6 +480,13 @@ private fun PlacePicker(
                             leadingContent = { Icon(Icons.Default.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                             headlineContent = { Text(Place.HOME_NAME) },
                             supportingContent = if (homeSet) null else { { Text("Noch nicht festgelegt – auf der Karte wählen") } },
+                        )
+                    }
+                    item {
+                        ListItem(
+                            modifier = Modifier.clickable(onClick = onPickOnMap).testTag("pickPlaceOnMap"),
+                            leadingContent = { Icon(Icons.Default.Map, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                            headlineContent = { Text("Auf der Karte wählen") },
                         )
                     }
                     nearbySection(state.nearby, onSelect, onRequestNearby, onRetryNearby)

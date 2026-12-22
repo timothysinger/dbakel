@@ -34,10 +34,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -75,7 +73,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -83,16 +80,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import de.cologne.navigator.core.model.Departure
 import de.cologne.navigator.core.model.Journey
 import de.cologne.navigator.core.model.JourneyQuery
 import de.cologne.navigator.core.model.Route
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.ui.component.LineBadge
+import de.cologne.navigator.core.ui.component.LineBadgeRow
 import de.cologne.navigator.core.ui.component.SectionHeader
 import de.cologne.navigator.core.ui.component.TimeWithDelay
 import de.cologne.navigator.core.ui.component.delayColor
-import de.cologne.navigator.core.ui.component.label
 import de.cologne.navigator.core.ui.format.formatDistance
 import de.cologne.navigator.core.ui.format.formatDuration
 import de.cologne.navigator.core.ui.format.relativeDeparture
@@ -308,8 +304,8 @@ internal fun HomeContent(
                 myTripsSection(state.myTrips.filter { it.arrival > now }, now, onOpenTrip, onUntrack)
                 if (state.isEmpty) item { IntroCard() }
                 savedSection(state.savedSearches, now, onRunRoute)
-                favoritesSection(state.favorites, now, state.linesWithAlerts, onOpenStop)
-                nearbySection(state.nearby, now, state.linesWithAlerts, onOpenStop, onRequestLocation, onRetryNearby)
+                favoritesSection(state.favorites, onOpenStop)
+                nearbySection(state.nearby, onOpenStop, onRequestLocation, onRetryNearby)
             }
         }
     }
@@ -532,7 +528,6 @@ private fun SavedSearchItem(card: SavedSearchCard, now: Instant, onClick: () -> 
                     Icon(Icons.Default.Warning, contentDescription = "Meldung auf dieser Strecke", tint = DelayColors.Minor, modifier = Modifier.size(20.dp))
                 }
             }
-            RouteText(card.search.route)
             when (val preview = card.preview) {
                 ConnectionPreview.Loading -> PreviewText("Nächste Verbindung wird gesucht …")
                 ConnectionPreview.NeedsLocation -> PreviewText("Tippen, um mit deinem Standort zu suchen")
@@ -541,15 +536,6 @@ private fun SavedSearchItem(card: SavedSearchCard, now: Instant, onClick: () -> 
                 is ConnectionPreview.Next -> NextConnection(preview.journey, now)
             }
         }
-    }
-}
-
-@Composable
-private fun RouteText(route: Route) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(route.from.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f, fill = false))
-        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "nach", modifier = Modifier.padding(horizontal = 4.dp).size(16.dp))
-        Text(route.to.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f, fill = false))
     }
 }
 
@@ -605,23 +591,21 @@ private fun NextConnection(journey: Journey, now: Instant) {
 
 // --- Favoriten und In der Nähe ---
 
-private fun LazyListScope.favoritesSection(cards: List<StopCard>, now: Instant, alertLines: Set<String>, onOpen: (Stop) -> Unit) {
+private fun LazyListScope.favoritesSection(cards: List<StopCard>, onOpen: (Stop) -> Unit) {
     if (cards.isEmpty()) return
-    item { SectionHeader("Favoriten") }
+    item { SectionHeader("Abfahrten (Favoriten)") }
     items(cards, key = { "fav-" + it.stop.id }) { card ->
-        StopItem(card, now, alertLines, favorite = true, onClick = { onOpen(card.stop) })
+        StopItem(card, favorite = true, onClick = { onOpen(card.stop) })
     }
 }
 
 private fun LazyListScope.nearbySection(
     nearby: NearbySection,
-    now: Instant,
-    alertLines: Set<String>,
     onOpen: (Stop) -> Unit,
     onRequestLocation: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    item { SectionHeader("In der Nähe") }
+    item { SectionHeader("Abfahrten (In der Nähe)") }
     when (nearby) {
         NearbySection.NoPermission -> item {
             OutlinedButton(onClick = onRequestLocation, modifier = Modifier.padding(horizontal = 16.dp).testTag("homeNearbyPermission")) {
@@ -655,14 +639,15 @@ private fun LazyListScope.nearbySection(
                 }
             }
             items(nearby.stops, key = { "near-" + it.stop.id }) { card ->
-                StopItem(card, now, alertLines, favorite = false, onClick = { onOpen(card.stop) })
+                StopItem(card, favorite = false, onClick = { onOpen(card.stop) })
             }
         }
     }
 }
 
+/** Haltestelle mit ihren Linien in einer Zeile; Antippen öffnet die Abfahrtstafel. */
 @Composable
-private fun StopItem(card: StopCard, now: Instant, alertLines: Set<String>, favorite: Boolean, onClick: () -> Unit) {
+private fun StopItem(card: StopCard, favorite: Boolean, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         modifier = Modifier
@@ -670,8 +655,8 @@ private fun StopItem(card: StopCard, now: Instant, alertLines: Set<String>, favo
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .testTag((if (favorite) "homeFavorite:" else "homeNearby:") + card.stop.name),
     ) {
-        Column(Modifier.padding(vertical = 12.dp)) {
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     card.stop.name,
                     Modifier.weight(1f),
@@ -688,67 +673,13 @@ private fun StopItem(card: StopCard, now: Instant, alertLines: Set<String>, favo
                     )
                 }
             }
-            when (val d = card.departures) {
-                DeparturesPreview.Loading -> Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                }
-                DeparturesPreview.Unavailable -> Text(
-                    "Abfahrten gerade nicht abrufbar",
-                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                is DeparturesPreview.Loaded -> {
-                    if (d.departures.isEmpty()) {
-                        Text(
-                            "Keine Abfahrten in nächster Zeit",
-                            Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    d.departures.forEach { DepartureLine(it, now, hasAlert = it.line.id in alertLines) }
-                }
+            val lines = card.lines
+            when {
+                // Aus den Dateien der App, dauert nur einen Moment
+                lines == null -> Unit
+                lines.isEmpty() -> PreviewText("Antippen für die Abfahrten")
+                else -> LineBadgeRow(lines, Modifier.fillMaxWidth())
             }
         }
-    }
-}
-
-/** Kurze Abfahrtszeile: Linie, Ziel, Minuten bis zur Abfahrt. */
-@Composable
-private fun DepartureLine(departure: Departure, now: Instant, hasAlert: Boolean) {
-    val delay = departure.delayMinutes
-    val time = if (departure.isCancelled) "fällt aus" else relativeDeparture(departure.estimatedTime, now)
-    val description = buildString {
-        append("${departure.line.mode.label} ${departure.line.name} nach ${departure.headsign}, $time")
-        delay?.takeIf { it > 0 }?.let { append(", $it Minuten Verspätung") }
-        if (!departure.isRealtime) append(", Planzeit")
-        if (hasAlert) append(", Meldung zur Linie")
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) { contentDescription = description }
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        LineBadge(departure.line, Modifier.widthIn(min = 64.dp))
-        Text(
-            departure.headsign,
-            Modifier.weight(1f).padding(horizontal = 8.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textDecoration = if (departure.isCancelled) TextDecoration.LineThrough else null,
-        )
-        if (hasAlert) {
-            Icon(Icons.Default.Warning, contentDescription = null, tint = DelayColors.Minor, modifier = Modifier.padding(end = 4.dp).size(16.dp))
-        }
-        Text(
-            time,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-            color = delayColor(delay, departure.isCancelled),
-        )
     }
 }

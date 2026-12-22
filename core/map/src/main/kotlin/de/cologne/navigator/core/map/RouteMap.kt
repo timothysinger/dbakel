@@ -1,6 +1,9 @@
 package de.cologne.navigator.core.map
 
 import de.cologne.navigator.core.model.mapStopName
+import de.cologne.navigator.core.model.GeoBounds
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
@@ -99,8 +102,13 @@ data class MapMarker(
     val kind: Kind = Kind.STOP,
     /** Immer sichtbar und beschriftet, aber klein wie ein Zwischenhalt (z. B. Endhalte auf der Linienkarte). */
     val compact: Boolean = false,
-    /** Name erst beim Hineinzoomen (wie bei Zwischenhalten), auch wenn der Punkt immer sichtbar ist. */
+    /**
+     * Name erst beim Hineinzoomen (wie bei Zwischenhalten), auch wenn der Punkt immer sichtbar ist.
+     * Zusammen mit [subtle] noch etwas später, z. B. Bushalte in der Kartenauswahl.
+     */
     val lateLabel: Boolean = false,
+    /** Kennung für das Antippen (`onMarkerClick`); ohne Kennung ist der Punkt nicht antippbar. */
+    val id: String? = null,
 ) {
     enum class Kind {
         STOP,
@@ -116,11 +124,14 @@ private const val SUBTLE_MARKER_LAYER = "cn-markers-subtle"
 private const val LINE_OBSTACLE_LAYER = "cn-obstacle-lines"
 private const val LINE_BADGE_LAYER = "cn-line-badges"
 private const val IMAGE_BADGE = "cn-badge"
-private val LABEL_LAYERS = arrayOf("cn-label", "cn-label-subtle")
+private val LABEL_LAYERS = arrayOf("cn-label", "cn-label-subtle", "cn-label-late")
 
 /** Ab dieser Zoomstufe erscheinen die Zwischenhalte, ab der zweiten auch ihre Namen. */
 private const val SUBTLE_MIN_ZOOM = 10.5f
 private const val SUBTLE_LABEL_MIN_ZOOM = 12f
+
+/** Namen der Bushalte in der Kartenauswahl: etwas nach ihren Punkten (die ab Zoom 12 geladen werden). */
+private const val LATE_LABEL_MIN_ZOOM = 12.7f
 
 private const val IMAGE_PIN = "cn-pin"
 private const val IMAGE_LINE_OBSTACLE = "cn-obstacle-line"
@@ -163,10 +174,10 @@ fun RouteMap(
     /** Mitte der Karte, wenn es nichts einzupassen gibt (z. B. Mitte der gewählten Region); sonst Köln. */
     defaultCenter: GeoPoint? = null,
     /**
-     * Antippen eines Halts (Index in [markers]); der nächste Halt in Fingerbreite zählt. Ohne Halt in der Nähe
+     * Antippen eines Halts (seine [MapMarker.id]); der nächste Halt in Fingerbreite zählt. Ohne Halt in der Nähe
      * gilt das Tippen als [onMapClick]. `null`: Halte sind nicht antippbar.
      */
-    onMarkerClick: ((Int) -> Unit)? = null,
+    onMarkerClick: ((String) -> Unit)? = null,
     /**
      * Gerade verdeckter Bereich unten (z. B. aktuelle Höhe der Liste darüber), für „Karte zentrieren“.
      * Ohne Angabe gilt [obscuredBottom].
@@ -178,6 +189,8 @@ fun RouteMap(
     recenterAlignment: Alignment = Alignment.TopEnd,
     /** Mitte der Karte, nachdem sie verschoben wurde (z. B. für einen festen Pin in der Mitte). */
     onCameraIdle: ((GeoPoint) -> Unit)? = null,
+    /** Sichtbarer Ausschnitt und Zoomstufe, nachdem die Karte eingepasst bzw. bewegt wurde (zum Nachladen von Punkten). */
+    onViewportChange: ((GeoBounds, Double) -> Unit)? = null,
 ) {
     if (!LocalMapsEnabled.current) {
         Box(
@@ -199,6 +212,8 @@ fun RouteMap(
     val currentOnClick by rememberUpdatedState(onMapClick)
     val currentOnMarkerClick by rememberUpdatedState(onMarkerClick)
     val currentOnCameraIdle by rememberUpdatedState(onCameraIdle)
+    val currentOnViewportChange by rememberUpdatedState(onViewportChange)
+    var fitted by remember { mutableStateOf(false) }
     val tapTolerancePx = with(density) { 24.dp.toPx() }
 
     val currentObscured by rememberUpdatedState(currentObscuredBottom)
@@ -241,11 +256,13 @@ fun RouteMap(
             }
             m.addOnCameraIdleListener {
                 m.cameraPosition.target?.let { t -> currentOnCameraIdle?.invoke(GeoPoint(t.latitude, t.longitude)) }
+                // Vor dem ersten Einpassen zeigt die Karte kurz die ganze Welt
+                if (fitted) currentOnViewportChange?.let(m::reportViewport)
             }
             m.addOnMapClickListener { latLng ->
                 val markerClick = currentOnMarkerClick
-                val index = if (markerClick != null) m.markerIndexAt(latLng, tapTolerancePx) else null
-                if (index != null) markerClick?.invoke(index) else currentOnClick()
+                val id = if (markerClick != null) m.markerIdAt(latLng, tapTolerancePx) else null
+                if (id != null) markerClick?.invoke(id) else currentOnClick()
                 true
             }
             m.setStyle(Style.Builder().fromUri(STYLE_URL)) { s ->
@@ -277,11 +294,10 @@ fun RouteMap(
         val s = style ?: return@LaunchedEffect
         s.addBadgeImages(segments, density.density)
         s.getSourceAs<GeoJsonSource>(SOURCE_LINES)?.setGeoJson(segments.toFeatureCollection())
-        s.getSourceAs<GeoJsonSource>(SOURCE_MARKERS)?.setGeoJson(markers.toFeatureCollection())
+        s.getSourceAs<GeoJsonSource>(SOURCE_MARKERS)?.setGeoJson(withContext(Dispatchers.Default) { markers.toFeatureCollection() })
         s.getLayer(LINE_OBSTACLE_LAYER)?.setProperties(PropertyFactory.visibility(if (avoidLines) Property.VISIBLE else Property.NONE))
     }
 
-    var fitted by remember { mutableStateOf(false) }
     LaunchedEffect(style, fitKey ?: (segments to markers), obscuredPx) {
         style ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
@@ -297,7 +313,13 @@ fun RouteMap(
         // Platz für die Namen am Rand lassen, damit sie beim ersten Anzeigen nicht abgeschnitten sind
         val padding = labelPadding(markers.labelNames(), paddingPx, density.density * density.fontScale, mapView.width, mapView.height - obscuredPx)
         m.fitTo(fitPoints ?: (segments.flatMap { it.points } + markers.map { it.point }), padding, obscuredPx, fallback = defaultCenter)
+        currentOnViewportChange?.let(m::reportViewport)
     }
+}
+
+private fun MapLibreMap.reportViewport(report: (GeoBounds, Double) -> Unit) {
+    val b = projection.visibleRegion.latLngBounds
+    report(GeoBounds(b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast), cameraPosition.zoom)
 }
 
 private fun Context.hasLocationPermission(): Boolean =
@@ -323,24 +345,24 @@ private fun List<MapMarker>.labelNames(): List<String> =
     filter { it.kind != MapMarker.Kind.ORIGIN && !it.subtle && !it.lateLabel && it.name != null }.mapNotNull { it.name?.let(::mapStopName) }
 
 /**
- * Index (in der Markerliste) des angetippten Halts: zuerst ein Name genau unter dem Finger,
+ * Kennung des angetippten Halts: zuerst ein Name genau unter dem Finger,
  * sonst der nächste Punkt innerhalb von [tolerancePx].
  */
-private fun MapLibreMap.markerIndexAt(latLng: LatLng, tolerancePx: Float): Int? {
+private fun MapLibreMap.markerIdAt(latLng: LatLng, tolerancePx: Float): String? {
     val p = projection.toScreenLocation(latLng)
     val labelBox = android.graphics.RectF(p.x - 4f, p.y - 4f, p.x + 4f, p.y + 4f)
     queryRenderedFeatures(labelBox, *LABEL_LAYERS)
-        .firstOrNull { it.hasNonNullValueForProperty("idx") }
-        ?.let { return it.getNumberProperty("idx").toInt() }
+        .firstOrNull { it.hasNonNullValueForProperty("id") }
+        ?.let { return it.getStringProperty("id") }
     val box = android.graphics.RectF(p.x - tolerancePx, p.y - tolerancePx, p.x + tolerancePx, p.y + tolerancePx)
     return queryRenderedFeatures(box, MARKER_LAYER, SUBTLE_MARKER_LAYER)
-        .filter { it.hasNonNullValueForProperty("idx") }
+        .filter { it.hasNonNullValueForProperty("id") }
         .minByOrNull { f ->
             val pt = f.geometry() as? Point ?: return@minByOrNull Float.MAX_VALUE
             val s = projection.toScreenLocation(LatLng(pt.latitude(), pt.longitude()))
             (s.x - p.x) * (s.x - p.x) + (s.y - p.y) * (s.y - p.y)
         }
-        ?.getNumberProperty("idx")?.toInt()
+        ?.getStringProperty("id")
 }
 
 @SuppressLint("ClickableViewAccessibility")
@@ -490,7 +512,12 @@ private fun Style.addLayers() {
     val lateLabel = Expression.eq(Expression.get("lateLabel"), true)
     val notLateLabel = Expression.eq(Expression.get("lateLabel"), false)
     addLayer(
-        labelLayer("cn-label-subtle", Expression.all(isStop, Expression.any(subtle, lateLabel), Expression.has("name")), bold = false)
+        labelLayer("cn-label-late", Expression.all(isStop, subtle, lateLabel, Expression.has("name")), bold = false)
+            .apply { minZoom = LATE_LABEL_MIN_ZOOM },
+    )
+    val eitherLate = Expression.any(Expression.all(subtle, notLateLabel), Expression.all(notSubtle, lateLabel))
+    addLayer(
+        labelLayer("cn-label-subtle", Expression.all(isStop, eitherLate, Expression.has("name")), bold = false)
             .apply { minZoom = SUBTLE_LABEL_MIN_ZOOM },
     )
     addLayer(labelLayer("cn-label", Expression.all(isStop, notSubtle, notLateLabel, Expression.has("name")), bold = true))
@@ -710,9 +737,9 @@ private fun List<MapSegment>.toFeatureCollection(): FeatureCollection = FeatureC
 
 @JvmName("markersToFeatureCollection")
 private fun List<MapMarker>.toFeatureCollection(): FeatureCollection = FeatureCollection.fromFeatures(
-    withoutDuplicateNames().mapIndexed { index, marker ->
+    withoutDuplicateNames().map { marker ->
         Feature.fromGeometry(Point.fromLngLat(marker.point.lon, marker.point.lat)).apply {
-            addNumberProperty("idx", index)
+            marker.id?.let { addStringProperty("id", it) }
             addBooleanProperty("lateLabel", marker.lateLabel && !marker.emphasized)
             addStringProperty("color", marker.color.toCssColor())
             addBooleanProperty("emphasized", marker.emphasized)
@@ -731,14 +758,15 @@ private fun List<MapMarker>.toFeatureCollection(): FeatureCollection = FeatureCo
  * Das Ziel hat Vorrang, dann normale Halte vor dezenten, damit ein Umstieg den Namen bekommt.
  */
 internal fun List<MapMarker>.withoutDuplicateNames(): List<MapMarker> {
-    val labeled = mutableListOf<MapMarker>()
+    val labeled = HashMap<String, MutableList<MapMarker>>()
     val keep = BooleanArray(size)
     // Ziel zuerst, dann normale Halte, dann dezente
     indices.sortedBy { i -> if (this[i].kind == MapMarker.Kind.DESTINATION) 0 else if (!this[i].subtle) 1 else 2 }.forEach { i ->
         val marker = this[i]
         val name = marker.name ?: return@forEach
-        if (labeled.none { it.name == name && it.point.distanceTo(marker.point) < DUPLICATE_NAME_METERS }) {
-            labeled += marker
+        val sameName = labeled.getOrPut(name) { mutableListOf() }
+        if (sameName.none { it.point.distanceTo(marker.point) < DUPLICATE_NAME_METERS }) {
+            sameName += marker
             keep[i] = true
         }
     }

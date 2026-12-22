@@ -13,7 +13,10 @@ import de.cologne.navigator.core.data.LineRepository
 import de.cologne.navigator.core.data.PlaceRepository
 import de.cologne.navigator.core.data.SavedSearchRepository
 import de.cologne.navigator.core.data.LocationProvider
+import de.cologne.navigator.core.data.StopMapRepository
 import de.cologne.navigator.core.data.StopRepository
+import de.cologne.navigator.core.model.GeoBounds
+import de.cologne.navigator.core.model.MapStop
 import de.cologne.navigator.core.data.NetworkMonitor
 import de.cologne.navigator.core.data.SettingsRepository
 import de.cologne.navigator.core.data.tracking.TrackedJourney
@@ -223,6 +226,19 @@ object FakeDataModule {
         )
         override suspend fun alerts(forceRefresh: Boolean) = AlertsSnapshot(list, clock.now())
         override suspend fun alertsFor(lineId: String) = list.filter { a -> a.lines.any { "${it.mode}:${it.name}" == lineId } }
+    }
+
+    @Provides
+    @Singleton
+    fun stopMap(): StopMapRepository = object : StopMapRepository {
+        override suspend fun stops(bounds: GeoBounds, withBus: Boolean) = listOf(
+            // Mehr Linien, als in eine Zeile passen
+            MapStop(
+                TEST_NEUMARKT.name, GeoPoint(TEST_NEUMARKT.lat, TEST_NEUMARKT.lon),
+                listOf("1", "3", "4", "7", "9", "16", "18").map { Line(it, TransportMode.TRAM, 0xFFE1081C, 0xFFFFFFFF) } +
+                    Line("S12", TransportMode.SUBURBAN) + listOf("136", "146").map { Line(it, TransportMode.BUS) },
+            ),
+        ).filter { it.location in bounds }
     }
 
     @Provides

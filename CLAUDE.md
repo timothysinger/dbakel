@@ -47,10 +47,18 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   (`HomeViewModel.quickQuery`, Standort schon beim Antippen des Felds per `prefetchLocation`), dann öffnet sich
   direkt die Ergebnisliste (wie bei gespeicherten Suchen). Feldtext über `TextFieldValue` (Cursor am Ende).
 - **Ziel auf der Karte** (Kartensymbol im Feld „Wohin?“, `StopPickerRoute` in `feature:home`): Halte aus
-  der gewählten Region (Stadtbahn/S-Bahn immer klein sichtbar, Bus erst beim Zoomen, Namen ab Zoom 13), Stadtbahnnetz blass.
-  `RouteMap(onMarkerClick = …)` wählt den nächsten Halt in Fingerbreite. „Verbindung suchen“ sucht die
+  ganz Deutschland, unabhängig von der Region (vom Nutzer so gewünscht): `StopMapRepository`, Dateien `assets/stops` aus `tools/gtfs-import/build_stops.py`
+  (Bahnhalte in einer Datei, Bushalte in Kacheln von 0,25°). Geladen wird nur der sichtbare Ausschnitt (`RouteMap(onViewportChange = …)`):
+  Bahnhalte immer klein sichtbar, ihre Namen und die Bushalte ab Zoom 12, Namen der Bushalte erst ab 12,7 (`subtle` + `lateLabel`). Blass das Stadtbahnnetz der gewählten Region.
+  `RouteMap(onMarkerClick = …)` wählt den nächsten Halt in Fingerbreite (über `MapMarker.id`). „Verbindung suchen“ sucht die
   Transitous-Haltestelle zur Lage (sonst Koordinaten), gibt das Ziel per `setPickedDestination` an den Startscreen
   zurück und startet dort die Schnellsuche.
+  Dieselbe Karte in der Ortsauswahl von „Route“ („Auf der Karte wählen“, `JourneyStopPickerRoute(from)`): trägt den Halt per
+  `setPickedPlace` in das offene Feld ein, ohne gleich zu suchen.
+  Und in der Abfahrtssuche (Kartensymbol im Suchfeld, `DepartureStopPickerRoute`): öffnet direkt die Abfahrtstafel; ohne
+  Transitous-Haltestelle steht der Grund auf der Karte (`confirmStop`).
+- **Uhrzeit der Suche** (`DateTimeDialog`): nur Ziffernblatt (Material `TimePicker`), im Querformat die Zeit daneben.
+  Eintippen wurde auf Wunsch entfernt.
 - **Home** (`AppSettings.home`, nur Koordinaten): `Place.Kind.HOME`, Name „Home“. Festlegen auf `HomeLocationRoute`
   (`feature:settings`, Karte mit festem Pin in der Mitte, `RouteMap(onCameraIdle = …)`), erreichbar aus den Einstellungen,
   aus der Ortsauswahl von „Route“ und dem Home-Knopf im Feld „Wohin?“, solange nichts festgelegt ist. Danach wird Home
@@ -79,11 +87,11 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - **Stationsnamen auf Karten** gekürzt (`mapStopName`: ohne „Köln“, ohne Stadtteil außer bei „Bf“, „West“, „Markt“ …).
 - **Zeiten einer Verbindung** (Karte, Startscreen): `Journey.departure/arrival` inklusive Fußwege, Planzeit über
   `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.
-- **Linienkarte** (Tab „Linien“, Umschalter Liste/Karte): Verläufe aus Regionsdatei bzw. `line_shapes` (`LineDirection.geometry`),
+- **Linienkarte** (Tab „Linien“, Umschalter Karte/Liste/Meldungen, Standard Karte; `LinesView`): Verläufe aus Regionsdatei bzw. `line_shapes` (`LineDirection.geometry`),
   ohne Verlauf geradlinig durch die Halte. Endhalte dort klein (`MapMarker.compact`), aber immer sichtbar. Auswahl je Region
   in `AppSettings.mapLines` (`null` = alle Stadtbahnen, sonst S-Bahnen bzw. Regionalzüge). Gruppen über 150 Linien in der
   Auswahl erst auf Wunsch einzeln. Karten ohne Standort öffnen auf der Mitte der Region (`RouteMap(defaultCenter = …)`).
-  `RouteMap(fitKey = …, avoidLines = false)`: einmal einpassen, keine Ausweich-Hindernisse (Leistung).
+  `RouteMap(fitKey = regionId, avoidLines = false)`: je Region einmal einpassen, nach Regionswechsel neu (alte Linien zählen dann nicht mehr), keine Ausweich-Hindernisse (Leistung).
 - **Gewichtung der Suche** (`SearchWeighting.kt` in `core:data`): Transitous-`place` ist der Standort (`SearchOrigin`,
   10 min zwischengespeichert, höchstens 1,5 s Warten, sonst alter Standort, Regionsmitte, Köln). Danach zieht
   `rankByHistory` bekannte Orte nach oben: gewählte Orte (Room `searched_places`, `remember` in Stop-/PlaceRepository,
@@ -118,13 +126,17 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   (`liveTrip`), Fahrtverlauf (`trip`) und Verbindungsdetails (`rememberLegs`, nur Linien der Region ohne frischen Verlauf).
   Schalter „Genaue Verläufe“ je Region (`AppSettings.preciseShapeRegions`, Einstellungen und Linienauswahl der Karte):
   Linienkarte lädt für eingeblendete Linien nur fehlende oder ältere als 7 Tage (`refreshShapes`, 300 ms Pause).
+- **Meldungen je Verbund** (geprüft 12/2026): keine einheitliche Quelle. Transitous (`alerts` in `stoptimes`) und der Feed von
+  gtfs.de (22 MB) enthalten Meldungen nur lückenhaft (v. a. Stuttgart/BW, vieles nur Ausstattungshinweise; KVB fehlt).
+  Tab „Linien“ → „Meldungen“ zeigt `AlertsScreen` (von `app` eingesetzt), außerhalb des VRS einen Hinweis mit Knopf für die KVB.
+  Der Hinweis auf dem Startscreen führt dorthin (`openLineAlerts`).
 - **Meldungen:** KVB von der Webseite „Betriebslage“ (windows-1252, Jsoup). DB nur als Link auf zuginfo.nrw:
   verkehrslage.db.info und zuginfo.nrw laden ihre Daten über interne, geschützte Schnittstellen – nicht anzapfen.
 - Fernverkehr ist in der Verbindungssuche standardmäßig aus (Deutschlandticket/VRS).
 
 ## Vom Nutzer gewünschte Gestaltung (nicht zurückdrehen)
 
-- Untere Leiste: Start, Route, Abfahrten, Linien, Infos (einzeilig).
+- Untere Leiste: Start, Route, Abfahrten, Linien (einzeilig). „Infos“ wurde auf Wunsch entfernt, Meldungen stehen unter „Linien“.
 - Karten in Verbindung, Linie und Fahrtverlauf: Liste als Sheet mit drei Stellungen (120 dp Karte /
   260 dp Karte / 120 dp Liste), Tippen auf die Karte setzt nur zurück, wenn die Karte kleiner als in der
   Ausgangsstellung ist; Griff 40 × 5 dp. Nur der Griff verschiebt die Liste, Wischen in der Liste scrollt nur
@@ -141,6 +153,10 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   Violett #5B3FA8. Vektor in `drawable/ic_launcher_foreground.xml` (adaptives Icon). Das frühere KI-Icon lehnte sich an
   eine fremde App an und wurde samt Historie entfernt – nicht wieder einchecken.
 - Linienboxen mit U-Symbol (Stadtbahn) bzw. S-Symbol (S-Bahn, ohne doppeltes „S“) in der Box.
+- Startscreen: gespeicherte Suchen nur mit Namen (ohne Start/Ziel) und nächster Verbindung. „Abfahrten (Favoriten)“ und
+  „Abfahrten (In der Nähe)“ ohne Abfahrtsabfragen: nur Name und Linien (S-Bahn, Stadtbahn, Regionalzug, Bus) in genau einer Zeile,
+  der Rest als „+N“ (`LineBadgeRow`, nicht antippbar). Linien offline über `StopMapRepository.linesAt`; „In der Nähe“ fragt
+  Transitous nur nach 50 m Bewegung oder beim Aktualisieren von Hand neu.
 - Hinweis ohne Echtzeit: gelb, Text „Keine Live-Daten“.
 - Startscreen und Einstellungen beginnen auf derselben Höhe wie die anderen Seiten (`consumeWindowInsets` am `NavHost`).
 - Nicht gewünscht: Aufzugsdaten, KVB-Rad, Standard-Optionen der Suche in den Einstellungen (Optionen nur in der Suche).

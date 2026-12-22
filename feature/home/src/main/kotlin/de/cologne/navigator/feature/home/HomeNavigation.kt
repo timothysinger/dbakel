@@ -5,9 +5,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import de.cologne.navigator.core.model.JourneyQuery
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Stop
+import de.cologne.navigator.feature.home.picker.DepartureStopPickerScreen
+import de.cologne.navigator.feature.home.picker.StopPickerPurpose
 import de.cologne.navigator.feature.home.picker.StopPickerScreen
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -19,6 +22,14 @@ data object HomeRoute
 /** Ziel der Schnellsuche auf der Karte wählen. */
 @Serializable
 data object StopPickerRoute
+
+/** Start ([from]) oder Ziel für die Suchmaske von „Route“ auf der Karte wählen. */
+@Serializable
+data class JourneyStopPickerRoute(val from: Boolean)
+
+/** Haltestelle für die Abfahrtstafel auf der Karte wählen. */
+@Serializable
+data object DepartureStopPickerRoute
 
 /** Schlüssel im `savedStateHandle` des Startscreens: auf der Karte gewähltes Ziel (JSON). */
 private const val PICKED_DESTINATION = "pickedDestination"
@@ -57,4 +68,15 @@ fun NavGraphBuilder.homeScreen(
 
 fun NavGraphBuilder.stopPickerScreen(onBack: () -> Unit, onPicked: (Place) -> Unit) {
     composable<StopPickerRoute> { StopPickerScreen(onBack = onBack, onPicked = onPicked) }
+}
+
+fun NavGraphBuilder.journeyStopPickerScreen(onBack: () -> Unit, onPicked: (Place) -> Unit) {
+    composable<JourneyStopPickerRoute> { entry ->
+        val purpose = if (entry.toRoute<JourneyStopPickerRoute>().from) StopPickerPurpose.FROM else StopPickerPurpose.TO
+        StopPickerScreen(onBack = onBack, onPicked = onPicked, purpose = purpose)
+    }
+}
+
+fun NavGraphBuilder.departureStopPickerScreen(onBack: () -> Unit, onOpenStop: (Stop) -> Unit) {
+    composable<DepartureStopPickerRoute> { DepartureStopPickerScreen(onBack = onBack, onOpenStop = onOpenStop) }
 }
