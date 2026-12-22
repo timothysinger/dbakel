@@ -1,11 +1,14 @@
 package de.cologne.navigator.feature.journey
 
 import androidx.navigation.NavBackStackEntry
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.SavedStateHandle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import de.cologne.navigator.core.model.JourneyQuery
+import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.feature.journey.detail.JourneyDetailScreen
 import de.cologne.navigator.feature.journey.results.JourneyResultsScreen
 import de.cologne.navigator.feature.journey.search.JourneySearchScreen
@@ -64,13 +67,34 @@ fun NavBackStackEntry.setJourneyPrefill(query: JourneyQuery) {
     savedStateHandle[PREFILL_QUERY] = RouteJson.encodeToString(JourneyQuery.serializer(), query)
 }
 
-fun NavGraphBuilder.journeyScreen(onSearch: (JourneyQuery) -> Unit, onConfigureHome: () -> Unit = {}) {
+/** Schlüssel im `savedStateHandle` von [JourneyRoute]: auf der Karte gewählter Ort (JSON). */
+private const val PICKED_PLACE = "pickedPlace"
+
+/** Auf dem Eintrag [JourneyRoute] aufrufen: Das Feld, dessen Ortsauswahl offen ist, übernimmt [place]. */
+fun NavBackStackEntry.setPickedPlace(place: Place) {
+    savedStateHandle[PICKED_PLACE] = RouteJson.encodeToString(Place.serializer(), place)
+}
+
+fun NavGraphBuilder.journeyScreen(
+    onSearch: (JourneyQuery) -> Unit,
+    onConfigureHome: () -> Unit = {},
+    /** Karte zur Ortsauswahl öffnen; `true` = Start, `false` = Ziel. */
+    onPickOnMap: (Boolean) -> Unit = {},
+) {
     composable<JourneyRoute> { entry ->
         val prefill = remember {
             entry.savedStateHandle.remove<String>(PREFILL_QUERY)
                 ?.let { runCatching { RouteJson.decodeFromString(JourneyQuery.serializer(), it) }.getOrNull() }
         }
-        JourneySearchScreen(onSearch = onSearch, prefill = prefill, onConfigureHome = onConfigureHome)
+        val pickedJson by entry.savedStateHandle.getStateFlow<String?>(PICKED_PLACE, null).collectAsStateWithLifecycle()
+        JourneySearchScreen(
+            onSearch = onSearch,
+            prefill = prefill,
+            onConfigureHome = onConfigureHome,
+            onPickOnMap = onPickOnMap,
+            pickedPlace = pickedJson?.let { runCatching { RouteJson.decodeFromString(Place.serializer(), it) }.getOrNull() },
+            onPickedConsumed = { entry.savedStateHandle[PICKED_PLACE] = null },
+        )
     }
 }
 

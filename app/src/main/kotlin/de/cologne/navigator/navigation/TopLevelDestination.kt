@@ -1,5 +1,6 @@
 package de.cologne.navigator.navigation
 
+import de.cologne.navigator.feature.home.JourneyStopPickerRoute
 import de.cologne.navigator.feature.home.StopPickerRoute
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DepartureBoard
@@ -31,7 +32,7 @@ enum class TopLevelDestination(
         "Route",
         Icons.Default.Route,
         JourneyRoute,
-        listOf(JourneyRoute::class, JourneyResultsRoute::class, JourneyDetailRoute::class),
+        listOf(JourneyRoute::class, JourneyResultsRoute::class, JourneyDetailRoute::class, JourneyStopPickerRoute::class),
     ),
     DEPARTURES(
         "Abfahrten",

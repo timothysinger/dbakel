@@ -49,10 +49,14 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - **Ziel auf der Karte** (Kartensymbol im Feld „Wohin?“, `StopPickerRoute` in `feature:home`): Halte aus
   ganz Deutschland, unabhängig von der Region (vom Nutzer so gewünscht): `StopMapRepository`, Dateien `assets/stops` aus `tools/gtfs-import/build_stops.py`
   (Bahnhalte in einer Datei, Bushalte in Kacheln von 0,25°). Geladen wird nur der sichtbare Ausschnitt (`RouteMap(onViewportChange = …)`):
-  Bahnhalte immer klein sichtbar, Bushalte und Namen erst ab Zoom 12. Blass das Stadtbahnnetz der gewählten Region.
+  Bahnhalte immer klein sichtbar, ihre Namen und die Bushalte ab Zoom 12, Namen der Bushalte erst ab 12,7 (`subtle` + `lateLabel`). Blass das Stadtbahnnetz der gewählten Region.
   `RouteMap(onMarkerClick = …)` wählt den nächsten Halt in Fingerbreite (über `MapMarker.id`). „Verbindung suchen“ sucht die
   Transitous-Haltestelle zur Lage (sonst Koordinaten), gibt das Ziel per `setPickedDestination` an den Startscreen
   zurück und startet dort die Schnellsuche.
+  Dieselbe Karte in der Ortsauswahl von „Route“ („Auf der Karte wählen“, `JourneyStopPickerRoute(from)`): trägt den Halt per
+  `setPickedPlace` in das offene Feld ein, ohne gleich zu suchen.
+- **Uhrzeit der Suche** (`DateTimeDialog`): Ziffernblatt (Material `TimePicker`), umschaltbar auf Eintippen (`TimeInput`);
+  unter 600 dp Höhe nur Eintippen. UI-Tests nur mit dem Ziffernblatt (Textfelder in Dialogen hängen unter Robolectric).
 - **Home** (`AppSettings.home`, nur Koordinaten): `Place.Kind.HOME`, Name „Home“. Festlegen auf `HomeLocationRoute`
   (`feature:settings`, Karte mit festem Pin in der Mitte, `RouteMap(onCameraIdle = …)`), erreichbar aus den Einstellungen,
   aus der Ortsauswahl von „Route“ und dem Home-Knopf im Feld „Wohin?“, solange nichts festgelegt ist. Danach wird Home

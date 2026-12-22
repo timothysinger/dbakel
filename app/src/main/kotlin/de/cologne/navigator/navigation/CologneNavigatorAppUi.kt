@@ -4,7 +4,10 @@ import de.cologne.navigator.feature.journey.setJourneyPrefill
 import de.cologne.navigator.feature.journey.setShownJourney
 import de.cologne.navigator.feature.home.setPickedDestination
 import de.cologne.navigator.feature.home.stopPickerScreen
+import de.cologne.navigator.feature.home.JourneyStopPickerRoute
 import de.cologne.navigator.feature.home.StopPickerRoute
+import de.cologne.navigator.feature.home.journeyStopPickerScreen
+import de.cologne.navigator.feature.journey.setPickedPlace
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Row
@@ -159,7 +162,16 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
                     navController.popBackStack()
                 },
             )
+            journeyStopPickerScreen(
+                onBack = navController::popBackStack,
+                onPicked = { place ->
+                    // Zurück zur Suchmaske; die trägt den Ort in das Feld ein, dessen Auswahl offen war
+                    navController.previousBackStackEntry?.setPickedPlace(place)
+                    navController.popBackStack()
+                },
+            )
             journeyScreen(
+                onPickOnMap = { from -> navController.navigate(JourneyStopPickerRoute(from)) },
                 onSearch = { query -> navController.navigate(JourneyResultsRoute(query)) },
                 onConfigureHome = { navController.navigate(HomeLocationRoute) },
             )

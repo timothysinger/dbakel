@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,17 +48,28 @@ import de.cologne.navigator.core.ui.component.LineBadge
 import de.cologne.navigator.core.ui.component.fallbackColor
 import kotlinx.coroutines.launch
 
-/** Ziel der Schnellsuche auf der Karte wählen: Halt antippen, dann „Verbindung suchen“. */
+/** Wofür der Halt gewählt wird; bestimmt nur die Texte. */
+enum class StopPickerPurpose(val title: String, val confirm: String) {
+    /** Ziel der Schnellsuche auf dem Startscreen, danach wird sofort gesucht. */
+    QUICK_SEARCH("Ziel wählen", "Verbindung suchen"),
+    /** Start oder Ziel in der Suchmaske von „Route“. */
+    FROM("Start wählen", "Als Start übernehmen"),
+    TO("Ziel wählen", "Als Ziel übernehmen"),
+}
+
+/** Halt auf der Karte wählen: antippen, dann bestätigen. */
 @Composable
 fun StopPickerScreen(
     onBack: () -> Unit,
     onPicked: (Place) -> Unit,
+    purpose: StopPickerPurpose = StopPickerPurpose.QUICK_SEARCH,
     viewModel: StopPickerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     StopPickerContent(
         state = state,
+        purpose = purpose,
         onBack = onBack,
         onSelect = viewModel::select,
         onViewportChange = viewModel::onViewportChange,
@@ -69,6 +81,7 @@ fun StopPickerScreen(
 @Composable
 internal fun StopPickerContent(
     state: StopPickerUiState,
+    purpose: StopPickerPurpose,
     onBack: () -> Unit,
     onSelect: (MapStop?) -> Unit,
     onConfirm: () -> Unit,
@@ -77,7 +90,7 @@ internal fun StopPickerContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Ziel wählen") },
+                title = { Text(purpose.title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück") }
                 },
@@ -102,7 +115,8 @@ internal fun StopPickerContent(
                     MapMarker(
                         point = stop.location,
                         color = stop.color(),
-                        // Bahnhalte immer klein sichtbar, Bushalte erst beim Hineinzoomen; Namen erst bei Zoom
+                        // Bahnhalte immer klein sichtbar, Bushalte erst beim Hineinzoomen; Namen erst bei Zoom,
+                        // die der Bushalte noch etwas später als ihre Punkte
                         subtle = !stop.rail && !selected,
                         compact = stop.rail && !selected,
                         lateLabel = !selected,
@@ -144,7 +158,7 @@ internal fun StopPickerContent(
                     )
                 }
             } else {
-                SelectedStopCard(selected, state.confirming, onConfirm, Modifier.align(Alignment.BottomCenter))
+                SelectedStopCard(selected, purpose, state.confirming, onConfirm, Modifier.align(Alignment.BottomCenter))
             }
         }
     }
@@ -152,7 +166,7 @@ internal fun StopPickerContent(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SelectedStopCard(stop: MapStop, confirming: Boolean, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
+private fun SelectedStopCard(stop: MapStop, purpose: StopPickerPurpose, confirming: Boolean, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth().testTag("pickedStop"),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
@@ -172,9 +186,10 @@ private fun SelectedStopCard(stop: MapStop, confirming: Boolean, onConfirm: () -
                 if (confirming) {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 } else {
-                    Icon(Icons.Default.Search, contentDescription = null)
+                    val icon = if (purpose == StopPickerPurpose.QUICK_SEARCH) Icons.Default.Search else Icons.Default.Check
+                    Icon(icon, contentDescription = null)
                 }
-                Text("Verbindung suchen", Modifier.padding(start = 8.dp))
+                Text(purpose.confirm, Modifier.padding(start = 8.dp))
             }
         }
     }

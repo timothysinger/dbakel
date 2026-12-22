@@ -29,6 +29,7 @@ import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.ThemeMode
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performScrollToNode
 import kotlinx.coroutines.flow.first
 import de.cologne.navigator.core.model.Route
@@ -470,6 +471,28 @@ class NavigationTest {
         waitFor("Kartenseite") { composeRule.onAllNodesWithTagExists("stopPicker") }
         openTab(TopLevelDestination.HOME)
         waitFor("Startscreen") { composeRule.onAllNodesWithTagExists("whereTo") }
+    }
+
+    @Test
+    fun `Karte in der Ortsauswahl von Route, Zurueck fuehrt wieder in die Ortsauswahl`() {
+        setContent()
+        openTab(TopLevelDestination.JOURNEY)
+        composeRule.onNodeWithTag("fromField").performClick()
+        composeRule.onNodeWithTag("pickPlaceOnMap").performClick()
+        waitFor("Kartenseite") { composeRule.onAllNodesWithTagExists("stopPicker") }
+        composeRule.onNodeWithText("Start wählen").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Zurück").performClick()
+        waitFor("Ortsauswahl") { composeRule.onAllNodesWithTagExists("pickPlaceOnMap") }
+    }
+
+    @Test
+    fun `Uhrzeit der Suche auf dem Ziffernblatt`() {
+        setContent()
+        openTab(TopLevelDestination.JOURNEY)
+        composeRule.onNodeWithText("Abfahrt").performClick()
+        waitFor("Ziffernblatt") { composeRule.onAllNodesWithTagExists("clock") }
+        composeRule.onNodeWithText("Übernehmen").performClick()
+        waitFor("Zeit im Formular") { composeRule.onAllNodes(hasText("Abfahrt ", substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test

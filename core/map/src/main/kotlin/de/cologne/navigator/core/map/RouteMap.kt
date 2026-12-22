@@ -102,7 +102,10 @@ data class MapMarker(
     val kind: Kind = Kind.STOP,
     /** Immer sichtbar und beschriftet, aber klein wie ein Zwischenhalt (z. B. Endhalte auf der Linienkarte). */
     val compact: Boolean = false,
-    /** Name erst beim Hineinzoomen (wie bei Zwischenhalten), auch wenn der Punkt immer sichtbar ist. */
+    /**
+     * Name erst beim Hineinzoomen (wie bei Zwischenhalten), auch wenn der Punkt immer sichtbar ist.
+     * Zusammen mit [subtle] noch etwas später, z. B. Bushalte in der Kartenauswahl.
+     */
     val lateLabel: Boolean = false,
     /** Kennung für das Antippen (`onMarkerClick`); ohne Kennung ist der Punkt nicht antippbar. */
     val id: String? = null,
@@ -121,11 +124,14 @@ private const val SUBTLE_MARKER_LAYER = "cn-markers-subtle"
 private const val LINE_OBSTACLE_LAYER = "cn-obstacle-lines"
 private const val LINE_BADGE_LAYER = "cn-line-badges"
 private const val IMAGE_BADGE = "cn-badge"
-private val LABEL_LAYERS = arrayOf("cn-label", "cn-label-subtle")
+private val LABEL_LAYERS = arrayOf("cn-label", "cn-label-subtle", "cn-label-late")
 
 /** Ab dieser Zoomstufe erscheinen die Zwischenhalte, ab der zweiten auch ihre Namen. */
 private const val SUBTLE_MIN_ZOOM = 10.5f
 private const val SUBTLE_LABEL_MIN_ZOOM = 12f
+
+/** Namen der Bushalte in der Kartenauswahl: etwas nach ihren Punkten (die ab Zoom 12 geladen werden). */
+private const val LATE_LABEL_MIN_ZOOM = 12.7f
 
 private const val IMAGE_PIN = "cn-pin"
 private const val IMAGE_LINE_OBSTACLE = "cn-obstacle-line"
@@ -506,7 +512,12 @@ private fun Style.addLayers() {
     val lateLabel = Expression.eq(Expression.get("lateLabel"), true)
     val notLateLabel = Expression.eq(Expression.get("lateLabel"), false)
     addLayer(
-        labelLayer("cn-label-subtle", Expression.all(isStop, Expression.any(subtle, lateLabel), Expression.has("name")), bold = false)
+        labelLayer("cn-label-late", Expression.all(isStop, subtle, lateLabel, Expression.has("name")), bold = false)
+            .apply { minZoom = LATE_LABEL_MIN_ZOOM },
+    )
+    val eitherLate = Expression.any(Expression.all(subtle, notLateLabel), Expression.all(notSubtle, lateLabel))
+    addLayer(
+        labelLayer("cn-label-subtle", Expression.all(isStop, eitherLate, Expression.has("name")), bold = false)
             .apply { minZoom = SUBTLE_LABEL_MIN_ZOOM },
     )
     addLayer(labelLayer("cn-label", Expression.all(isStop, notSubtle, notLateLabel, Expression.has("name")), bold = true))
