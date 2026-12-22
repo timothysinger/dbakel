@@ -1,5 +1,6 @@
 package de.cologne.navigator.feature.alerts
 
+import de.cologne.navigator.core.ui.component.AppCard
 import androidx.compose.runtime.getValue
 import androidx.compose.material.icons.filled.CheckCircle
 import de.cologne.navigator.core.ui.component.StatusMessage
@@ -16,7 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,8 +51,8 @@ internal fun AlertsContent(state: AlertsUiState, onFilter: (AlertFilter) -> Unit
         }
         LazyColumn(
             Modifier.fillMaxSize().testTag("alertList"),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -101,13 +100,13 @@ internal fun AlertsContent(state: AlertsUiState, onFilter: (AlertFilter) -> Unit
 @Composable
 private fun DbAlertsLink() {
     val uriHandler = LocalUriHandler.current
-    OutlinedCard(
+    AppCard(
         onClick = { uriHandler.openUri(ZUGINFO_NRW_URL) },
         modifier = Modifier.fillMaxWidth().testTag("dbAlertsLink"),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("S-Bahn und Regionalzüge", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text("S-Bahn und Regionalzüge", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                 Text(
                     "Meldungen der DB auf zuginfo.nrw ansehen",
                     style = MaterialTheme.typography.bodyMedium,

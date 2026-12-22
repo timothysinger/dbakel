@@ -109,9 +109,9 @@ fun LineBadge(
     Row(
         modifier = modifier
             .then(if (describe) Modifier.semantics { contentDescription = "Linie $name" } else Modifier)
-            .background(color, RoundedCornerShape(6.dp))
+            .background(color, RoundedCornerShape(8.dp))
             .defaultMinSize(minWidth = 40.dp)
-            .padding(start = if (symbol != null) 3.dp else 8.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
+            .padding(start = if (symbol != null) 3.dp else 8.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
     ) {

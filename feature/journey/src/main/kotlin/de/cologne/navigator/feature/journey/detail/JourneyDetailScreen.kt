@@ -1,31 +1,25 @@
 package de.cologne.navigator.feature.journey.detail
 
+import de.cologne.navigator.core.ui.theme.card
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.SyncAlt
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -157,11 +151,11 @@ internal fun JourneyDetailContent(
                 title = {
                     if (journey != null) {
                         Column {
-                            Text("${journey.departure.toClock()} – ${journey.arrival.toClock()}", style = MaterialTheme.typography.titleMedium)
+                            Text("${journey.departure.toClock()} – ${journey.arrival.toClock()}", style = MaterialTheme.typography.titleLarge)
                             Text(
                                 formatDuration(journey.duration) + " · " +
                                     when (journey.transfers) { 0 -> "direkt"; 1 -> "1 Umstieg"; else -> "${journey.transfers} Umstiege" },
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -214,7 +208,7 @@ internal fun JourneyDetailContent(
                 }
             }
             if (journeys.size > 1) {
-                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                Surface(color = MaterialTheme.colorScheme.card, modifier = Modifier.fillMaxWidth()) {
                     Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                         PageDots(count = journeys.size, current = pagerState.currentPage)
                     }
@@ -239,7 +233,7 @@ private fun JourneyLegList(journey: Journey) {
                     TransitSection(leg)
                 }
             }
-            HorizontalDivider()
+            if (index < journey.legs.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
@@ -322,7 +316,7 @@ private fun StopRow(stop: LegStop, scheduled: kotlinx.datetime.Instant?, actual:
             Text(
                 stop.name,
                 style = if (emphasized) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
-                fontWeight = if (emphasized) FontWeight.Medium else null,
+                fontWeight = if (emphasized) FontWeight.SemiBold else null,
                 textDecoration = if (stop.isCancelled) TextDecoration.LineThrough else null,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

@@ -1,5 +1,12 @@
 package de.cologne.navigator.navigation
 
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.ScaffoldDefaults
+import de.cologne.navigator.core.ui.theme.SystemBarIcons
+import de.cologne.navigator.core.ui.theme.BrandColors
+import de.cologne.navigator.core.ui.theme.card
 import de.cologne.navigator.feature.journey.setJourneyPrefill
 import de.cologne.navigator.feature.journey.setShownJourney
 import de.cologne.navigator.feature.home.setPickedDestination
@@ -113,17 +120,27 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
         currentDestination?.hasRoute(HomeLocationRoute::class) != true &&
         currentDestination?.hasRoute(RegionPickerRoute::class) != true
 
+    // Der Kopf des Startscreens ist violett (vor dem ersten Ziel ist es ebenfalls der Startscreen)
+    SystemBarIcons(darkHeader = currentDestination == null || currentDestination.hasRoute(HomeRoute::class))
+
     Scaffold(
+        // Oben nichts: Titelleisten und Seitenköpfe reichen bis unter die Statusleiste und halten den Abstand selbst
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
         bottomBar = {
             Column {
                 if (!isOnline) OfflineBanner(withInsets = !showBottomBar)
                 if (showBottomBar) {
-                    NavigationBar {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.card) {
                         TopLevelDestination.entries.forEach { destination ->
                             NavigationBarItem(
                                 selected = currentDestination.isOn(destination),
                                 onClick = { navController.onTabSelected(destination) },
                                 icon = { Icon(destination.icon, contentDescription = null) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = BrandColors.OnViolet,
+                                    indicatorColor = BrandColors.Violet,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                ),
                                 // Immer einzeilig, auch auf schmalen Displays
                                 label = { Text(destination.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) },
                             )
@@ -136,8 +153,8 @@ private fun AppScaffold(navController: NavHostController, isOnline: Boolean) {
         NavHost(
             navController = navController,
             startDestination = HomeRoute,
-            // Abstände für Status- und Navigationsleiste sind hier schon berücksichtigt; ohne consumeWindowInsets
-            // rechnen Titelleisten (TopAppBar) die Statusleiste ein zweites Mal ein und die Seite beginnt zu tief
+            // Der Abstand zur Navigationsleiste ist hier schon berücksichtigt; ohne consumeWindowInsets rechnen
+            // Seiten mit eigenem Scaffold ihn ein zweites Mal ein
             modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             homeScreen(

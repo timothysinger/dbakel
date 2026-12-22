@@ -1,21 +1,25 @@
 package de.cologne.navigator.feature.lines.overview
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.statusBarsPadding
+import de.cologne.navigator.core.ui.component.SectionHeader
+import de.cologne.navigator.core.ui.component.groupedItem
+import de.cologne.navigator.core.ui.component.SearchField
+import de.cologne.navigator.core.ui.component.groupedListColors
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material.icons.filled.Place
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,12 +28,10 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import de.cologne.navigator.core.model.TransportMode
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,7 +39,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -104,23 +105,28 @@ internal fun LinesContent(
     onShowKvbAlerts: () -> Unit = {},
     alertsContent: @Composable () -> Unit = {},
 ) {
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         // Gewählte Region; Antippen öffnet die Auswahl
         if (state.regionName.isNotEmpty()) {
             Row(
                 Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onPickRegion)
-                    .padding(start = 16.dp, end = 8.dp, top = 8.dp)
+                    .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 4.dp)
                     .testTag("linesRegion"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.Place, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(state.regionName, Modifier.weight(1f).padding(start = 6.dp), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    state.regionName,
+                    Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text("Ändern", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp))
             }
         }
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
             LinesView.entries.forEachIndexed { index, view ->
                 SegmentedButton(
                     selected = state.view == view,
@@ -165,39 +171,31 @@ private fun LoadingIndicator() {
 @Composable
 private fun LinesList(state: LinesUiState, onQueryChange: (String) -> Unit, onOpenLine: (String) -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
+        SearchField(
             value = state.query,
             onValueChange = onQueryChange,
-            modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("lineSearchField"),
-            placeholder = { Text("Linie oder Haltestelle") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            placeholder = "Linie oder Haltestelle",
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("lineSearchField"),
             trailingIcon = {
                 if (state.query.isNotEmpty()) {
                     IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Default.Clear, contentDescription = "Suche löschen") }
                 }
             },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         )
         if (state.isLoading) {
             LoadingIndicator()
             return@Column
         }
-        LazyColumn(Modifier.fillMaxSize().testTag("lineList")) {
+        LazyColumn(Modifier.fillMaxSize().testTag("lineList"), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (state.groups.isEmpty()) {
-                item { Text("Keine Linie gefunden.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text("Keine Linie gefunden.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             state.groups.forEach { group ->
                 item(key = "header-${group.mode}") {
-                    Text(
-                        group.mode.label,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-                    )
+                    SectionHeader(group.mode.label)
                 }
-                items(group.lines, key = { it.id }) { line ->
-                    LineRow(line, hasAlert = line.id in state.linesWithAlerts) { onOpenLine(line.id) }
+                itemsIndexed(group.lines, key = { _, it -> it.id }) { index, line ->
+                    LineRow(line, index, group.lines.size, hasAlert = line.id in state.linesWithAlerts) { onOpenLine(line.id) }
                 }
             }
         }
@@ -205,9 +203,10 @@ private fun LinesList(state: LinesUiState, onQueryChange: (String) -> Unit, onOp
 }
 
 @Composable
-private fun LineRow(line: TransitLine, hasAlert: Boolean, onClick: () -> Unit) {
+private fun LineRow(line: TransitLine, index: Int, count: Int, hasAlert: Boolean, onClick: () -> Unit) {
     ListItem(
-        modifier = Modifier.clickable(onClick = onClick).testTag("line:${line.id}"),
+        colors = groupedListColors(),
+        modifier = Modifier.groupedItem(index, count).clickable(onClick = onClick).testTag("line:${line.id}"),
         leadingContent = { LineBadge(line.line, Modifier.widthIn(min = 80.dp)) },
         headlineContent = {
             val terminals = line.terminals
@@ -225,7 +224,6 @@ private fun LineRow(line: TransitLine, hasAlert: Boolean, onClick: () -> Unit) {
             null
         },
     )
-    HorizontalDivider(Modifier.padding(start = 112.dp))
 }
 
 /** „Köln Weiden West“ -> „Weiden West“; andere Orte bleiben vollständig. */

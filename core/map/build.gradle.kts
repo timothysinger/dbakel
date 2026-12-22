@@ -7,6 +7,7 @@ android { namespace = "de.cologne.navigator.core.map" }
 
 dependencies {
     api(project(":core:model"))
+    implementation(project(":core:ui"))
     implementation(libs.maplibre.android)
     implementation(libs.androidx.lifecycle.runtime.compose)
 }
