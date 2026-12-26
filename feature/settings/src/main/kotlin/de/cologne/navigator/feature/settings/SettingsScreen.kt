@@ -1,5 +1,11 @@
 package de.cologne.navigator.feature.settings
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.FilledTonalButton
+import de.cologne.navigator.core.ui.component.IconBadge
+import de.cologne.navigator.core.ui.component.groupedItem
+import de.cologne.navigator.core.ui.component.groupedListColors
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.clickable
@@ -11,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -29,12 +34,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -183,11 +186,11 @@ private fun LazyListScope.themeSection(selected: ThemeMode, onSelect: (ThemeMode
     item { SectionHeader("Design") }
     item {
         Column(Modifier.selectableGroup()) {
-            ThemeMode.entries.forEach { mode ->
+            ThemeMode.entries.forEachIndexed { index, mode ->
                 Row(
                     Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .groupedItem(index, ThemeMode.entries.size)
+                        .heightIn(min = 56.dp)
                         .selectable(selected = mode == selected, onClick = { onSelect(mode) }, role = Role.RadioButton)
                         .padding(horizontal = 16.dp)
                         .testTag("theme:$mode"),
@@ -215,13 +218,16 @@ private fun RegionSection(regionName: String, precise: Boolean, onPick: () -> Un
     Column {
         SectionHeader("Region der Linienübersicht")
         ListItem(
-            modifier = Modifier.clickable(onClickLabel = "Region ändern", role = Role.Button, onClick = onPick).testTag("settingsRegion"),
-            leadingContent = { Icon(Icons.Default.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            colors = groupedListColors(),
+            modifier = Modifier.groupedItem(0, 2).clickable(onClickLabel = "Region ändern", role = Role.Button, onClick = onPick).testTag("settingsRegion"),
+            leadingContent = { IconBadge(Icons.Default.Place) },
             headlineContent = { Text(regionName.ifEmpty { "…" }) },
             supportingContent = { Text("Verbund oder Kreis · Antippen zum Ändern") },
         )
         ListItem(
+            colors = groupedListColors(),
             modifier = Modifier
+                .groupedItem(1, 2)
                 .toggleable(value = precise, role = Role.Switch, onValueChange = onPrecise)
                 .testTag("settingsPreciseShapes"),
             headlineContent = { Text("Genaue Linienverläufe") },
@@ -244,10 +250,12 @@ private fun HomeSection(home: GeoPoint?, onEdit: () -> Unit, onRemove: () -> Uni
     Column {
         SectionHeader("Home")
         ListItem(
+            colors = groupedListColors(),
             modifier = Modifier
+                .groupedItem(0, 1)
                 .clickable(onClickLabel = if (home == null) "Home festlegen" else "Home ändern", role = Role.Button, onClick = onEdit)
                 .testTag("settingsHome"),
-            leadingContent = { Icon(Icons.Default.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            leadingContent = { IconBadge(Icons.Default.Home) },
             headlineContent = { Text(if (home == null) "Noch nicht festgelegt" else "Festgelegt") },
             supportingContent = {
                 Text(
@@ -273,7 +281,7 @@ private fun MyTripsSection(leadMinutes: Int, onSelect: (Int) -> Unit) {
     val minutes = value.roundToInt()
     Column {
         SectionHeader("Meine Fahrten")
-        Column(Modifier.padding(horizontal = 16.dp)) {
+        Column(Modifier.groupedItem(0, 1).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Erinnerung vor Fahrtbeginn", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 Text(
@@ -288,6 +296,8 @@ private fun MyTripsSection(leadMinutes: Int, onSelect: (Int) -> Unit) {
                 onValueChangeFinished = { onSelect(value.roundToInt()) },
                 valueRange = 0f..MAX_REMINDER_LEAD_MINUTES.toFloat(),
                 steps = MAX_REMINDER_LEAD_MINUTES - 1,
+                // 29 Punkte wären unruhig; eingerastet wird trotzdem auf ganze Minuten
+                colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
                 modifier = Modifier.testTag("reminderLead").semantics {
                     stateDescription = if (minutes == 0) "zur Abfahrt" else "$minutes Minuten vorher"
                 },
@@ -321,7 +331,7 @@ private fun LazyListScope.reorderableSection(
         item {
             Text(
                 empty,
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                Modifier.groupedItem(0, 1).padding(16.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -332,7 +342,8 @@ private fun LazyListScope.reorderableSection(
         var menu by remember { mutableStateOf(false) }
         var renaming by remember { mutableStateOf(false) }
         ListItem(
-            modifier = Modifier.testTag("$tagPrefix:${item.name}"),
+            colors = groupedListColors(),
+            modifier = Modifier.groupedItem(index, items.size).testTag("$tagPrefix:${item.name}"),
             headlineContent = { Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             supportingContent = item.detail?.let { d -> { Text(d, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
             trailingContent = {
@@ -359,7 +370,6 @@ private fun LazyListScope.reorderableSection(
                 }
             },
         )
-        HorizontalDivider(Modifier.padding(start = 16.dp))
         if (renaming) {
             RenameDialog(
                 title = renameTitle,
@@ -392,13 +402,13 @@ private fun HistorySection(hasRecent: Boolean, onClear: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     Column {
         SectionHeader("Verlauf")
-        Column(Modifier.padding(horizontal = 16.dp)) {
+        Column(Modifier.groupedItem(0, 1).padding(16.dp)) {
             Text(
                 if (hasRecent) "Die zuletzt gesuchten Verbindungen stehen in der Verbindungssuche." else "Der Suchverlauf ist leer.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(
+            FilledTonalButton(
                 onClick = { confirm = true },
                 enabled = hasRecent,
                 modifier = Modifier.padding(top = 8.dp).testTag("clearRecent"),
@@ -432,6 +442,7 @@ private val SOURCES = listOf(
     Source("zuginfo.nrw", "Meldungen zu S-Bahn und Regionalverkehr (Link)", "https://www.zuginfo.nrw"),
     Source("OpenFreeMap", "Kartenkacheln, © OpenStreetMap-Mitwirkende (ODbL)", "https://openfreemap.org"),
     Source("MapLibre", "Kartenbibliothek (BSD-Lizenz)", "https://maplibre.org"),
+    Source("Plus Jakarta Sans", "Schrift der App (SIL Open Font License 1.1)", "https://github.com/tokotype/PlusJakartaSans"),
     Source("DBakel", "Quellcode dieser App (GPL-3.0)", "https://github.com/timothysinger/dbakel"),
 )
 
@@ -444,10 +455,11 @@ private fun AboutSection() {
     }
     Column {
         SectionHeader("Datenquellen und Lizenzen")
-        SOURCES.forEach { source ->
+        SOURCES.forEachIndexed { index, source ->
             ListItem(
+                colors = groupedListColors(),
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .groupedItem(index, SOURCES.size)
                     .testTag("source:${source.name}")
                     .clickable(onClickLabel = "Webseite öffnen", role = Role.Button) { runCatching { uriHandler.openUri(source.url) } },
                 headlineContent = { Text(source.name) },
@@ -457,7 +469,7 @@ private fun AboutSection() {
         }
         Text(
             "DBakel" + (version?.let { " $it" } ?: "") + " · nur für den Eigengebrauch",
-            Modifier.padding(16.dp),
+            Modifier.padding(20.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

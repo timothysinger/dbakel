@@ -74,6 +74,7 @@ class TripReminderScheduler @Inject constructor(
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
+            .setColor(ContextCompat.getColor(context, R.color.ic_launcher_background))
             .setContentTitle(reminder.title)
             .setContentText(reminder.text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(reminder.text))

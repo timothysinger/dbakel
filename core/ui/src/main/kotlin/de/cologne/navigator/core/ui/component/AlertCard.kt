@@ -1,5 +1,7 @@
 package de.cologne.navigator.core.ui.component
 
+import androidx.compose.ui.graphics.Color
+import de.cologne.navigator.core.ui.theme.card
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,20 +25,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.cologne.navigator.core.model.ServiceAlert
 
 /** Meldung mit Linienboxen, Titel und aufklappbarer Beschreibung. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AlertCard(alert: ServiceAlert, modifier: Modifier = Modifier, showLines: Boolean = true) {
+fun AlertCard(alert: ServiceAlert, modifier: Modifier = Modifier, showLines: Boolean = true, containerColor: Color = MaterialTheme.colorScheme.card) {
     var expanded by rememberSaveable(alert.id) { mutableStateOf(false) }
     val canExpand = alert.description.isNotBlank()
-    Card(
+    AppCard(
+        containerColor = containerColor,
         onClick = { if (canExpand) expanded = !expanded },
         modifier = modifier.fillMaxWidth().testTag("alert:${alert.id}"),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(Modifier.padding(16.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (showLines) {
@@ -47,7 +46,7 @@ fun AlertCard(alert: ServiceAlert, modifier: Modifier = Modifier, showLines: Boo
                 }
             }
             Row(verticalAlignment = Alignment.Top) {
-                Text(alert.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(alert.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 if (canExpand) {
                     Icon(
                         if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,

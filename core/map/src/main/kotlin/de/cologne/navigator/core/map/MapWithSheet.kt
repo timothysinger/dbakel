@@ -1,5 +1,7 @@
 package de.cologne.navigator.core.map
 
+import de.cologne.navigator.core.ui.theme.card
+import de.cologne.navigator.core.ui.component.SheetShape
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -166,9 +168,9 @@ fun MapWithSheetLayout(
                     val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
                     layout(placeable.width, height) { placeable.place(0, 0) }
                 },
-            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-            // Gleiche Farbe wie die Listeneinträge (ohne Tönung), damit Griff und Inhalt einheitlich sind
-            color = MaterialTheme.colorScheme.surface,
+            shape = SheetShape,
+            // Kartenfarbe ohne Tönung, damit Griff und Inhalt einheitlich sind
+            color = MaterialTheme.colorScheme.card,
             shadowElevation = 8.dp,
         ) {
             Column {

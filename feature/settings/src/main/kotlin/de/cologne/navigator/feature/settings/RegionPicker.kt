@@ -1,24 +1,26 @@
 package de.cologne.navigator.feature.settings
 
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.PaddingValues
+import de.cologne.navigator.core.ui.component.groupedItem
+import de.cologne.navigator.core.ui.component.SectionHeader
+import de.cologne.navigator.core.ui.component.SearchField
+import de.cologne.navigator.core.ui.component.groupedListColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -26,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -129,40 +130,33 @@ internal fun RegionPickerContent(
             Text(
                 "Die Linienübersicht zeigt die Linien einer Region: eines Verkehrsverbunds oder eines Kreises ohne Verbund. " +
                     "Verbindungssuche und Abfahrten gelten überall.",
-                Modifier.padding(horizontal = 16.dp),
+                Modifier.padding(horizontal = 20.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedTextField(
+            SearchField(
                 value = state.query,
                 onValueChange = onQueryChange,
-                modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("regionSearch"),
-                placeholder = { Text("Verbund, Kreis oder Bundesland") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                placeholder = "Verbund, Kreis oder Bundesland",
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp).testTag("regionSearch"),
                 trailingIcon = {
                     if (state.query.isNotEmpty()) {
                         IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Default.Clear, contentDescription = "Suche löschen") }
                     }
                 },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             )
-            LazyColumn(Modifier.fillMaxSize().testTag("regionList")) {
+            LazyColumn(Modifier.fillMaxSize().testTag("regionList"), contentPadding = PaddingValues(bottom = 24.dp)) {
                 if (!state.isLoading && state.groups.isEmpty()) {
                     item { Text("Keine Region gefunden.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 state.groups.forEach { (land, regions) ->
                     item(key = "land-$land") {
-                        Text(
-                            land,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
-                        )
+                        SectionHeader(land)
                     }
-                    items(regions, key = { it.id }) { region ->
+                    itemsIndexed(regions, key = { _, it -> it.id }) { index, region ->
                         ListItem(
-                            modifier = Modifier.clickable { onSelect(region) }.testTag("region:${region.id}"),
+                            colors = groupedListColors(),
+                            modifier = Modifier.groupedItem(index, regions.size).clickable { onSelect(region) }.testTag("region:${region.id}"),
                             headlineContent = { Text(region.name) },
                             supportingContent = {
                                 Text((if (region.withoutAssociation) "ohne Verbund · " else "") + "${region.lineCount} Linien")

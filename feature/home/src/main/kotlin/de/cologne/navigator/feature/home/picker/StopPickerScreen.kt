@@ -1,5 +1,8 @@
 package de.cologne.navigator.feature.home.picker
 
+import de.cologne.navigator.core.ui.theme.card
+import de.cologne.navigator.core.ui.component.PrimaryButton
+import de.cologne.navigator.core.ui.component.SheetShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +19,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DepartureBoard
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -193,17 +195,17 @@ internal fun StopPickerContent(
 private fun SelectedStopCard(stop: MapStop, purpose: StopPickerPurpose, confirming: Boolean, error: String?, onConfirm: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth().testTag("pickedStop"),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = SheetShape,
+        color = MaterialTheme.colorScheme.card,
         shadowElevation = 8.dp,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stop.name, style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stop.name, style = MaterialTheme.typography.titleLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 stop.lines.forEach { LineBadge(it, openable = false) }
             }
             if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            Button(
+            PrimaryButton(
                 onClick = onConfirm,
                 enabled = !confirming,
                 modifier = Modifier.fillMaxWidth().testTag("pickedStopSearch"),

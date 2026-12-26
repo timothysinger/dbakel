@@ -1,5 +1,7 @@
 package de.cologne.navigator.feature.lines.overview
 
+import de.cologne.navigator.core.ui.component.SheetShape
+import de.cologne.navigator.core.ui.theme.card
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.state.ToggleableState
@@ -87,8 +89,8 @@ internal fun LinesMap(state: LinesUiState, actions: LinesMapActions) {
             onClick = { picking = !picking },
             // Links oben: rechts oben sitzt „Karte zentrieren“
             modifier = Modifier.align(Alignment.TopStart).padding(12.dp).testTag("pickLines"),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
+            containerColor = MaterialTheme.colorScheme.card,
+            contentColor = MaterialTheme.colorScheme.primary,
         ) {
             Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -103,7 +105,7 @@ internal fun LinesMap(state: LinesUiState, actions: LinesMapActions) {
             Surface(
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp).testTag("shapeProgress"),
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.card,
                 shadowElevation = 4.dp,
             ) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -141,12 +143,12 @@ private val TransportMode.pluralLabel: String
 private fun LinePicker(state: LinesUiState, actions: LinesMapActions, onClose: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth().testTag("linePicker"),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        color = MaterialTheme.colorScheme.surface,
+        shape = SheetShape,
+        color = MaterialTheme.colorScheme.card,
         shadowElevation = 8.dp,
     ) {
         Column {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Linien auf der Karte", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 TextButton(onClick = actions.showAll, modifier = Modifier.testTag("showAllLines")) { Text("Alle") }
                 TextButton(onClick = actions.hideAll, modifier = Modifier.testTag("hideAllLines")) { Text("Keine") }

@@ -136,6 +136,12 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 
 ## Vom Nutzer gewünschte Gestaltung (nicht zurückdrehen)
 
+- **Design** (`core:ui/theme`, 12/2026 auf Wunsch neu): Primärfarbe = Violett des Icons (#5B3FA8, `BrandColors.Violet`), Gelb des
+  Schneckenhauses nur als Akzent („Verbindung suchen“ im Startscreen). Im dunklen Design ist `primary` (Schrift, Symbole) aufgehellt,
+  gefüllte Flächen behalten das Icon-Violett. Schrift „Plus Jakarta Sans“ (variabel, OFL, gleich breite Ziffern). Hintergrund getönt, Karten und
+  Sheets in `colorScheme.card`. Bausteine statt eigener Lösungen: `AppCard`, `groupedItem` + `groupedListColors` (Listen als Gruppe statt
+  Trennlinien), `SearchField`, `PrimaryButton`, `IconBadge`, `Pill`, `ScreenTitle`, `SectionHeader`, `SheetShape`.
+  Seitentitel dürfen nicht wie ein Tab heißen (UI-Tests suchen Tabs über ihren Text): „Wohin geht’s?“, „Wann fährt’s?“, Regionsname.
 - Untere Leiste: Start, Route, Abfahrten, Linien (einzeilig). „Infos“ wurde auf Wunsch entfernt, Meldungen stehen unter „Linien“.
 - Karten in Verbindung, Linie und Fahrtverlauf: Liste als Sheet mit drei Stellungen (120 dp Karte /
   260 dp Karte / 120 dp Liste), Tippen auf die Karte setzt nur zurück, wenn die Karte kleiner als in der
@@ -158,7 +164,8 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   der Rest als „+N“ (`LineBadgeRow`, nicht antippbar). Linien offline über `StopMapRepository.linesAt`; „In der Nähe“ fragt
   Transitous nur nach 50 m Bewegung oder beim Aktualisieren von Hand neu.
 - Hinweis ohne Echtzeit: gelb, Text „Keine Live-Daten“.
-- Startscreen und Einstellungen beginnen auf derselben Höhe wie die anderen Seiten (`consumeWindowInsets` am `NavHost`).
+- Seiten reichen bis unter die Statusleiste (violetter Kopf im Startscreen): Der äußere `Scaffold` gibt oben keinen Abstand, das tun `TopAppBar`
+  bzw. `statusBarsPadding` der Seite – genau einmal, damit alle Seiten auf derselben Höhe beginnen. Symbolfarbe der Statusleiste: `SystemBarIcons`.
 - Nicht gewünscht: Aufzugsdaten, KVB-Rad, Standard-Optionen der Suche in den Einstellungen (Optionen nur in der Suche).
 
 ## Arbeitsweise
