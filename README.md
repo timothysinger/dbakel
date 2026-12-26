@@ -90,6 +90,13 @@ python3 tools/gtfs-import/import_regions.py --gtfs-dir gtfs --work-dir /tmp/regi
 Das Skript schreibt auch den Bericht `docs/regionen-entwurf.md` (Linien je Region). Farben und Streckenverläufe aus
 den bisherigen Dateien bleiben erhalten. Weitere Verläufe lädt die App bei Bedarf von Transitous und speichert sie.
 
+**Monatlich automatisch:** Der GitHub-Lauf „Liniendaten“ (`.github/workflows/liniendaten.yml`) macht das am 5. jedes
+Monats und öffnet einen Pull Request mit den neuen Daten; nach `main` schreibt er nie. Vorher vergleicht
+`tools/gtfs-import/check_regions.py` neu mit bisher. Verliert z. B. eine Region über 30 % ihrer Linien, schlägt der Lauf
+fehl und es entsteht kein Pull Request. Ist der Rückgang echt: Lauf von Hand starten und „trotzdem“ ankreuzen.
+Nötig ist die Einstellung Settings → Actions → General → „Allow GitHub Actions to create and approve pull requests“.
+GitHub schaltet Zeitpläne nach 60 Tagen ohne Aktivität im Repository ab (dann unter „Actions“ wieder einschalten).
+
 ## Test gegen das echte Transitous-API
 
 Standardmäßig ausgeschaltet, damit Tests ohne Netz laufen:

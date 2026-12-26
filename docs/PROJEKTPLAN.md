@@ -242,7 +242,7 @@ Abweichungen vom ursprünglichen Plan, die schon umgesetzt sind:
 | Echtzeit fehlt zeitweise (z. B. nach Fahrplanwechsel bei DELFI) | Nur Planzeiten | Planzeiten klar als solche kennzeichnen |
 | KVB-Website ändert sich | KVB-Meldungen fallen aus | Fehler abfangen, Hinweis anzeigen, Parser einfach anpassbar halten |
 | Kein offizielles KVB-Meldungs-API | Lücke bei Funktion 4 | Bei VRS nachfragen, ob der eigene Echtzeitfeed Meldungen enthält (api@vrs.de) |
-| Fahrplandaten ändern sich | Linieninfo veraltet | Import-Skript regelmäßig neu ausführen, z. B. per GitHub Action monatlich |
+| Fahrplandaten ändern sich | Linieninfo veraltet | GitHub-Lauf „Liniendaten“ erneuert sie monatlich per Pull Request, mit Plausibilitätsprüfung |
 
 ---
 
