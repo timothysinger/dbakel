@@ -24,7 +24,7 @@ class StopMapRepositoryTest {
         val rail = repo.stops(cologne, withBus = false)
         assertTrue(rail.all { it.rail })
         val neumarkt = rail.single { it.name == "Köln Neumarkt" }
-        assertTrue(neumarkt.lines.any { it.name == "18" && it.mode == TransportMode.TRAM && it.color != null })
+        assertTrue(neumarkt.lines.any { it.name == "18" && it.mode == TransportMode.LIGHT_RAIL && it.color != null })
         assertEquals(listOf("rail.json"), reads)
 
         val all = repo.stops(cologne, withBus = true)
@@ -52,9 +52,23 @@ class StopMapRepositoryTest {
         // Umbenannter Favorit: nächster Halt
         assertEquals(repo.linesAt("Köln Neumarkt", neumarkt), repo.linesAt("Arbeit", neumarkt))
         val chorweiler = repo.linesAt("Köln Chorweiler", GeoPoint(51.0215, 6.8975)).map { it.mode }
-        assertEquals(listOf(TransportMode.SUBURBAN, TransportMode.TRAM, TransportMode.BUS), chorweiler.distinct())
+        assertEquals(listOf(TransportMode.SUBURBAN, TransportMode.LIGHT_RAIL, TransportMode.BUS), chorweiler.distinct())
         // In der Nordsee: nichts in der Nähe
         assertTrue(repo.linesAt("Nirgendwo", GeoPoint(54.5, 7.0)).isEmpty())
+    }
+
+    @Test
+    fun `die gleiche Nummer ist in Koeln Stadtbahn, in Dresden und Leipzig Strassenbahn`() = runTest {
+        suspend fun modes(name: String, lat: Double, lon: Double) = repo.linesAt(name, GeoPoint(lat, lon)).associate { it.name to it.mode }
+        assertEquals(TransportMode.LIGHT_RAIL, modes("Köln Neumarkt", 50.9358, 6.9477)["4"])
+        assertEquals(TransportMode.TRAM, modes("Dresden Postplatz", 51.0508, 13.7335)["4"])
+        assertEquals(TransportMode.TRAM, modes("Leipzig, Augustusplatz", 51.3388, 12.3816)["4"])
+        val nuremberg = modes("Nürnberg Plärrer", 49.4481, 11.0648)
+        listOf("U1", "U2", "U3").forEach { assertEquals(it, TransportMode.SUBWAY, nuremberg[it]) }
+        assertEquals(TransportMode.TRAM, nuremberg["4"])
+        val bonn = modes("Bonn Hbf", 50.732, 7.0971)
+        assertEquals(TransportMode.LIGHT_RAIL, bonn["66"])
+        assertEquals(TransportMode.TRAM, bonn["61"])
     }
 
     @Test

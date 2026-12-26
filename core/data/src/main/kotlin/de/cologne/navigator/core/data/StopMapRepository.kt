@@ -28,7 +28,7 @@ interface StopMapRepository {
     suspend fun stops(bounds: GeoBounds, withBus: Boolean): List<MapStop>
 
     /**
-     * Alle Linien an einer Haltestelle, sortiert: S-Bahn, Stadtbahn, Regionalzug, Bus. Zugeordnet wird über den Namen
+     * Alle Linien an einer Haltestelle, sortiert: S-Bahn, U-Bahn, Stadtbahn, Straßenbahn, Regionalzug, Bus. Zugeordnet wird über den Namen
      * in der Nähe, sonst (umbenannte Favoriten, andere Schreibweise) der nächste Halt. Leer, wenn keiner passt.
      */
     suspend fun linesAt(name: String, location: GeoPoint): List<Line> {
@@ -43,7 +43,14 @@ interface StopMapRepository {
         /** Gut 400 m nach Norden und Süden, etwa 300 m nach Osten und Westen. */
         const val SAME_NAME_DEGREES = 0.004
         const val NEAREST_METERS = 150.0
-        val LINE_ORDER = listOf(TransportMode.SUBURBAN, TransportMode.TRAM, TransportMode.REGIONAL, TransportMode.BUS)
+        val LINE_ORDER = listOf(
+            TransportMode.SUBURBAN,
+            TransportMode.SUBWAY,
+            TransportMode.LIGHT_RAIL,
+            TransportMode.TRAM,
+            TransportMode.REGIONAL,
+            TransportMode.BUS,
+        )
     }
 }
 
@@ -97,12 +104,17 @@ private data class StopTileDto(val lines: List<List<String?>>, val stops: List<J
 
 internal fun parseMapStops(text: String): List<MapStop> {
     val file = regionJson.decodeFromString(StopTileDto.serializer(), text)
-    val lines = file.lines.map { l -> modeOf(l[1].orEmpty())?.let { Line(l[0].orEmpty(), it, l.getOrNull(2).toArgb(), l.getOrNull(3).toArgb()) } }
     return file.stops.map { s ->
+        val location = GeoPoint(s[1].jsonPrimitive.double, s[2].jsonPrimitive.double)
         MapStop(
             name = s[0].jsonPrimitive.contentOrNull.orEmpty(),
-            location = GeoPoint(s[1].jsonPrimitive.double, s[2].jsonPrimitive.double),
-            lines = s[3].jsonArray.mapNotNull { lines[it.jsonPrimitive.int] },
+            location = location,
+            lines = s[3].jsonArray.mapNotNull { index ->
+                // Einträge gelten für mehrere Orte (die „1“ in Köln und in Dresden): Verkehrsmittel je Halt bestimmen
+                val l = file.lines[index.jsonPrimitive.int]
+                val name = l[0].orEmpty()
+                modeOf(l[1].orEmpty(), name, location)?.let { Line(name, it, l.getOrNull(2).toArgb(), l.getOrNull(3).toArgb()) }
+            },
         )
     }
 }

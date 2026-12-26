@@ -21,14 +21,14 @@ data class LineDirection(
  *
  * @property place Ort, falls es in der Region mehrere Linien mit diesem Namen gibt (z. B. Bus 1 in Essen und in
  *   Wuppertal); sonst `null`.
- * @property id Eindeutig in der Region: Verkehrsmittel und Name, z. B. `TRAM:18`; bei gleichnamigen Linien mit Ort,
+ * @property id Eindeutig in der Region: [Line.key], z. B. `TRAM:18`; bei gleichnamigen Linien mit Ort,
  *   z. B. `BUS:1@Essen`.
  */
 data class TransitLine(
     val line: Line,
     val directions: List<LineDirection>,
     val place: String? = null,
-    val id: String = if (place == null) "${line.mode}:${line.name}" else "${line.mode}:${line.name}@$place",
+    val id: String = if (place == null) line.key else "${line.key}@$place",
 ) {
     /** Endhaltestellen für die Übersicht, z. B. „Weiden West ↔ Bensberg“. */
     val terminals: Pair<String, String>?

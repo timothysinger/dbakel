@@ -1,6 +1,8 @@
 package de.cologne.navigator.core.network
 
+import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Journey
+import de.cologne.navigator.core.model.JourneyOptions
 import de.cologne.navigator.core.model.JourneyPage
 import de.cologne.navigator.core.model.Leg
 import de.cologne.navigator.core.model.LegStop
@@ -71,6 +73,7 @@ internal fun LegDto.toLeg(): Leg {
             distanceMeters = distance,
         )
     } else {
+        val name = displayName ?: routeShortName ?: "?"
         Leg.Transit(
             from = from.toLegStop(departure = true),
             to = to.toLegStop(departure = false),
@@ -80,8 +83,8 @@ internal fun LegDto.toLeg(): Leg {
             scheduledStart = scheduledStartTime?.instant() ?: start,
             scheduledEnd = scheduledEndTime?.instant() ?: end,
             line = Line(
-                name = displayName ?: routeShortName ?: "?",
-                mode = transportMode(mode),
+                name = name,
+                mode = transportMode(mode, name, GeoPoint(from.lat, from.lon)),
                 color = parseColor(routeColor),
                 textColor = parseColor(routeTextColor),
             ),
@@ -105,9 +108,9 @@ private fun LegPlaceDto.toLegStop(departure: Boolean) = LegStop(
     isCancelled = cancelled,
 )
 
-/** Transitous-Werte für `transitModes`. */
+/** Transitous-Werte für `transitModes`; U-, Stadt- und Straßenbahn immer zusammen (siehe [JourneyOptions.modes]). */
 internal fun TransportMode.apiModes(): List<String> = when (this) {
-    TransportMode.TRAM -> listOf("TRAM", "SUBWAY")
+    TransportMode.TRAM, TransportMode.SUBWAY, TransportMode.LIGHT_RAIL -> listOf("TRAM", "SUBWAY")
     TransportMode.BUS -> listOf("BUS", "COACH")
     TransportMode.SUBURBAN -> listOf("SUBURBAN")
     TransportMode.REGIONAL -> listOf("REGIONAL_RAIL", "REGIONAL_FAST_RAIL", "RAIL")

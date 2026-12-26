@@ -83,6 +83,7 @@ import de.cologne.navigator.core.model.JourneyQuery
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Route
 import de.cologne.navigator.core.model.SavedSearch
+import de.cologne.navigator.core.model.TransportMode
 import de.cologne.navigator.core.ui.component.SectionHeader
 import de.cologne.navigator.core.ui.component.icon
 import de.cologne.navigator.core.ui.component.label
@@ -193,7 +194,7 @@ internal fun JourneyForm(
     onSwap: () -> Unit,
     onTimeChange: (TimeChoice) -> Unit,
     onToggleOptions: () -> Unit,
-    onToggleMode: (de.cologne.navigator.core.model.TransportMode) -> Unit,
+    onToggleMode: (TransportMode) -> Unit,
     onMaxWalk: (Int?) -> Unit,
     onWheelchair: (Boolean) -> Unit,
     onSearch: () -> Unit,
@@ -312,7 +313,7 @@ private fun OptionsSection(
     options: JourneyOptions,
     expanded: Boolean,
     onToggle: () -> Unit,
-    onToggleMode: (de.cologne.navigator.core.model.TransportMode) -> Unit,
+    onToggleMode: (TransportMode) -> Unit,
     onMaxWalk: (Int?) -> Unit,
     onWheelchair: (Boolean) -> Unit,
 ) {
@@ -331,7 +332,8 @@ private fun OptionsSection(
                         FilterChip(
                             selected = mode in options.modes,
                             onClick = { onToggleMode(mode) },
-                            label = { Text(mode.label) },
+                            // TRAM steht in den Optionen für U-, Stadt- und Straßenbahn zusammen
+                            label = { Text(if (mode == TransportMode.TRAM) "U-Bahn & Tram" else mode.label) },
                             leadingIcon = { Icon(mode.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         )
                     }

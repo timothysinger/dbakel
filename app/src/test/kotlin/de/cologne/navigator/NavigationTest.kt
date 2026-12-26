@@ -276,7 +276,7 @@ class NavigationTest {
         composeRule.onNodeWithTag("pickLine:TRAM:18").performClick()
         waitFor("Linie 18 eingeblendet") { runBlocking { settings.settings.first().mapLines } == setOf("TRAM:18") }
         composeRule.onRoot().captureRoboImage("screenshots/25_linienkarte_auswahl.png")
-        composeRule.onNodeWithTag("mapMode:TRAM").performClick()
+        composeRule.onNodeWithTag("mapMode:LIGHT_RAIL").performClick()
         waitFor("alle Stadtbahnen") { runBlocking { settings.settings.first().mapLines } == setOf("TRAM:1", "TRAM:18") }
 
         // Zurück zur Liste
@@ -588,6 +588,32 @@ class NavigationTest {
         composeRule.onNodeWithTag("homeFavorite:Köln Neumarkt").performClick()
         waitFor { composeRule.onAllNodesWithTagExists("departureList") }
         composeRule.onRoot().captureRoboImage("screenshots/22_abfahrtstafel_grosse_schrift.png")
+    }
+
+    private fun openBoard(query: String, stop: Stop) {
+        openTab(TopLevelDestination.DEPARTURES)
+        composeRule.onNodeWithTag("stopSearchField").performTextInput(query)
+        waitFor(stop.name) { composeRule.onAllNodesWithTagExists("stop:${stop.name}") }
+        composeRule.onNodeWithTag("stop:${stop.name}").performClick()
+        waitFor("Abfahrten") { composeRule.onAllNodesWithTagExists("departureList") }
+    }
+
+    @Test
+    fun `Nuernberg zeigt U-Bahnen und Strassenbahnen als eigene Verkehrsmittel`() {
+        setContent()
+        openBoard("Plärrer", TEST_PLAERRER)
+        composeRule.onNodeWithText("U-Bahn").assertIsDisplayed()
+        composeRule.onNodeWithText("Straßenbahn").assertIsDisplayed()
+        composeRule.onRoot().captureRoboImage("screenshots/28_abfahrten_nuernberg.png")
+    }
+
+    @Test
+    fun `Dresden zeigt Strassenbahnen ohne U`() {
+        setContent()
+        openBoard("Postplatz", TEST_POSTPLATZ)
+        composeRule.onNodeWithText("Straßenbahn").assertIsDisplayed()
+        assertTrue(!composeRule.onAllNodesWithTextExists("U-Bahn"))
+        composeRule.onRoot().captureRoboImage("screenshots/29_abfahrten_dresden.png")
     }
 
     @Test

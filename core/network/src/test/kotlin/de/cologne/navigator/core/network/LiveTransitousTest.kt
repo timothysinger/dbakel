@@ -58,6 +58,6 @@ class LiveTransitousTest {
             ),
         )
         println("Nur Stadtbahn, barrierefrei: " + tramOnly.journeys.joinToString { j -> j.transitLegs.joinToString("+") { "${it.line.name}/${it.line.mode}" } })
-        assertTrue(tramOnly.journeys.all { j -> j.transitLegs.all { it.line.mode == TransportMode.TRAM } })
+        assertTrue(tramOnly.journeys.all { j -> j.transitLegs.all { it.line.mode.isUrbanRail } })
     }
 }

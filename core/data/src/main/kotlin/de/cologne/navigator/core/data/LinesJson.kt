@@ -8,6 +8,7 @@ import de.cologne.navigator.core.model.Region
 import de.cologne.navigator.core.model.TransitLine
 import de.cologne.navigator.core.model.TransportMode
 import de.cologne.navigator.core.model.decodePolyline
+import de.cologne.navigator.core.model.urbanRailMode
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -74,9 +75,9 @@ internal fun parseRegionIndex(text: String): List<Region> =
         )
     }
 
-/** Verkehrsmittel der Datei; U-Bahnen laufen in der App (noch) als Stadtbahn, Fähren fehlen. */
-internal fun modeOf(mode: String): TransportMode? = when (mode) {
-    "SUBWAY" -> TransportMode.TRAM
+/** Verkehrsmittel einer Linie der Datei; [location] ist ein Halt der Linie (siehe [urbanRailMode]). Fähren fehlen. */
+internal fun modeOf(mode: String, name: String, location: GeoPoint?): TransportMode? = when (mode) {
+    "SUBWAY", "TRAM" -> urbanRailMode(name, location)
     "FERRY" -> null
     else -> runCatching { TransportMode.valueOf(mode) }.getOrNull()
 }
@@ -85,7 +86,7 @@ internal fun parseLines(text: String): List<TransitLine> {
     val file = regionJson.decodeFromString(RegionFileDto.serializer(), text)
     val stops = file.stops.map { s -> LineStop(s[0].jsonPrimitive.content, s[1].jsonPrimitive.double, s[2].jsonPrimitive.double) }
     val parsed = file.lines.mapNotNull { dto ->
-        val mode = modeOf(dto.mode) ?: return@mapNotNull null
+        val mode = modeOf(dto.mode, dto.name, dto.directions.firstNotNullOfOrNull { d -> d.stops.firstNotNullOfOrNull(stops::getOrNull) }?.location) ?: return@mapNotNull null
         dto to TransitLine(
             line = Line(dto.name, mode, color = dto.color.toArgb(), textColor = dto.textColor.toArgb()),
             directions = dto.directions.map { d ->

@@ -82,7 +82,7 @@ class DepartureBoardViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val ids = runCatching { alerts.alerts().alerts }.getOrDefault(emptyList())
-                .flatMap { a -> a.lines.map { "${it.mode}:${it.name}" } }.toSet()
+                .flatMap { a -> a.lines.map { it.key } }.toSet()
             _state.update { it.copy(linesWithAlerts = ids) }
         }
     }

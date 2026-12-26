@@ -33,11 +33,11 @@ class LinesTest {
     @Test
     fun `Region VRS enthaelt die Koelner Stadtbahnen und S-Bahnen mit Farbe und Verlauf`() {
         val lines = parseLines(realRegion("vrs"))
-        val trams = lines.filter { it.line.mode == TransportMode.TRAM }.map { it.line.name }
+        val trams = lines.filter { it.line.mode == TransportMode.LIGHT_RAIL }.map { it.line.name }
         assertTrue(trams.containsAll(listOf("1", "3", "4", "5", "7", "9", "12", "13", "15", "16", "17", "18")))
         val sBahn = lines.filter { it.line.mode == TransportMode.SUBURBAN }.map { it.line.name }
         assertTrue(sBahn.containsAll(listOf("S6", "S11", "S12", "S19")))
-        val cologne = lines.filter { it.line.mode == TransportMode.TRAM && it.line.name.length <= 2 && it.line.name.toInt() < 20 }
+        val cologne = lines.filter { it.line.mode == TransportMode.LIGHT_RAIL && it.line.name.length <= 2 && it.line.name.toInt() < 20 }
         cologne.forEach {
             assertNotNull("Farbe fehlt bei ${it.line.name}", it.line.color)
             assertEquals("zwei Richtungen bei ${it.line.name}", 2, it.directions.size)
@@ -45,6 +45,47 @@ class LinesTest {
         }
         assertTrue("Regionalzüge vorhanden", lines.any { it.line.mode == TransportMode.REGIONAL && it.line.name == "RE1" })
         assertTrue("Buslinien vorhanden", lines.count { it.line.mode == TransportMode.BUS } > 300)
+    }
+
+    /** Namen aller städtischen Schienenlinien einer echten Regionsdatei je Verkehrsmittel. */
+    private fun urbanRail(region: String): Map<TransportMode, Set<String>> = parseLines(realRegion(region))
+        .filter { it.line.mode.isUrbanRail }
+        .groupBy({ it.line.mode }, { it.line.name })
+        .mapValues { it.value.toSet() }
+
+    @Test
+    fun `Dresden und Leipzig haben nur Strassenbahnen`() {
+        listOf("vvo", "mdv").forEach { assertEquals(it, setOf(TransportMode.TRAM), urbanRail(it).keys) }
+    }
+
+    @Test
+    fun `Nuernberg hat drei U-Bahnen, auch wenn U2 und U3 in den Daten Strassenbahnen sind`() {
+        val lines = urbanRail("vgn")
+        assertEquals(setOf("U1", "U2", "U3"), lines[TransportMode.SUBWAY])
+        assertTrue(lines.getValue(TransportMode.TRAM).containsAll(listOf("4", "5", "6", "7", "8")))
+        assertNull(lines[TransportMode.LIGHT_RAIL])
+    }
+
+    @Test
+    fun `Koeln, Hannover und Bielefeld haben Stadtbahnen, Bonn dazu drei Strassenbahnen`() {
+        val vrs = urbanRail("vrs")
+        assertEquals(setOf("61", "62", "65"), vrs[TransportMode.TRAM])
+        assertNull(vrs[TransportMode.SUBWAY])
+        listOf("gvh", "wt-owl").forEach { assertEquals(it, setOf(TransportMode.LIGHT_RAIL), urbanRail(it).keys) }
+    }
+
+    @Test
+    fun `Ruhrgebiet - U-Linien sind U-Bahnen, die 302 in Bochum trotz der Daten nicht`() {
+        val vrr = urbanRail("vrr")
+        assertTrue(vrr.getValue(TransportMode.SUBWAY).all { it.startsWith("U") })
+        assertTrue(vrr.getValue(TransportMode.SUBWAY).containsAll(listOf("U11", "U35", "U43", "U79")))
+        assertTrue(vrr.getValue(TransportMode.TRAM).containsAll(listOf("302", "306", "701")))
+    }
+
+    @Test
+    fun `IDs bleiben unabhaengig von der Einordnung`() {
+        assertTrue(parseLines(realRegion("vrs")).any { it.id == "TRAM:18" })
+        assertTrue(parseLines(realRegion("vgn")).any { it.id == "TRAM:U2" })
     }
 
     @Test

@@ -147,7 +147,7 @@ class LinesViewModel @Inject constructor(
         }
         viewModelScope.launch {
             alertIds.value = runCatching { alerts.alerts().alerts }.getOrDefault(emptyList())
-                .flatMap { a -> a.lines.map { "${it.mode}:${it.name}" } }
+                .flatMap { a -> a.lines.map { it.key } }
                 .toSet()
         }
     }
@@ -194,13 +194,24 @@ class LinesViewModel @Inject constructor(
     }
 
     internal companion object {
-        val MODE_ORDER = listOf(TransportMode.TRAM, TransportMode.SUBURBAN, TransportMode.REGIONAL, TransportMode.BUS)
+        val MODE_ORDER = listOf(
+            TransportMode.SUBWAY,
+            TransportMode.LIGHT_RAIL,
+            TransportMode.TRAM,
+            TransportMode.SUBURBAN,
+            TransportMode.REGIONAL,
+            TransportMode.BUS,
+        )
 
-        /** Ohne eigene Auswahl: alle Stadt-/U-Bahnen; gibt es keine, die S-Bahnen, sonst die Regionalzüge. */
+        /** Ohne eigene Auswahl: alle U-, Stadt- und Straßenbahnen; gibt es keine, die S-Bahnen, sonst die Regionalzüge. */
         fun defaultMapLines(lines: List<TransitLine>): Set<String> {
-            val mode = listOf(TransportMode.TRAM, TransportMode.SUBURBAN, TransportMode.REGIONAL)
-                .firstOrNull { m -> lines.any { it.line.mode == m } } ?: return emptySet()
-            return lines.filter { it.line.mode == mode }.map { it.id }.toSet()
+            val candidates = listOf<(TransportMode) -> Boolean>(
+                { it.isUrbanRail },
+                { it == TransportMode.SUBURBAN },
+                { it == TransportMode.REGIONAL },
+            )
+            return candidates.firstNotNullOfOrNull { matches -> lines.filter { matches(it.line.mode) }.ifEmpty { null } }
+                .orEmpty().map { it.id }.toSet()
         }
     }
 }

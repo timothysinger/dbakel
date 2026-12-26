@@ -16,4 +16,4 @@ class LineNavigator(
 val LocalLineNavigator = compositionLocalOf<LineNavigator?> { null }
 
 /** ID einer Linie in der Linienübersicht, z. B. `TRAM:18` (wie [de.cologne.navigator.core.model.TransitLine.id]). */
-val Line.overviewId: String get() = "$mode:$name"
+val Line.overviewId: String get() = key

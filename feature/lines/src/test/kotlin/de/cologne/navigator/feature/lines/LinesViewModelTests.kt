@@ -101,7 +101,7 @@ private class FakeLineRepository : LineRepository {
 private class FakeAlertRepository : AlertRepository {
     val alerts = listOf(ServiceAlert("a1", AlertSource.KVB, listOf(Line("18", TransportMode.TRAM)), "Störung Linie 18", "Busse fahren."))
     override suspend fun alerts(forceRefresh: Boolean) = AlertsSnapshot(alerts, Instant.parse("2026-11-29T08:00:00Z"))
-    override suspend fun alertsFor(lineId: String) = alerts.filter { a -> a.lines.any { "${it.mode}:${it.name}" == lineId } }
+    override suspend fun alertsFor(lineId: String) = alerts.filter { a -> a.lines.any { it.key == lineId } }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -224,6 +224,19 @@ class LinesViewModelTests {
         val s = vm.state.value
         assertEquals(listOf(TransportMode.TRAM, TransportMode.SUBURBAN, TransportMode.BUS), s.groups.map { it.mode })
         assertEquals(listOf("1", "18"), s.groups.first().lines.map { it.line.name })
+    }
+
+    @Test
+    fun `U-, Stadt- und Strassenbahnen sind eigene Gruppen und anfangs alle auf der Karte`() = runTest {
+        fun line(name: String, mode: TransportMode) = TransitLine(Line(name, mode), listOf(LineDirection("B", listOf(stop("A"), stop("B")))))
+        repo.berlin.value = listOf(line("M10", TransportMode.TRAM), line("U8", TransportMode.SUBWAY), line("S7", TransportMode.SUBURBAN))
+        repo.region = { "vbb" }
+        settings.state.value = AppSettings(region = "vbb")
+        val vm = LinesViewModel(repo, alertRepo, settings)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
+        val s = vm.state.value
+        assertEquals(listOf(TransportMode.SUBWAY, TransportMode.TRAM, TransportMode.SUBURBAN), s.groups.map { it.mode })
+        assertEquals(setOf("TRAM:U8", "TRAM:M10"), s.visibleOnMap)
     }
 
     @Test

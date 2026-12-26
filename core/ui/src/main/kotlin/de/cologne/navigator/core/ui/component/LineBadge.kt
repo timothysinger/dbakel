@@ -30,7 +30,8 @@ import de.cologne.navigator.core.model.TransportMode
 
 /** Ersatzfarbe, wenn die Daten keine Linienfarbe liefern. */
 fun TransportMode.fallbackColor(): Color = when (this) {
-    TransportMode.TRAM -> Color(0xFFE2001A)
+    TransportMode.SUBWAY -> SubwaySymbolBlue
+    TransportMode.LIGHT_RAIL, TransportMode.TRAM -> Color(0xFFE2001A)
     TransportMode.BUS -> Color(0xFF6A1B9A)
     TransportMode.SUBURBAN -> Color(0xFF008D4F)
     TransportMode.REGIONAL -> Color(0xFF616161)
@@ -45,8 +46,9 @@ private val SubwaySymbolBlue = Color(0xFF0065AE)
 private val SuburbanSymbolGreen = Color(0xFF008D4F)
 
 /**
- * Liniennummer in Linienfarbe; bei Stadtbahnen steht das U-Bahn-Symbol, bei S-Bahnen das S-Bahn-Symbol
- * mit in der Box (dann ohne doppeltes „S“, also [Ⓢ 12]). Busse und Züge ohne Symbol.
+ * Liniennummer in Linienfarbe; bei U-Bahnen und Stadtbahnen steht das U-Bahn-Symbol, bei S-Bahnen das
+ * S-Bahn-Symbol mit in der Box (dann ohne doppelten Buchstaben, also [Ⓢ 12] und [U 2]). Straßenbahnen, Busse und
+ * Züge ohne Symbol.
  */
 @Composable
 fun LineBadge(
@@ -64,7 +66,7 @@ fun LineBadge(
         Modifier
     }
     val symbol: (@Composable () -> Unit)? = when (line.mode) {
-        TransportMode.TRAM -> { { ModeSymbol("U", SubwaySymbolBlue, RoundedCornerShape(3.dp)) } }
+        TransportMode.SUBWAY, TransportMode.LIGHT_RAIL -> { { ModeSymbol("U", SubwaySymbolBlue, RoundedCornerShape(3.dp)) } }
         TransportMode.SUBURBAN -> { { ModeSymbol("S", SuburbanSymbolGreen, CircleShape) } }
         else -> null
     }
@@ -79,9 +81,13 @@ fun LineBadge(
     }
 }
 
-/** Nummer für das Badge: bei S-Bahnen ohne führendes „S“, weil das Symbol davorsteht. */
+/** Nummer für das Badge: bei S-Bahnen ohne führendes „S“, bei U-Bahnen ohne „U“, weil das Symbol davorsteht. */
 val Line.displayNumber: String
-    get() = if (mode == TransportMode.SUBURBAN && SUBURBAN_NAME.matches(name)) name.drop(1) else name
+    get() = when {
+        mode == TransportMode.SUBURBAN && SUBURBAN_NAME.matches(name) -> name.drop(1)
+        mode == TransportMode.SUBWAY -> name.removePrefix("U").trim()
+        else -> name
+    }
 
 private val SUBURBAN_NAME = Regex("^S\\d+$")
 
@@ -133,7 +139,9 @@ fun LineBadge(
 @Composable
 private fun LineBadgePreview() {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LineBadge(Line("18", TransportMode.TRAM, color = 0xFF85D1F5, textColor = 0xFF000000))
+        LineBadge(Line("U2", TransportMode.SUBWAY))
+        LineBadge(Line("4", TransportMode.TRAM))
+        LineBadge(Line("18", TransportMode.LIGHT_RAIL, color = 0xFF85D1F5, textColor = 0xFF000000))
         LineBadge(Line("S12", TransportMode.SUBURBAN, color = 0xFF4DB857))
         LineBadge(Line("136", TransportMode.BUS))
     }
