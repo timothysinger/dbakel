@@ -3,6 +3,8 @@ name: Android CI
 on:
   push:
   pull_request:
+  # Startet der Lauf „Liniendaten“ für seinen Branch
+  workflow_dispatch:
 
 # Neuer Push auf denselben Branch bricht den laufenden Lauf ab
 concurrency:

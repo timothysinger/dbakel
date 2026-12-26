@@ -1,0 +1,153 @@
+name: Liniendaten
+
+# Erneuert monatlich die eingebauten Linien- und Haltedaten aus gtfs.de und öffnet dafür einen Pull Request.
+# Unplausible Daten (tools/gtfs-import/check_regions.py) lassen den Lauf fehlschlagen, dann entsteht kein Pull Request.
+on:
+  schedule:
+    - cron: "17 4 5 * *"  # am 5. jedes Monats, 4:17 UTC
+  workflow_dispatch:
+    inputs:
+      trotzdem:
+        description: Pull Request auch bei fehlgeschlagener Plausibilitätsprüfung öffnen
+        type: boolean
+        default: false
+  # Änderungen am Import testen: alles außer dem Pull Request mit den Daten
+  pull_request:
+    paths:
+      - .github/workflows/liniendaten.yml
+      - tools/gtfs-import/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  daten:
+    name: Import und Prüfung
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      stand: ${{ steps.gtfs.outputs.stand }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: DuckDB installieren
+        run: pip install duckdb==2.0.1
+
+      - name: Tests des Imports
+        run: python3 tools/gtfs-import/test_import.py
+
+      - name: Fahrplandaten von gtfs.de laden
+        id: gtfs
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 30 -o "$RUNNER_TEMP/latest.zip" \
+            https://download.gtfs.de/germany/free/latest.zip
+          unzip -q "$RUNNER_TEMP/latest.zip" -d "$RUNNER_TEMP/gtfs"
+          # feed_version endet auf das Datum, z. B. latest-free-20261226
+          datum=$(grep -oE '20[0-9]{6}' "$RUNNER_TEMP/gtfs/feed_info.txt" | head -n 1)
+          echo "stand=$(date -d "$datum" +%d.%m.%Y)" >> "$GITHUB_OUTPUT"
+
+      - name: Liniendaten erzeugen
+        env:
+          STAND: ${{ steps.gtfs.outputs.stand }}
+        run: |
+          cp -r app/src/main/assets "$RUNNER_TEMP/assets-alt"
+          python3 tools/gtfs-import/import_regions.py --gtfs-dir "$RUNNER_TEMP/gtfs" \
+            --work-dir "$RUNNER_TEMP/regionen" --label "$STAND"
+
+      - name: Plausibilität prüfen
+        env:
+          TROTZDEM: ${{ inputs.trotzdem }}
+        run: |
+          ergebnis=0
+          python3 tools/gtfs-import/check_regions.py --old "$RUNNER_TEMP/assets-alt" --report bericht.md || ergebnis=$?
+          if [ -f bericht.md ]; then cat bericht.md >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ "$ergebnis" -ne 0 ] && [ -f bericht.md ] && [ "$TROTZDEM" = true ]; then
+            echo "::warning::Prüfung fehlgeschlagen, auf Wunsch trotzdem weiter"
+          elif [ "$ergebnis" -ne 0 ]; then
+            echo "::error::Neue Liniendaten sind unplausibel, kein Pull Request. Einzelheiten in der Zusammenfassung des Laufs."
+            exit 1
+          fi
+
+      # Auch nach einem Fehlschlag, um die Daten ansehen zu können
+      - name: Daten hochladen
+        if: always() && hashFiles('bericht.md') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: liniendaten
+          path: |
+            bericht.md
+            docs/regionen-entwurf.md
+            app/src/main/assets/regions/
+            app/src/main/assets/stops/
+          retention-days: 14
+
+  pull-request:
+    name: Pull Request öffnen
+    needs: daten
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write  # Android CI für den neuen Branch starten
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: liniendaten/monatlich
+      BASIS: ${{ github.event.repository.default_branch }}
+      STAND: ${{ needs.daten.outputs.stand }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Alte Daten entfernen
+        run: rm -rf app/src/main/assets/regions app/src/main/assets/stops
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: liniendaten
+
+      - name: Branch pushen
+        run: |
+          mv bericht.md "$RUNNER_TEMP/bericht.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add -A app/src/main/assets docs/regionen-entwurf.md
+          git commit -m "Liniendaten erneuert (gtfs.de, Stand $STAND)"
+          # Der Branch gehört nur diesem Lauf: Ein noch offener Pull Request bekommt so die neuesten Daten
+          git push --force origin "$BRANCH"
+
+      - name: Pull Request öffnen oder aktualisieren
+        run: |
+          titel="Liniendaten erneuert (Stand $STAND)"
+          {
+            echo "Automatischer monatlicher Import der Fahrplandaten von gtfs.de, Stand $STAND."
+            echo "Ein späterer Lauf überschreibt diesen Branch, solange der Pull Request offen ist."
+            echo
+            cat "$RUNNER_TEMP/bericht.md"
+            echo
+            echo "[Lauf ansehen]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          } > "$RUNNER_TEMP/text.md"
+          nummer=$(gh pr list --head "$BRANCH" --base "$BASIS" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$nummer" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$nummer" -f title="$titel" -F body=@"$RUNNER_TEMP/text.md" --silent
+          elif ! gh pr create --base "$BASIS" --head "$BRANCH" --title "$titel" --body-file "$RUNNER_TEMP/text.md" \
+              --assignee "$GITHUB_REPOSITORY_OWNER"; then
+            echo "::error::Pull Request nicht angelegt. Erlaubt? Settings → Actions → General → „Allow GitHub Actions to create and approve pull requests“. Von Hand: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$BASIS...$BRANCH?expand=1"
+            exit 1
+          fi
+
+      # Pushes mit dem Token des Laufs lösen selbst keine CI aus
+      - name: Android CI starten
+        if: always() && !cancelled()
+        run: gh workflow run android.yml --ref "$BRANCH"

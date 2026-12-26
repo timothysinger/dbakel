@@ -119,6 +119,9 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   getrennt (`place`, ID dann `BUS:1@Essen`; Linienboxen öffnen solche nicht). U-Bahn steht in der Datei als
   `SUBWAY`, läuft in der App vorerst als `TRAM`; Fähren werden ignoriert. Farben/Verläufe der bisherigen Dateien
   übernimmt das Skript beim Neuerzeugen (so bleiben die einmalig geholten Kölner Verläufe erhalten).
+  Monatlicher Lauf „Liniendaten“ (`liniendaten.yml`): Import, `check_regions.py` (Grenzen dort), Pull Request vom Branch
+  `liniendaten/monatlich`. Tests: `tools/gtfs-import/test_import.py`. Doppelt geführte Linien (U-Bahn und Straßenbahn mit
+  gemeinsamen Halten, z. B. KVB 16/18) fasst `merge_rail_modes` zusammen, sonst verlieren sie Farbe und Verlauf.
   Gewählte Region: `AppSettings.region` (Standard `vrs`), Auswahl `RegionPickerRoute` (Einstellungen und Linien-Tab).
   Die Transitous-Haltestelle zu einem Halt wird bei Bedarf über die Lage ermittelt (`LineRepository.resolveStop`).
 - **Streckenverläufe** (vom Nutzer so gewünscht): Standard gerade von Halt zu Halt, keine Massenabfrage. Gespeichert

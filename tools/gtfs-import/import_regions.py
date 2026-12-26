@@ -116,6 +116,28 @@ def clusters(counter):
     return list(groups.values())
 
 
+def merge_rail_modes(grouped):
+    """
+    Manche Linien stehen bei gtfs.de doppelt, als U-Bahn und als Straßenbahn (z. B. KVB 16 und 18 seit 12/2026).
+    Haben beide gemeinsame Halte, ist es eine Linie: zusammen als TRAM. Sonst (andere Stadt) bleiben sie getrennt.
+    """
+    for short in [name for name, mode in grouped if mode == "SUBWAY" and (name, "TRAM") in grouped]:
+        subway, tram = grouped[(short, "SUBWAY")], grouped[(short, "TRAM")]
+        tram_stops = {s for p in tram for s in p}
+        for part in clusters(subway):
+            if any(s in tram_stops for p in part for s in p):
+                tram.update(part)
+                for p in part:
+                    del subway[p]
+        if not subway:
+            del grouped[(short, "SUBWAY")]
+
+
+def rail_key(mode):
+    """U-Bahn und Straßenbahn gelten beim Wiederfinden einer Linie als gleich (gtfs.de wechselt gelegentlich)."""
+    return "TRAM" if mode == "SUBWAY" else mode
+
+
 def sort_key(line):
     digits = "".join(c for c in line["name"] if c.isdigit())
     return (MODE_ORDER[line["mode"]], int(digits) if digits else 99999, line["name"], line["place"])
@@ -127,7 +149,9 @@ def previous_lines(path):
         return {}
     with open(path, encoding="utf-8") as f:
         old = json.load(f)
-    return {(l["mode"], l["name"], l.get("place", "")): l for l in old["lines"]}
+    # Linien mit Farbe zuletzt: Sie gewinnen, falls U-Bahn und Straßenbahn gleich heißen
+    return {(rail_key(l["mode"]), l["name"], l.get("place", "")): l
+            for l in sorted(old["lines"], key=lambda l: bool(l.get("color")))}
 
 
 def main():
@@ -164,6 +188,7 @@ def main():
         for route_id in by_region.get(rid, []):
             short, mode, _, _ = data.routes[route_id]
             grouped[(short, mode)].update(patterns.get(route_id, {}))
+        merge_rail_modes(grouped)
         previous = previous_lines(os.path.join(args.out_dir, f"{rid}.json"))
         stop_index, stop_list, lines = {}, [], []
 
@@ -186,7 +211,7 @@ def main():
                 towns = collections.Counter(town(station_name[s]) for p in part for s in p)
                 place = min(towns.items(), key=lambda tn: (-tn[1], tn[0]))[0]
                 line = {"name": short, "mode": mode, "place": place, "directions": directions}
-                old = previous.get((mode, short, line["place"]))
+                old = previous.get((rail_key(mode), short, line["place"]))
                 if old:
                     if old.get("color"):
                         line["color"], line["textColor"] = old["color"], old.get("textColor")
