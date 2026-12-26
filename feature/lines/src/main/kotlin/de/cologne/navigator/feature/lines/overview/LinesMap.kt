@@ -127,7 +127,9 @@ internal fun LinesMap(state: LinesUiState, actions: LinesMapActions) {
 
 private val TransportMode.pluralLabel: String
     get() = when (this) {
-        TransportMode.TRAM -> "Stadtbahnen"
+        TransportMode.SUBWAY -> "U-Bahnen"
+        TransportMode.LIGHT_RAIL -> "Stadtbahnen"
+        TransportMode.TRAM -> "Straßenbahnen"
         TransportMode.SUBURBAN -> "S-Bahnen"
         TransportMode.REGIONAL -> "Regionalzüge"
         TransportMode.BUS -> "Busse"

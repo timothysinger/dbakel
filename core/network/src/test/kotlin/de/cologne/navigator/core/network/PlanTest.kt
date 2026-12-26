@@ -55,7 +55,7 @@ class PlanTest {
         assertEquals("Köln Neumarkt", tram.from.name)
         assertEquals("1", tram.from.track)
         assertEquals(0xFF85D1F5L, tram.line.color)
-        assertEquals(TransportMode.TRAM, tram.line.mode)
+        assertEquals(TransportMode.LIGHT_RAIL, tram.line.mode)
         assertEquals(97, tram.geometry.size)
         val walk = withTransfer.legs[1] as Leg.Walk
         assertEquals(216.0, walk.distanceMeters!!, 0.1)

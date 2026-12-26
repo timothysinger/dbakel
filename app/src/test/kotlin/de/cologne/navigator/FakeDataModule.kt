@@ -42,6 +42,7 @@ import de.cologne.navigator.core.model.Route
 import de.cologne.navigator.core.model.SavedSearch
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.TransportMode
+import de.cologne.navigator.core.model.urbanRailMode
 import de.cologne.navigator.core.model.toPlace
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -56,7 +57,10 @@ class TestNetworkMonitor : NetworkMonitor {
 }
 
 val TEST_EHRENFELD = Place("Köln Ehrenfeld Bf", 50.9516, 6.9177, stopId = "de-DELFI_de:05315:14201", area = "Ehrenfeld, Köln")
-val TEST_NEUMARKT = Stop("de-DELFI_de:05315:11111:1:11", "Köln Neumarkt", 50.93577, 6.947732, setOf(TransportMode.TRAM, TransportMode.BUS))
+val TEST_NEUMARKT = Stop("de-DELFI_de:05315:11111:1:11", "Köln Neumarkt", 50.93577, 6.947732, setOf(TransportMode.LIGHT_RAIL, TransportMode.BUS))
+
+val TEST_PLAERRER = Stop("de-DELFI_de:09564:510", "Nürnberg Plärrer", 49.44809, 11.0648, setOf(TransportMode.SUBWAY, TransportMode.TRAM))
+val TEST_POSTPLATZ = Stop("de-DELFI_de:14612:37", "Dresden Postplatz", 51.05083, 13.73352, setOf(TransportMode.TRAM))
 
 /** Ersetzt Transitous, Room und Standort durch feste Testdaten. */
 @Module
@@ -67,7 +71,8 @@ object FakeDataModule {
     @Singleton
     fun stops(): StopRepository = object : StopRepository {
         override suspend fun search(query: String) =
-            listOf(TEST_NEUMARKT, Stop("x", "Köln Neusser Str./Gürtel", 50.96, 6.95, setOf(TransportMode.TRAM)))
+            listOf(TEST_PLAERRER, TEST_POSTPLATZ).filter { it.name.contains(query, ignoreCase = true) }
+                .ifEmpty { listOf(TEST_NEUMARKT, Stop("x", "Köln Neusser Str./Gürtel", 50.96, 6.95, setOf(TransportMode.LIGHT_RAIL))) }
         override suspend fun nearby(point: GeoPoint) = emptyList<Stop>()
     }
 
@@ -78,9 +83,26 @@ object FakeDataModule {
             val now = clock.now()
             fun dep(line: Line, headsign: String, inMin: Int, delay: Int, track: String?, realtime: Boolean = true, cancelled: Boolean = false) =
                 Departure("$headsign-$inMin", line, headsign, now + inMin.minutes, now + (inMin + delay).minutes, realtime, cancelled, track)
-            val l1 = Line("1", TransportMode.TRAM, 0xFFE1081C, 0xFFFFFFFF)
-            val l18 = Line("18", TransportMode.TRAM, 0xFF85D1F5, 0xFF000000)
-            val l7 = Line("7", TransportMode.TRAM, 0xFFF39B9A, 0xFFFFFFFF)
+            // Eingeordnet wie in der App nach Name und Lage
+            fun urban(name: String, stop: Stop) = Line(name, urbanRailMode(name, GeoPoint(stop.lat, stop.lon)))
+            when (stopId) {
+                TEST_PLAERRER.id -> return listOf(
+                    dep(urban("U2", TEST_PLAERRER), "Röthenbach", 1, 0, "2"),
+                    dep(urban("4", TEST_PLAERRER), "Am Wegfeld", 3, 1, null),
+                    dep(urban("U3", TEST_PLAERRER), "Nordwestring", 4, 0, "1"),
+                    dep(urban("6", TEST_PLAERRER), "Doku-Zentrum", 7, 0, null),
+                    dep(urban("U1", TEST_PLAERRER), "Fürth Hardhöhe", 8, 0, "1"),
+                )
+                TEST_POSTPLATZ.id -> return listOf(
+                    dep(urban("4", TEST_POSTPLATZ), "Radebeul West", 1, 0, null),
+                    dep(urban("11", TEST_POSTPLATZ), "Bühlau", 3, 2, null),
+                    dep(Line("68", TransportMode.BUS), "Goppeln", 5, 0, null),
+                    dep(urban("2", TEST_POSTPLATZ), "Gorbitz", 6, 0, null),
+                )
+            }
+            val l1 = Line("1", TransportMode.LIGHT_RAIL, 0xFFE1081C, 0xFFFFFFFF)
+            val l18 = Line("18", TransportMode.LIGHT_RAIL, 0xFF85D1F5, 0xFF000000)
+            val l7 = Line("7", TransportMode.LIGHT_RAIL, 0xFFF39B9A, 0xFFFFFFFF)
             val b136 = Line("136", TransportMode.BUS, 0xFFBC866D, 0xFFFFFFFF)
             return listOf(
                 dep(l18, "Köln Klettenberg Klettenbergpark", 0, 0, "2"),
@@ -124,8 +146,8 @@ object FakeDataModule {
             val now = clock.now()
             fun stop(name: String, lat: Double, lon: Double, t: kotlinx.datetime.Instant, track: String? = null) =
                 LegStop(name, null, lat, lon, t, t, track)
-            val l3 = Line("3", TransportMode.TRAM, 0xFFF39B9A, 0xFFFFFFFF)
-            val l18 = Line("18", TransportMode.TRAM, 0xFF85D1F5, 0xFF000000)
+            val l3 = Line("3", TransportMode.LIGHT_RAIL, 0xFFF39B9A, 0xFFFFFFFF)
+            val l18 = Line("18", TransportMode.LIGHT_RAIL, 0xFF85D1F5, 0xFF000000)
             val re8 = Line("RE8", TransportMode.REGIONAL, 0xFF0062AE, 0xFFFFFFFF)
             val t1 = now + 3.minutes
             val direct = Journey(
@@ -189,14 +211,14 @@ object FakeDataModule {
     @Singleton
     fun lines(clock: Clock): LineRepository = object : LineRepository {
         val l18 = TransitLine(
-            Line("18", TransportMode.TRAM, 0xFF85D1F5, 0xFF000000),
+            Line("18", TransportMode.LIGHT_RAIL, 0xFF85D1F5, 0xFF000000),
             listOf(
                 LineDirection("Köln Klettenbergpark", listOf(LineStop("Köln Thielenbruch", 50.98, 7.07), LineStop("Köln Neumarkt", 50.9357, 6.9477), LineStop("Köln Klettenbergpark", 50.91, 6.92))),
                 LineDirection("Köln Thielenbruch", listOf(LineStop("Köln Klettenbergpark", 50.91, 6.92), LineStop("Köln Neumarkt", 50.9357, 6.9477), LineStop("Köln Thielenbruch", 50.98, 7.07))),
             ),
         )
         val l1 = TransitLine(
-            Line("1", TransportMode.TRAM, 0xFFE1081C, 0xFFFFFFFF),
+            Line("1", TransportMode.LIGHT_RAIL, 0xFFE1081C, 0xFFFFFFFF),
             listOf(LineDirection("Köln Weiden West", listOf(LineStop("Bergisch Gladbach Bensberg", 50.96, 7.16), LineStop("Köln Neumarkt", 50.9357, 6.9477), LineStop("Köln Weiden West", 50.94, 6.82)))),
         )
         val all = listOf(l1, l18)
@@ -210,7 +232,7 @@ object FakeDataModule {
             fun s(name: String, min: Int, track: String?) = LegStop(name, "id-$name", 50.93, 6.94, now + min.minutes, now + (min + 2).minutes, track)
             return Leg.Transit(
                 s("Köln Neumarkt", 0, "4"), s("Köln Weiden West", 20, "1"), now + 2.minutes, now + 22.minutes, emptyList(),
-                now, now + 20.minutes, Line("1", TransportMode.TRAM, 0xFFE1081C, 0xFFFFFFFF), "Köln Weiden West", tripId,
+                now, now + 20.minutes, Line("1", TransportMode.LIGHT_RAIL, 0xFFE1081C, 0xFFFFFFFF), "Köln Weiden West", tripId,
                 listOf(s("Köln Rudolfplatz", 3, "2"), s("Köln Moltkestr.", 5, "2"), s("Köln Aachener Str./Gürtel", 8, "2")),
                 isRealtime = true, isCancelled = false,
             )
@@ -221,11 +243,11 @@ object FakeDataModule {
     @Singleton
     fun alerts(clock: Clock): AlertRepository = object : AlertRepository {
         val list = listOf(
-            ServiceAlert("kvb:18", AlertSource.KVB, listOf(Line("18", TransportMode.TRAM, 0xFF85D1F5, 0xFF000000)), "Linie 18. Störung zwischen Neumarkt und Appellhofplatz", "Zwischen Neumarkt und Appellhofplatz fahren Ersatzbusse."),
+            ServiceAlert("kvb:18", AlertSource.KVB, listOf(Line("18", TransportMode.LIGHT_RAIL, 0xFF85D1F5, 0xFF000000)), "Linie 18. Störung zwischen Neumarkt und Appellhofplatz", "Zwischen Neumarkt und Appellhofplatz fahren Ersatzbusse."),
             ServiceAlert("kvb:136", AlertSource.KVB, listOf(Line("136", TransportMode.BUS)), "Linie 136. Umleitung", "Die Haltestelle Moltkestr. ist verlegt."),
         )
         override suspend fun alerts(forceRefresh: Boolean) = AlertsSnapshot(list, clock.now())
-        override suspend fun alertsFor(lineId: String) = list.filter { a -> a.lines.any { "${it.mode}:${it.name}" == lineId } }
+        override suspend fun alertsFor(lineId: String) = list.filter { a -> a.lines.any { it.key == lineId } }
     }
 
     @Provides
@@ -235,7 +257,7 @@ object FakeDataModule {
             // Mehr Linien, als in eine Zeile passen
             MapStop(
                 TEST_NEUMARKT.name, GeoPoint(TEST_NEUMARKT.lat, TEST_NEUMARKT.lon),
-                listOf("1", "3", "4", "7", "9", "16", "18").map { Line(it, TransportMode.TRAM, 0xFFE1081C, 0xFFFFFFFF) } +
+                listOf("1", "3", "4", "7", "9", "16", "18").map { Line(it, TransportMode.LIGHT_RAIL, 0xFFE1081C, 0xFFFFFFFF) } +
                     Line("S12", TransportMode.SUBURBAN) + listOf("136", "146").map { Line(it, TransportMode.BUS) },
             ),
         ).filter { it.location in bounds }

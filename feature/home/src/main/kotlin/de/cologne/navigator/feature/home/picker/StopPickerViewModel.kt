@@ -14,7 +14,6 @@ import de.cologne.navigator.core.model.MapStop
 import de.cologne.navigator.core.model.Place
 import de.cologne.navigator.core.model.Stop
 import de.cologne.navigator.core.model.TransitLine
-import de.cologne.navigator.core.model.TransportMode
 import de.cologne.navigator.core.model.toPlace
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +27,7 @@ data class StopPickerUiState(
     val isLoading: Boolean = true,
     /** Halte im sichtbaren Ausschnitt (mit Rand), aus ganz Deutschland. */
     val stops: List<MapStop> = emptyList(),
-    /** Stadtbahnnetz der gewählten Region zur Orientierung. */
+    /** U-, Stadt- und Straßenbahnnetz der gewählten Region zur Orientierung. */
     val railLines: List<TransitLine> = emptyList(),
     val here: GeoPoint? = null,
     /** Mitte der gewählten Region: Ausgangspunkt ohne Standort. */
@@ -59,7 +58,7 @@ class StopPickerViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     isLoading = false,
-                    railLines = all.filter { l -> l.line.mode == TransportMode.TRAM },
+                    railLines = all.filter { l -> l.line.mode.isUrbanRail },
                     regionCenter = runCatching { lines.currentRegion()?.center }.getOrNull(),
                 )
             }

@@ -43,7 +43,7 @@ class TransitousApiTest {
         assertTrue(departures.isNotEmpty())
         assertEquals(departures.sortedBy { it.estimatedTime }, departures)
 
-        val tram = departures.first { it.line.mode == TransportMode.TRAM && it.isRealtime }
+        val tram = departures.first { it.line.mode == TransportMode.LIGHT_RAIL && it.isRealtime }
         assertTrue("KVB-Linien haben eine Farbe", tram.line.color != null)
         assertTrue("Stadtbahn hat ein Gleis", tram.track != null)
 
@@ -65,6 +65,39 @@ class TransitousApiTest {
         assertEquals("de-DELFI_de:05315:14201", bf.id)
         assertEquals(setOf(TransportMode.REGIONAL, TransportMode.SUBURBAN, TransportMode.BUS), bf.modes)
         assertFalse(stops.any { it.id.startsWith("addr") })
+    }
+
+    private fun departuresAt(lat: Double, lon: Double, vararg lines: Pair<String, String>): String =
+        lines.joinToString(",", """{"stopTimes":[""", "]}") { (mode, name) ->
+            """{"place":{"name":"Halt","lat":$lat,"lon":$lon,"scheduledDeparture":"2026-12-26T12:00:00Z"},
+                "mode":"$mode","tripId":"$name","displayName":"$name"}"""
+        }
+
+    private suspend fun modesAt(lat: Double, lon: Double, vararg lines: Pair<String, String>): Map<String, TransportMode> {
+        val api = TransitousApi(
+            createTransitousClient(
+                MockEngine { respond(departuresAt(lat, lon, *lines), headers = headersOf(HttpHeaders.ContentType, "application/json")) },
+            ),
+        )
+        return api.departures("x").associate { it.line.name to it.line.mode }
+    }
+
+    @Test
+    fun `U-Bahn, Stadtbahn und Strassenbahn nach Name und Lage, nicht nach der Art in den Daten`() = runTest {
+        // Dresden Postplatz
+        assertEquals(mapOf("4" to TransportMode.TRAM), modesAt(51.0508, 13.7335, "TRAM" to "4"))
+        // Nürnberg Plärrer: U2 und U3 stehen in den Daten als Straßenbahn
+        assertEquals(
+            mapOf("U1" to TransportMode.SUBWAY, "U2" to TransportMode.SUBWAY, "U3" to TransportMode.SUBWAY, "4" to TransportMode.TRAM),
+            modesAt(49.4481, 11.0648, "SUBWAY" to "U1", "TRAM" to "U2", "TRAM" to "U3", "TRAM" to "4"),
+        )
+        // Köln Neumarkt
+        assertEquals(mapOf("18" to TransportMode.LIGHT_RAIL), modesAt(50.9358, 6.9477, "TRAM" to "18"))
+        // Ersatzbus und Seilbahn bleiben, was sie sind
+        assertEquals(
+            mapOf("U5" to TransportMode.BUS, "Seilbahn" to TransportMode.TRAM),
+            modesAt(50.9358, 6.9477, "BUS" to "U5", "CABLE_CAR" to "Seilbahn"),
+        )
     }
 
     @Test

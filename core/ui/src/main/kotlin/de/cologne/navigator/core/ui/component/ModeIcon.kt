@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.DirectionsBus
 import androidx.compose.material.icons.filled.DirectionsRailway
 import androidx.compose.material.icons.filled.DirectionsSubway
+import androidx.compose.material.icons.filled.Subway
 import androidx.compose.material.icons.filled.Train
 import androidx.compose.material.icons.filled.Tram
 import androidx.compose.material.icons.filled.TripOrigin
@@ -13,7 +14,8 @@ import de.cologne.navigator.core.model.TransportMode
 
 val TransportMode.icon: ImageVector
     get() = when (this) {
-        TransportMode.TRAM -> Icons.Default.Tram
+        TransportMode.SUBWAY -> Icons.Default.Subway
+        TransportMode.LIGHT_RAIL, TransportMode.TRAM -> Icons.Default.Tram
         TransportMode.BUS -> Icons.Default.DirectionsBus
         TransportMode.SUBURBAN -> Icons.Default.DirectionsSubway
         TransportMode.REGIONAL -> Icons.Default.DirectionsRailway
@@ -24,7 +26,9 @@ val TransportMode.icon: ImageVector
 
 val TransportMode.label: String
     get() = when (this) {
-        TransportMode.TRAM -> "Stadtbahn"
+        TransportMode.SUBWAY -> "U-Bahn"
+        TransportMode.LIGHT_RAIL -> "Stadtbahn"
+        TransportMode.TRAM -> "Straßenbahn"
         TransportMode.BUS -> "Bus"
         TransportMode.SUBURBAN -> "S-Bahn"
         TransportMode.REGIONAL -> "Regionalzug"

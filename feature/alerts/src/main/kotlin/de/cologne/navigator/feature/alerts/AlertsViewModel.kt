@@ -27,7 +27,7 @@ data class AlertsUiState(
     val visible: List<ServiceAlert>
         get() = when (filter) {
             AlertFilter.ALL -> alerts
-            AlertFilter.TRAM -> alerts.filter { a -> a.lines.any { it.mode == TransportMode.TRAM } }
+            AlertFilter.TRAM -> alerts.filter { a -> a.lines.any { it.mode.isUrbanRail } }
             AlertFilter.BUS -> alerts.filter { a -> a.lines.any { it.mode == TransportMode.BUS } }
         }
 

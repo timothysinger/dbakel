@@ -151,10 +151,10 @@ fun journeyWarnings(journey: Journey, now: Instant): List<Reminder> = buildList 
     }
 }
 
-/** Linie, wie sie in Benachrichtigungen steht: „Linie 9“, „Bus 136“, „S12“, „RE8“. */
+/** Linie, wie sie in Benachrichtigungen steht: „Linie 9“, „Bus 136“, „U2“, „S12“, „RE8“. */
 internal val Leg.Transit.label: String
     get() = when (line.mode) {
-        TransportMode.TRAM -> "Linie ${line.name}"
+        TransportMode.TRAM, TransportMode.LIGHT_RAIL -> "Linie ${line.name}"
         TransportMode.BUS -> "Bus ${line.name}"
         else -> line.name
     }

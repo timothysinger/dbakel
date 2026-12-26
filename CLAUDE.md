@@ -89,7 +89,7 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   `scheduledDeparture/scheduledArrival` – nicht die Zeit der ersten Fahrt.
 - **Linienkarte** (Tab „Linien“, Umschalter Karte/Liste/Meldungen, Standard Karte; `LinesView`): Verläufe aus Regionsdatei bzw. `line_shapes` (`LineDirection.geometry`),
   ohne Verlauf geradlinig durch die Halte. Endhalte dort klein (`MapMarker.compact`), aber immer sichtbar. Auswahl je Region
-  in `AppSettings.mapLines` (`null` = alle Stadtbahnen, sonst S-Bahnen bzw. Regionalzüge). Gruppen über 150 Linien in der
+  in `AppSettings.mapLines` (`null` = alle U-, Stadt- und Straßenbahnen, sonst S-Bahnen bzw. Regionalzüge). Gruppen über 150 Linien in der
   Auswahl erst auf Wunsch einzeln. Karten ohne Standort öffnen auf der Mitte der Region (`RouteMap(defaultCenter = …)`).
   `RouteMap(fitKey = regionId, avoidLines = false)`: je Region einmal einpassen, nach Regionswechsel neu (alte Linien zählen dann nicht mehr), keine Ausweich-Hindernisse (Leistung).
 - **Gewichtung der Suche** (`SearchWeighting.kt` in `core:data`): Transitous-`place` ist der Standort (`SearchOrigin`,
@@ -116,11 +116,14 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
   `zhv-json`), weil gtfs.de nur gekürzte IDs hat und seine „agency“ oft nur Datenlieferant ist (MVV enthält z. B.
   Landshut). Linie gehört zu einer Region ab 2 Halten dort, Züge ab 1 Halt; Fernverkehr fehlt. Bericht:
   `tools/gtfs-import/regions.py` → `docs/regionen-entwurf.md`. Gleichnamige Linien einer Region werden räumlich
-  getrennt (`place`, ID dann `BUS:1@Essen`; Linienboxen öffnen solche nicht). U-Bahn steht in der Datei als
-  `SUBWAY`, läuft in der App vorerst als `TRAM`; Fähren werden ignoriert. Farben/Verläufe der bisherigen Dateien
+  getrennt (`place`, ID dann `BUS:1@Essen`; Linienboxen öffnen solche nicht). Fähren werden ignoriert. Farben/Verläufe der bisherigen Dateien
   übernimmt das Skript beim Neuerzeugen (so bleiben die einmalig geholten Kölner Verläufe erhalten).
   Gewählte Region: `AppSettings.region` (Standard `vrs`), Auswahl `RegionPickerRoute` (Einstellungen und Linien-Tab).
   Die Transitous-Haltestelle zu einem Halt wird bei Bedarf über die Lage ermittelt (`LineRepository.resolveStop`).
+- **U-Bahn, Stadtbahn, Straßenbahn** (`urbanRailMode` in `core:model`): nur nach Name und Lage, weil die Art in den Daten nicht stimmt
+  (U2/U3 Nürnberg als `TRAM`, Bochumer Straßenbahn als `SUBWAY`). „U“ + Nummer = `SUBWAY`; Köln/Bonn, Hannover, Bielefeld = `LIGHT_RAIL`
+  (außer Bonn 61, 62, 65); sonst `TRAM`. `Line.key` und IDs heißen für alle drei `TRAM:…` (stecken in gespeicherten Daten).
+  In den Suchoptionen steht `TRAM` für alle drei („U-Bahn & Tram“).
 - **Streckenverläufe** (vom Nutzer so gewünscht): Standard gerade von Halt zu Halt, keine Massenabfrage. Gespeichert
   in Room (`line_shapes`, Schlüssel Verkehrsmittel+Name+erster+letzter Halt, regionsübergreifend) aus Liniendetail
   (`liveTrip`), Fahrtverlauf (`trip`) und Verbindungsdetails (`rememberLegs`, nur Linien der Region ohne frischen Verlauf).
@@ -158,7 +161,7 @@ Kommunikation mit dem Nutzer auf Deutsch; Texte in der App auf Deutsch.
 - App-Icon: Schnecke auf dem Gleis (Gleis von der Seite, Schiene auf Schwellen), Haus gelb mit Spirale, Hintergrund
   Violett #5B3FA8. Vektor in `drawable/ic_launcher_foreground.xml` (adaptives Icon). Das frühere KI-Icon lehnte sich an
   eine fremde App an und wurde samt Historie entfernt – nicht wieder einchecken.
-- Linienboxen mit U-Symbol (Stadtbahn) bzw. S-Symbol (S-Bahn, ohne doppeltes „S“) in der Box.
+- Linienboxen mit U-Symbol (U-Bahn und Stadtbahn, ohne doppeltes „U“; Straßenbahnen ohne Symbol) bzw. S-Symbol (S-Bahn, ohne doppeltes „S“) in der Box.
 - Startscreen: gespeicherte Suchen nur mit Namen (ohne Start/Ziel) und nächster Verbindung. „Abfahrten (Favoriten)“ und
   „Abfahrten (In der Nähe)“ ohne Abfahrtsabfragen: nur Name und Linien (S-Bahn, Stadtbahn, Regionalzug, Bus) in genau einer Zeile,
   der Rest als „+N“ (`LineBadgeRow`, nicht antippbar). Linien offline über `StopMapRepository.linesAt`; „In der Nähe“ fragt

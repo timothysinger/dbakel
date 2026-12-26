@@ -6,6 +6,7 @@ import de.cologne.navigator.core.database.LineShapeDao
 import de.cologne.navigator.core.database.LineShapeEntity
 import de.cologne.navigator.core.model.GeoPoint
 import de.cologne.navigator.core.model.Leg
+import de.cologne.navigator.core.model.Line
 import de.cologne.navigator.core.model.LineDirection
 import de.cologne.navigator.core.model.LineStop
 import de.cologne.navigator.core.model.Region
@@ -36,7 +37,7 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
 
 interface LineRepository {
-    /** Alle Linien der gewählten Region, sortiert: U-/Stadtbahn, S-Bahn, Regionalzug, Bus, jeweils nach Nummer. */
+    /** Alle Linien der gewählten Region, sortiert: U-, Stadt- und Straßenbahn, S-Bahn, Regionalzug, Bus, jeweils nach Nummer. */
     suspend fun lines(): List<TransitLine>
 
     /** Wie [lines], neu bei Regionswechsel und sobald neue Streckenverläufe gespeichert sind. */
@@ -139,9 +140,9 @@ class InMemoryLineShapeStore : LineShapeStore {
     override suspend fun save(key: String, shape: CachedShape) = shapes.update { it + (key to shape) }
 }
 
-/** Schlüssel einer Linienrichtung: Verkehrsmittel, Name, erster und letzter Halt (gilt regionsübergreifend). */
+/** Schlüssel einer Linienrichtung: [Line.key], erster und letzter Halt (gilt regionsübergreifend). */
 internal fun shapeKey(line: TransitLine, direction: LineDirection): String =
-    "${line.line.mode}:${line.line.name}|${direction.stops.firstOrNull()?.name.orEmpty()}|${direction.stops.lastOrNull()?.name.orEmpty()}"
+    "${line.line.key}|${direction.stops.firstOrNull()?.name.orEmpty()}|${direction.stops.lastOrNull()?.name.orEmpty()}"
 
 private class RegionLines(val id: String, val lines: List<TransitLine>) {
     val byStopName: Map<String, List<TransitLine>> = lines
@@ -231,7 +232,7 @@ internal class DefaultLineRepository @Inject constructor(
     private suspend fun findTripAt(line: TransitLine, direction: LineDirection, stop: LineStop): Leg.Transit? {
         val resolved = api.resolveStop(stop.name, stop.location) ?: return null
         val departures = api.departures(resolved.id, count = 80)
-            .filter { it.line.name == line.line.name && it.line.mode == line.line.mode && !it.isCancelled }
+            .filter { it.line.key == line.line.key && !it.isCancelled }
         // Bevorzugt eine Fahrt bis zur Endhaltestelle dieser Richtung
         val ordered = departures.sortedByDescending { it.headsign == direction.headsign }
         for (departure in ordered.take(3)) {
@@ -288,7 +289,7 @@ internal class DefaultLineRepository @Inject constructor(
     private suspend fun matchDirection(leg: Leg.Transit): Pair<TransitLine, LineDirection>? {
         val names = (listOf(leg.from) + leg.intermediateStops + leg.to).map { it.name }
         return base().lines
-            .filter { it.line.name == leg.line.name && it.line.mode == leg.line.mode }
+            .filter { it.line.key == leg.line.key }
             .flatMap { line -> line.directions.map { Triple(line, it, inOrderMatches(it.stops.map { s -> s.name }, names)) } }
             .filter { (_, _, score) -> score >= minOf(2, names.size) }
             .maxByOrNull { it.third }

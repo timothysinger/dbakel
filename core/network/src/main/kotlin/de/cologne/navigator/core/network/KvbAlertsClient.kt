@@ -43,10 +43,10 @@ internal fun parseKvbAlerts(html: String): List<ServiceAlert> {
         val title = li.selectFirst("b")?.text()?.trim().orEmpty()
         if (number.isEmpty() || title.isEmpty()) return@mapNotNull null
         val mode = when {
-            li.hasClass("bahn") -> TransportMode.TRAM
+            li.hasClass("bahn") -> TransportMode.LIGHT_RAIL
             li.hasClass("bus") -> TransportMode.BUS
             // ohne Kennzeichnung: einstellige bis zweistellige Nummern sind Bahnen
-            number.length <= 2 -> TransportMode.TRAM
+            number.length <= 2 -> TransportMode.LIGHT_RAIL
             else -> TransportMode.BUS
         }
         val description = li.selectFirst(".weitereinfos")?.text()?.trim().orEmpty()

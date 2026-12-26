@@ -41,7 +41,7 @@ class TripViewModel @Inject constructor(
         _state.update { it.copy(isRefreshing = userInitiated) }
         viewModelScope.launch {
             val trip = runCatching { repository.trip(tripId) }.getOrNull()
-            val lineId = trip?.let { t -> runCatching { repository.lines() }.getOrNull()?.firstOrNull { it.line.name == t.line.name && it.line.mode == t.line.mode }?.id }
+            val lineId = trip?.let { t -> runCatching { repository.lines() }.getOrNull()?.firstOrNull { it.line.key == t.line.key }?.id }
             _state.update {
                 if (trip == null) it.copy(isLoading = false, isRefreshing = false, hasError = true)
                 else it.copy(trip = trip, isLoading = false, isRefreshing = false, hasError = false, lineId = lineId ?: it.lineId)

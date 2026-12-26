@@ -221,7 +221,7 @@ internal fun DepartureBoardContent(
                             now,
                             index = index,
                             count = state.visibleDepartures.size,
-                            hasAlert = "${departure.line.mode}:${departure.line.name}" in state.linesWithAlerts,
+                            hasAlert = departure.line.key in state.linesWithAlerts,
                             onClick = { onOpenTrip(departure.tripId) },
                             highlighted = departure.tripId == state.highlightTripId,
                         )

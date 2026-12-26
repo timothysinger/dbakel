@@ -253,6 +253,7 @@ Abweichungen vom ursprünglichen Plan, die schon umgesetzt sind:
 - ~~KVB-Linienfarben~~ → von Transitous, beim Import gespeichert (Köln); andere Regionen bekommen Farben mit den gespeicherten Verläufen
 - App-Name und Icon
 - ~~Suche am Standort statt am Kölner Dom gewichten~~ → Standort (sonst Regionsmitte), dazu schon gewählte Orte
-- Deutschlandweit, noch offen: U-Bahn als eigenes
-  Verkehrsmittel (U-Symbol nur dort, Straßenbahnen ohne); Meldungen von Transitous an Verbindungen/Abfahrten;
+- ~~U-Bahn als eigenes Verkehrsmittel~~ → U-Bahn, Stadtbahn und Straßenbahn getrennt, nach Name und Lage (`UrbanRail.kt`).
+  Vorschlag, vom Nutzer noch zu bestätigen: Stadtbahnen ohne „U“ im Namen (Köln/Bonn, Hannover, Bielefeld) behalten das U-Symbol
+- Deutschlandweit, noch offen: Nürnberger Buslinien stehen in den Daten als Straßenbahn (z. B. 36, N6); Meldungen von Transitous an Verbindungen/Abfahrten;
   Linienboxen außerhalb der gewählten Region öffnen nicht die gleichnamige Linie der Region (Abgleich über Halte)

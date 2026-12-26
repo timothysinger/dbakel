@@ -1,5 +1,6 @@
 package de.cologne.navigator.core.network.dto
 
+import de.cologne.navigator.core.model.GeoPoint
 import kotlinx.serialization.Serializable
 
 /** Treffer aus `/api/v1/geocode` und `/api/v1/reverse-geocode`. */
@@ -46,12 +47,16 @@ internal data class StopTimeDto(
 @Serializable
 internal data class PlaceDto(
     val name: String,
+    val lat: Double? = null,
+    val lon: Double? = null,
     val departure: String? = null,
     val scheduledDeparture: String? = null,
     val track: String? = null,
     val scheduledTrack: String? = null,
     val cancelled: Boolean = false,
-)
+) {
+    val location: GeoPoint? get() = if (lat != null && lon != null) GeoPoint(lat, lon) else null
+}
 
 /** Antwort von `/api/v5/plan`. */
 @Serializable

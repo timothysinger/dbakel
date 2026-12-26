@@ -57,9 +57,9 @@ class KvbAlertsTest {
         """.trimIndent()
         val alerts = parseKvbAlerts(html)
         assertEquals(2, alerts.size)
-        assertEquals(Line("18", TransportMode.TRAM), alerts[0].lines.single())
+        assertEquals(Line("18", TransportMode.LIGHT_RAIL), alerts[0].lines.single())
         assertEquals("Zwischen Neumarkt und Appellhofplatz fahren Busse.", alerts[0].description)
-        assertEquals(TransportMode.TRAM, alerts[1].lines.single().mode)
+        assertEquals(TransportMode.LIGHT_RAIL, alerts[1].lines.single().mode)
         assertEquals("", alerts[1].description)
     }
 

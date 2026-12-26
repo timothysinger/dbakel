@@ -39,13 +39,13 @@ internal class DefaultAlertRepository @Inject constructor(
         val colors = runCatching { lines.lines() }.getOrDefault(emptyList()).associateBy { it.id }
         val fresh = kvb.alerts().map { alert ->
             // Farben aus der Linienübersicht übernehmen, damit die Linienboxen wie überall aussehen
-            alert.copy(lines = alert.lines.map { l -> colors["${l.mode}:${l.name}"]?.line ?: l })
+            alert.copy(lines = alert.lines.map { l -> colors[l.key]?.line ?: l })
         }
         AlertsSnapshot(fresh, now).also { cached = it }
     }
 
     override suspend fun alertsFor(lineId: String): List<ServiceAlert> =
-        alerts().alerts.filter { a -> a.lines.any { "${it.mode}:${it.name}" == lineId } }
+        alerts().alerts.filter { a -> a.lines.any { it.key == lineId } }
 
     private companion object {
         val CACHE_TIME = 5.minutes
